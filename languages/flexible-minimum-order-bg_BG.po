@@ -1,0 +1,347 @@
+# Bulgarian translation for Flexible Minimum Order
+# Copyright (C) 2024 wpsupporting
+# This file is distributed under the same license as the Flexible Minimum Order package.
+msgid ""
+msgstr ""
+"Project-Id-Version: Flexible Minimum Order 1.0.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2025-09-07 20:18+0200\n"
+"PO-Revision-Date: 2024-01-01 12:00+0000\n"
+"Last-Translator: wpsupporting <contact@wpsupporting.com>\n"
+"Language-Team: Bulgarian\n"
+"Language: bg_BG\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: includes/class-settings-page.php:52 includes/class-settings-page.php:53
+msgid "About Us"
+msgstr "За нас"
+
+#: flexible-minimum-order.php:452
+msgid "Add more products"
+msgstr "Добавете още продукти"
+
+#: includes/class-settings-page.php:165
+msgid "Analytics"
+msgstr "Аналитика"
+
+#: includes/class-settings-page.php:337
+msgid "Are you sure you want to clear all analytics data?"
+msgstr "Сигурни ли сте, че искате да изчистите всички аналитични данни?"
+
+#: includes/class-settings-page.php:468 flexible-minimum-order.php:194
+#, fuzzy
+msgid ""
+"Attention: The minimum order amount is {minimum_amount}. You currently have "
+"{current_amount}. Add {remaining_amount} more to complete your order."
+msgstr ""
+"⚠️ Внимание: Минималната сума за поръчка е %s. В момента имате %s. Добавете "
+"още %s за да завършите поръчката."
+
+#: includes/class-settings-page.php:140
+msgid "Category minimum amounts"
+msgstr "Минимални суми по категории"
+
+#: includes/class-settings-page.php:125
+msgid "Category-based Minimum Amount"
+msgstr "Минимална сума по категории"
+
+#: includes/class-settings-page.php:156
+msgid "Custom message text"
+msgstr "Персонализиран текст на съобщението"
+
+#: includes/class-settings-page.php:132
+msgid "Enable category-based minimum amount"
+msgstr "Активирай минимална сума по категории"
+
+#: includes/class-settings-page.php:108
+msgid "Enable minimum order"
+msgstr "Активирай минимална сума"
+
+#: includes/class-settings-page.php:40 includes/class-settings-page.php:41
+msgid "Flexible Minimum Order"
+msgstr "Гъвкава минимална поръчка"
+
+#: includes/class-settings-page.php:101
+msgid "General Settings"
+msgstr "Основни настройки"
+
+#: includes/class-settings-page.php:149
+msgid "Message Customization"
+msgstr "Персонализиране на съобщенията"
+
+#: includes/class-settings-page.php:116
+msgid "Minimum order amount"
+msgstr "Минимална сума за поръчка"
+
+#: includes/class-settings-page.php:495
+msgid "Security check failed. Please try again."
+msgstr "Проверката за сигурност не беше успешна. Моля опитайте отново."
+
+#~ msgid "The minimum order amount is %s. You currently have %s."
+#~ msgstr "Минималната сума за поръчка е %s. В момента имате %s."
+
+#~ msgid ""
+#~ "The minimum order amount is %s. You currently have %s. Please add more "
+#~ "products to your cart."
+#~ msgstr ""
+#~ "Минималната сума за поръчка е %s. В момента имате %s. Моля добавете още "
+#~ "продукти в кошницата."
+
+#~ msgid "Order cancelled - minimum order amount not reached."
+#~ msgstr "Поръчката е отменена - не е достигната минималната сума."
+
+#~ msgid ""
+#~ "Order cancelled. The minimum order amount is %s. You currently have %s."
+#~ msgstr ""
+#~ "Поръчката е отменена. Минималната сума за поръчка е %s. В момента имате "
+#~ "%s."
+
+#~ msgid "Add %s more to reach the minimum order amount of %s."
+#~ msgstr "Добавете още %s за да достигнете минималната сума за поръчка от %s."
+
+#~ msgid "Settings"
+#~ msgstr "Настройки"
+
+#~ msgid "Configure the minimum order amount for WooCommerce."
+#~ msgstr "Настройте минималната сума за поръчка в WooCommerce."
+
+#~ msgid "Enable minimum order amount check"
+#~ msgstr "Активирай проверката за минимална сума"
+
+#~ msgid "If disabled, customers can complete orders without restrictions."
+#~ msgstr ""
+#~ "Ако е изключено, клиентите могат да завършат поръчката без ограничения."
+
+#~ msgid ""
+#~ "The minimum amount in %s. Customers will not be able to complete orders "
+#~ "if they do not reach this amount."
+#~ msgstr ""
+#~ "Минималната сума в %s. Клиентите няма да могат да завършат поръчката, ако "
+#~ "не достигнат тази сума."
+
+#~ msgid "Save Settings"
+#~ msgstr "Запази настройките"
+
+#~ msgid "Plugin Information"
+#~ msgstr "Информация за плъгина"
+
+#~ msgid ""
+#~ "This plugin adds the ability to set a minimum order amount in "
+#~ "WooCommerce. Customers will receive an error message if they do not reach "
+#~ "the minimum amount when trying to complete an order."
+#~ msgstr ""
+#~ "Този плъгин добавя възможност за задаване на минимална сума за поръчка в "
+#~ "WooCommerce. Клиентите ще получат съобщение за грешка, ако не достигнат "
+#~ "минималната сума при опит за завършване на поръчката."
+
+#~ msgid "Settings Status"
+#~ msgstr "Статус на настройките"
+
+#~ msgid "Minimum Amount"
+#~ msgstr "Минимална сума"
+
+#~ msgid "Status"
+#~ msgstr "Статус"
+
+#~ msgid "Active"
+#~ msgstr "Активен"
+
+#~ msgid "Inactive"
+#~ msgstr "Неактивен"
+
+#~ msgid "Help"
+#~ msgstr "Помощ"
+
+#~ msgid "Set the minimum amount in the store's base currency."
+#~ msgstr "Задайте минималната сума в основната валута на магазина."
+
+#~ msgid ""
+#~ "Customers will see a message in the cart if they do not reach the minimum "
+#~ "amount."
+#~ msgstr ""
+#~ "Клиентите ще видят съобщение в кошницата, ако не достигнат минималната "
+#~ "сума."
+
+#~ msgid ""
+#~ "When trying to complete an order, an error will be shown if the amount is "
+#~ "below the minimum."
+#~ msgstr ""
+#~ "При опит за завършване на поръчката ще се покаже грешка, ако сумата е под "
+#~ "минимума."
+
+#~ msgid "You can enable/disable the functionality with the checkbox above."
+#~ msgstr ""
+#~ "Можете да активирате/деактивирате функционалността с checkbox-а горе."
+
+#~ msgid "WooCommerce Custom Minimum Order requires WooCommerce to be active!"
+#~ msgstr ""
+#~ "WooCommerce Custom Minimum Order изисква WooCommerce да бъде активен!"
+
+#~ msgid ""
+#~ "Set different minimum amounts for different product categories. This "
+#~ "allows you to have higher minimums for specific product types."
+#~ msgstr ""
+#~ "Задайте различни минимални суми за различни категории продукти. Това ви "
+#~ "позволява да имате по-високи минимуми за конкретни типове продукти."
+
+#~ msgid ""
+#~ "When enabled, the system will use different minimum amounts based on the "
+#~ "product categories in the cart."
+#~ msgstr ""
+#~ "Когато е активирано, системата ще използва различни минимални суми в "
+#~ "зависимост от категориите продукти в кошницата."
+
+#~ msgid ""
+#~ "No product categories found. Please create some product categories first."
+#~ msgstr ""
+#~ "Не са намерени категории продукти. Моля създайте първо някои категории "
+#~ "продукти."
+
+#~ msgid "Category"
+#~ msgstr "Категория"
+
+#~ msgid "Minimum Amount (%s)"
+#~ msgstr "Минимална сума (%s)"
+
+#~ msgid "Use default"
+#~ msgstr "Използвай по подразбиране"
+
+#~ msgid ""
+#~ "Leave empty to use the default minimum amount for that category. Set a "
+#~ "value to override the default for specific categories."
+#~ msgstr ""
+#~ "Оставете празно, за да използвате минималната сума по подразбиране за "
+#~ "тази категория. Задайте стойност, за да замените подразбиращата за "
+#~ "конкретни категории."
+
+#~ msgid "100% Free WordPress Plugin"
+#~ msgstr "100% безплатен WordPress плъгин"
+
+#~ msgid ""
+#~ "WooCommerce Custom Minimum Order is a completely free plugin that helps "
+#~ "you set minimum order amounts for your WooCommerce store. No hidden "
+#~ "costs, no premium versions, no subscriptions - just a powerful, free tool "
+#~ "for your business."
+#~ msgstr ""
+#~ "WooCommerce Custom Minimum Order е напълно безплатен плъгин, който ви "
+#~ "помага да задавате минимални суми за поръчки в вашия WooCommerce магазин. "
+#~ "Без скрити разходи, без премиум версии, без абонаменти - просто мощен, "
+#~ "безплатен инструмент за вашия бизнес."
+
+#~ msgid "Plugin Features"
+#~ msgstr "Функции на плъгина"
+
+#~ msgid "Minimum Order Amount"
+#~ msgstr "Минимална сума за поръчка"
+
+#~ msgid ""
+#~ "Set a minimum order amount to increase your average order value and "
+#~ "reduce small orders."
+#~ msgstr ""
+#~ "Задайте минимална сума за поръчка, за да увеличите средната стойност на "
+#~ "поръчката и да намалите малките поръчки."
+
+#~ msgid ""
+#~ "Set different minimum amounts for different product categories to "
+#~ "maximize profits for specific product types."
+#~ msgstr ""
+#~ "Задайте различни минимални суми за различни категории продукти, за да "
+#~ "максимизирате печалбите за конкретни типове продукти."
+
+#~ msgid "Multi-language Support"
+#~ msgstr "Поддръжка за множество езици"
+
+#~ msgid ""
+#~ "Fully translated to English with Bulgarian translation included. Easy to "
+#~ "translate to other languages."
+#~ msgstr ""
+#~ "Напълно преведен на английски с включен български превод. Лесно се "
+#~ "превежда на други езици."
+
+#~ msgid "Secure & Safe"
+#~ msgstr "Сигурен и безопасен"
+
+#~ msgid ""
+#~ "Built with security in mind. All inputs are validated and outputs are "
+#~ "escaped to protect your site."
+#~ msgstr ""
+#~ "Създаден със сигурност в ума. Всички входове се валидират и изходите се "
+#~ "почистват, за да защитят вашия сайт."
+
+#~ msgid "High Performance"
+#~ msgstr "Високо качество"
+
+#~ msgid ""
+#~ "Optimized for speed and performance. Compatible with WooCommerce HPOS and "
+#~ "all caching plugins."
+#~ msgstr ""
+#~ "Оптимизиран за скорост и производителност. Съвместим с WooCommerce HPOS и "
+#~ "всички кеширащи плъгини."
+
+#~ msgid "User Friendly"
+#~ msgstr "Лесен за използване"
+
+#~ msgid ""
+#~ "Simple and intuitive admin interface. Enable/disable functionality with "
+#~ "one click."
+#~ msgstr ""
+#~ "Прост и интуитивен админ интерфейс. Активиране/деактивиране на "
+#~ "функционалността с едно кликване."
+
+#~ msgid "About the Developer"
+#~ msgstr "За разработчика"
+
+#~ msgid "Georgi Dimitrov"
+#~ msgstr "Георги Димитров"
+
+#~ msgid "WordPress Developer & WooCommerce Expert"
+#~ msgstr "WordPress разработчик и WooCommerce експерт"
+
+#~ msgid ""
+#~ "I create high-quality, free WordPress plugins to help businesses grow. "
+#~ "This plugin was created to solve a real problem that many WooCommerce "
+#~ "store owners face."
+#~ msgstr ""
+#~ "Създавам висококачествени, безплатни WordPress плъгини, за да помагам на "
+#~ "бизнесите да растат. Този плъгин беше създаден, за да реши реален "
+#~ "проблем, с който се сблъскват много собственици на WooCommerce магазини."
+
+#~ msgid "Visit Website"
+#~ msgstr "Посети уебсайта"
+
+#~ msgid "Contact Me"
+#~ msgstr "Свържи се с мен"
+
+#~ msgid "Support & Feedback"
+#~ msgstr "Поддръжка и обратна връзка"
+
+#~ msgid ""
+#~ "This plugin is completely free and will always remain free. If you find "
+#~ "it useful, please consider:"
+#~ msgstr ""
+#~ "Този плъгин е напълно безплатен и винаги ще остане безплатен. Ако го "
+#~ "намерите полезен, моля обмислете:"
+
+#~ msgid "Sharing it with other WooCommerce store owners"
+#~ msgstr "Споделянето му с други собственици на WooCommerce магазини"
+
+#~ msgid "Leaving a positive review if you use it"
+#~ msgstr "Оставяне на положителна рецензия, ако го използвате"
+
+#~ msgid "Reporting bugs or suggesting improvements"
+#~ msgstr "Докладване на грешки или предлагане на подобрения"
+
+#~ msgid "Remember: This plugin is 100% FREE forever!"
+#~ msgstr "Запомнете: Този плъгин е 100% БЕЗПЛАТЕН завинаги!"
+
+#~ msgid "Plugin Version:"
+#~ msgstr "Версия на плъгина:"
+
+#~ msgid "Last Updated:"
+#~ msgstr "Последно обновяване:"
+
+#~ msgid "Compatibility:"
+#~ msgstr "Съвместимост:"

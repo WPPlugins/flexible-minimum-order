@@ -1,0 +1,80 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2025-09-07 20:18+0200\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=CHARSET\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: includes/class-settings-page.php:52 includes/class-settings-page.php:53
+msgid "About Us"
+msgstr ""
+
+#: flexible-minimum-order.php:452
+msgid "Add more products"
+msgstr ""
+
+#: includes/class-settings-page.php:165
+msgid "Analytics"
+msgstr ""
+
+#: includes/class-settings-page.php:337
+msgid "Are you sure you want to clear all analytics data?"
+msgstr ""
+
+#: includes/class-settings-page.php:468 flexible-minimum-order.php:194
+msgid ""
+"Attention: The minimum order amount is {minimum_amount}. You currently have "
+"{current_amount}. Add {remaining_amount} more to complete your order."
+msgstr ""
+
+#: includes/class-settings-page.php:140
+msgid "Category minimum amounts"
+msgstr ""
+
+#: includes/class-settings-page.php:125
+msgid "Category-based Minimum Amount"
+msgstr ""
+
+#: includes/class-settings-page.php:156
+msgid "Custom message text"
+msgstr ""
+
+#: includes/class-settings-page.php:132
+msgid "Enable category-based minimum amount"
+msgstr ""
+
+#: includes/class-settings-page.php:108
+msgid "Enable minimum order"
+msgstr ""
+
+#: includes/class-settings-page.php:40 includes/class-settings-page.php:41
+msgid "Flexible Minimum Order"
+msgstr ""
+
+#: includes/class-settings-page.php:101
+msgid "General Settings"
+msgstr ""
+
+#: includes/class-settings-page.php:149
+msgid "Message Customization"
+msgstr ""
+
+#: includes/class-settings-page.php:116
+msgid "Minimum order amount"
+msgstr ""
+
+#: includes/class-settings-page.php:495
+msgid "Security check failed. Please try again."
+msgstr ""

@@ -1,0 +1,39 @@
+/* Default теми специфични стилове */
+.flexmior-default-warning {
+    display: block !important;
+    position: relative !important;
+    z-index: 9999 !important;
+    margin: 20px 0 !important;
+    clear: both !important;
+    float: none !important;
+}
+
+/* Twenty Twenty серии специфични стилове */
+.theme-twentytwenty .flexmior-default-warning,
+.theme-twentytwentyone .flexmior-default-warning,
+.theme-twentytwentytwo .flexmior-default-warning,
+.theme-twentytwentythree .flexmior-default-warning,
+.theme-twentytwentyfour .flexmior-default-warning {
+    margin: 20px 0 !important;
+    width: 100% !important;
+}
+
+/* Storefront тема специфични стилове */
+.theme-storefront .flexmior-default-warning {
+    margin: 20px 0 !important;
+    clear: both !important;
+}
+
+/* Default WooCommerce стилове */
+.woocommerce-checkout .flexmior-default-warning {
+    margin: 20px 0 !important;
+    clear: both !important;
+}
+
+/* Responsive за default теми */
+@media (max-width: 768px) {
+    .flexmior-default-warning {
+        margin: 15px 0 !important;
+        font-size: 14px !important;
+    }
+}

@@ -1,0 +1,28 @@
+/* Divi тема специфични стилове */
+.flexmior-divi-warning {
+    display: block !important;
+    position: relative !important;
+    z-index: 9999 !important;
+    margin: 20px 0 !important;
+    clear: both !important;
+    float: none !important;
+}
+
+/* Divi checkout специфични стилове */
+.et_pb_section .flexmior-divi-warning {
+    margin: 20px 0 !important;
+    width: 100% !important;
+}
+
+/* Divi модули специфични стилове */
+.et_pb_module .flexmior-divi-warning {
+    margin: 15px 0 !important;
+}
+
+/* Divi responsive */
+@media (max-width: 768px) {
+    .flexmior-divi-warning {
+        margin: 15px 0 !important;
+        font-size: 14px !important;
+    }
+}

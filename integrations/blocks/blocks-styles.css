@@ -1,0 +1,36 @@
+/* Gutenberg блокове специфични стилове */
+.flexmior-blocks-warning {
+    display: block !important;
+    position: relative !important;
+    z-index: 9999 !important;
+    margin: 20px 0 !important;
+    clear: both !important;
+    float: none !important;
+}
+
+/* WooCommerce Blocks специфични стилове */
+.wp-block-woocommerce-checkout .flexmior-blocks-warning,
+.wc-block-checkout .flexmior-blocks-warning {
+    margin: 20px 0 !important;
+    width: 100% !important;
+}
+
+/* Gutenberg блокове контейнери */
+.entry-content .flexmior-blocks-warning,
+.wp-block-group .flexmior-blocks-warning {
+    margin: 20px 0 !important;
+}
+
+/* Store API съобщения */
+.wc-block-components-notice-banner.flexmior-blocks-warning {
+    display: block !important;
+    margin: 20px 0 !important;
+}
+
+/* Responsive за блокове */
+@media (max-width: 768px) {
+    .flexmior-blocks-warning {
+        margin: 15px 0 !important;
+        font-size: 14px !important;
+    }
+}
