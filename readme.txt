@@ -5,7 +5,7 @@ Tags: woocommerce, minimum order, cart, checkout, ecommerce
 Requires at least: 6.1
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.2
+Stable tag: 1.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -91,6 +91,26 @@ Yes! The plugin follows WordPress security best practices with proper nonce veri
 
 == Changelog ==
 
+= 1.2.1 =
+* Fixed issue where "Enable Minimum Order" checkbox could not be properly disabled
+* Improved form submission handling to correctly save checkbox states when unchecked
+* Enhanced settings save logic to properly detect Basic Settings form submission
+
+= 1.2 =
+* Added Product Links feature - Generate direct checkout links for products
+* Added variation selection popup for variable products when copying checkout links
+* Added "Copy Checkout Link" action in product list for quick link generation
+* Improved admin interface with new "Product Links" submenu page
+* Enhanced security with proper input sanitization and validation
+* Fixed all linter warnings and security recommendations
+* Added phpcs.xml configuration file for code quality
+* Improved JavaScript error handling and user feedback
+* Added modal popup for variation selection with AJAX support
+* Updated menu naming to "Flexible Minimum Order" (restored original name)
+* Enhanced copy-to-clipboard functionality with visual feedback
+* Added support for variable products in direct checkout links
+* Improved code documentation and comments
+
 = 1.0.1 =
 * Applied flexmior/fmo_ prefixes across entire codebase for better uniqueness
 * Added direct access guards (ABSPATH) to all PHP files
@@ -112,6 +132,9 @@ Yes! The plugin follows WordPress security best practices with proper nonce veri
 * Modern admin interface
 
 == Upgrade Notice ==
+
+= 1.2 =
+New feature release! Added Product Links functionality for generating direct checkout links, variation selection popup, and improved admin interface. All existing settings remain unchanged.
 
 = 1.0.1 =
 Major update with improved security, better code organization, and WordPress.org compliance. All existing settings will be automatically migrated.

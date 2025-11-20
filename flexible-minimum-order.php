@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) { exit; } // Exit if accessed directly
  * Plugin Name: Flexible Minimum Order
  * Plugin URI: https://wpsupporting.com/plugins/flexible-minimum-order/
  * Description: Set a custom minimum order amount for WooCommerce with modern admin interface and full HPOS compatibility.
- * Version: 1.2
+ * Version: 1.2.1
  * Author: wpsupporting
  * Author URI: https://wpsupporting.com
  * Text Domain: flexible-minimum-order
@@ -48,7 +48,7 @@ if ( ! in_array( 'woocommerce/woocommerce.php', apply_filters( 'active_plugins',
 }
 
 // Дефинираме константи
-define( 'FLEXMIOR_VERSION', '1.2' );
+define( 'FLEXMIOR_VERSION', '1.2.1' );
 define( 'FLEXMIOR_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FLEXMIOR_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 

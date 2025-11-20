@@ -213,15 +213,18 @@ class FLEXMIOR_Settings_Page {
         if ( isset( $_POST['flexmior_save_settings'] ) ) {
             if ( isset( $_POST['flexmior_settings_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['flexmior_settings_nonce'] ) ), 'flexmior_save_settings' ) ) {
                 // Проверяваме дали имаме основни настройки в POST данните
-                if ( isset( $_POST['flexmior_min_order_enabled'] ) ) {
+                // Използваме flexmior_display_locations като индикатор за Basic Settings форма
+                // защото checkbox-ът може да не се изпраща ако не е избран
+                if ( isset( $_POST['flexmior_display_locations'] ) ) {
                     // Това е Basic Settings форма
-                $enabled = isset( $_POST['flexmior_min_order_enabled'] ) ? 1 : 0;
-                $amount = isset( $_POST['flexmior_min_order_amount'] ) && $_POST['flexmior_min_order_amount'] !== '' ? (float) sanitize_text_field( wp_unslash( $_POST['flexmior_min_order_amount'] ) ) : get_option( 'flexmior_min_order_amount', 0 );
-                $display_locations = isset( $_POST['flexmior_display_locations'] ) ? sanitize_text_field( wp_unslash( $_POST['flexmior_display_locations'] ) ) : 'all';
-                $custom_message_enabled = isset( $_POST['flexmior_custom_message_enabled'] ) ? 1 : 0;
-                $message = isset( $_POST['flexmior_min_order_message_text'] ) ? sanitize_textarea_field( wp_unslash( $_POST['flexmior_min_order_message_text'] ) ) : '';
-                $categories_enabled = isset( $_POST['flexmior_min_order_categories_enabled'] ) ? 1 : 0;
-                $product_links_enabled = isset( $_POST['flexmior_product_links_enabled'] ) ? 1 : 0;
+                    // Checkbox-ът може да не се изпраща ако не е избран, затова проверяваме дали е избран
+                    $enabled = isset( $_POST['flexmior_min_order_enabled'] ) && $_POST['flexmior_min_order_enabled'] === '1' ? 1 : 0;
+                    $amount = isset( $_POST['flexmior_min_order_amount'] ) && $_POST['flexmior_min_order_amount'] !== '' ? (float) sanitize_text_field( wp_unslash( $_POST['flexmior_min_order_amount'] ) ) : get_option( 'flexmior_min_order_amount', 0 );
+                    $display_locations = isset( $_POST['flexmior_display_locations'] ) ? sanitize_text_field( wp_unslash( $_POST['flexmior_display_locations'] ) ) : 'all';
+                    $custom_message_enabled = isset( $_POST['flexmior_custom_message_enabled'] ) && $_POST['flexmior_custom_message_enabled'] === '1' ? 1 : 0;
+                    $message = isset( $_POST['flexmior_min_order_message_text'] ) ? sanitize_textarea_field( wp_unslash( $_POST['flexmior_min_order_message_text'] ) ) : '';
+                    $categories_enabled = isset( $_POST['flexmior_min_order_categories_enabled'] ) && $_POST['flexmior_min_order_categories_enabled'] === '1' ? 1 : 0;
+                    $product_links_enabled = isset( $_POST['flexmior_product_links_enabled'] ) && $_POST['flexmior_product_links_enabled'] === '1' ? 1 : 0;
                 } else {
                     // Това е Visual Settings форма - запазваме само визуалните настройки
                     $enabled = get_option( 'flexmior_min_order_enabled', 0 );
@@ -265,7 +268,8 @@ class FLEXMIOR_Settings_Page {
                 }
                 
                 // Запазваме само ако е Basic Settings форма
-                if ( isset( $_POST['flexmior_min_order_enabled'] ) ) {
+                // Използваме flexmior_display_locations като индикатор за Basic Settings форма
+                if ( isset( $_POST['flexmior_display_locations'] ) ) {
                     update_option( 'flexmior_min_order_enabled', $enabled );
                     update_option( 'flexmior_min_order_amount', $amount );
                     update_option( 'flexmior_display_locations', $display_locations );
