@@ -5,7 +5,7 @@ Tags: woocommerce, minimum order, cart, checkout, ecommerce
 Requires at least: 6.1
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.2.1
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -91,6 +91,18 @@ Yes! The plugin follows WordPress security best practices with proper nonce veri
 
 == Changelog ==
 
+= 1.3.0 =
+* Added Auto Add Product feature - Automatically add products to cart when customers reach specified amounts
+* Added support for multiple auto-add products with individual configuration per product
+* Added discount options for auto-added products (Percentage, Fixed Amount, Set Price)
+* Added option to automatically remove products from cart when total falls below threshold
+* Added option to hide auto-added products from shop pages (only visible when automatically added)
+* Moved "Enable direct checkout links" option to Product Links page for better organization
+* Improved admin interface with full-width product configuration table
+* Enhanced security with proper input sanitization and validation
+* Fixed all security warnings and linter errors
+* Improved JavaScript functionality for dynamic product row management
+
 = 1.2.1 =
 * Fixed issue where "Enable Minimum Order" checkbox could not be properly disabled
 * Improved form submission handling to correctly save checkbox states when unchecked
@@ -132,6 +144,9 @@ Yes! The plugin follows WordPress security best practices with proper nonce veri
 * Modern admin interface
 
 == Upgrade Notice ==
+
+= 1.3.0 =
+Major feature release! Added Auto Add Product functionality with support for multiple products, discount options, and automatic product management. The "Enable direct checkout links" option has been moved to the Product Links page. All existing settings remain unchanged.
 
 = 1.2 =
 New feature release! Added Product Links functionality for generating direct checkout links, variation selection popup, and improved admin interface. All existing settings remain unchanged.

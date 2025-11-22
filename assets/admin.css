@@ -1810,3 +1810,126 @@ form.checkout .flexible-minimum-order-checkout-warning + .flexible-minimum-order
     opacity: 0.5;
     cursor: not-allowed;
 }
+
+/* Auto Add Products Table Styles */
+#fmo-auto-add-products-field .fmo-field-input {
+    max-width: 100% !important;
+    width: 100%;
+}
+
+#fmo-auto-add-products-table {
+    width: 100%;
+    margin-top: 15px;
+    border-collapse: collapse;
+    background: #ffffff;
+}
+
+#fmo-auto-add-products-table thead th {
+    background: #f9fafb;
+    padding: 12px 15px;
+    text-align: left;
+    font-weight: 600;
+    color: #111827;
+    border-bottom: 2px solid #e5e7eb;
+    font-size: 13px;
+}
+
+#fmo-auto-add-products-table tbody td {
+    padding: 15px;
+    border-bottom: 1px solid #e5e7eb;
+    vertical-align: middle;
+}
+
+#fmo-auto-add-products-table tbody tr:hover {
+    background: #f9fafb;
+}
+
+#fmo-auto-add-products-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+#fmo-auto-add-products-table .fmo-col-product {
+    width: 30%;
+}
+
+#fmo-auto-add-products-table .fmo-col-threshold {
+    width: 15%;
+}
+
+#fmo-auto-add-products-table .fmo-col-discount-type {
+    width: 20%;
+}
+
+#fmo-auto-add-products-table .fmo-col-discount-value {
+    width: 20%;
+}
+
+#fmo-auto-add-products-table .fmo-col-actions {
+    width: 15%;
+    text-align: center;
+}
+
+#fmo-auto-add-products-table .fmo-select,
+#fmo-auto-add-products-table .fmo-input {
+    width: 100%;
+    max-width: 100% !important;
+    margin: 0;
+}
+
+#fmo-auto-add-products-table .fmo-remove-product-row {
+    padding: 6px 12px;
+    font-size: 13px;
+}
+
+#fmo-add-product-row {
+    margin-top: 15px;
+}
+
+@media (max-width: 1200px) {
+    #fmo-auto-add-products-table {
+        display: block;
+        overflow-x: auto;
+        white-space: nowrap;
+    }
+    
+    #fmo-auto-add-products-table thead,
+    #fmo-auto-add-products-table tbody,
+    #fmo-auto-add-products-table tr,
+    #fmo-auto-add-products-table td,
+    #fmo-auto-add-products-table th {
+        display: block;
+    }
+    
+    #fmo-auto-add-products-table thead {
+        display: none;
+    }
+    
+    #fmo-auto-add-products-table tbody tr {
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        margin-bottom: 15px;
+        padding: 15px;
+        background: #ffffff;
+    }
+    
+    #fmo-auto-add-products-table tbody td {
+        border: none;
+        padding: 8px 0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    
+    #fmo-auto-add-products-table tbody td:before {
+        content: attr(data-label);
+        font-weight: 600;
+        color: #374151;
+        margin-right: 15px;
+        flex-shrink: 0;
+    }
+    
+    #fmo-auto-add-products-table .fmo-select,
+    #fmo-auto-add-products-table .fmo-input {
+        flex: 1;
+    }
+}

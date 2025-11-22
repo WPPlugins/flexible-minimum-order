@@ -69,6 +69,245 @@ jQuery(document).ready(function($) {
         toggleCustomMessageField();
     });
     
+    // Toggle auto add fields visibility
+    function toggleAutoAddFields() {
+        var autoAddCheckbox = $('#flexmior_auto_add_enabled');
+        var autoAddFields = $('#fmo-auto-add-hide-field, #fmo-auto-add-remove-field, #fmo-auto-add-products-field');
+        
+        if (autoAddCheckbox.is(':checked')) {
+            autoAddFields.slideDown(300);
+        } else {
+            autoAddFields.slideUp(300);
+        }
+    }
+    
+    // Add new product row to table
+    function addProductRow() {
+        var tbody = $('#fmo-auto-add-products-tbody');
+        if (tbody.length === 0) {
+            alert('Error: Table not found. Please refresh the page.');
+            return;
+        }
+        
+        var rowCount = tbody.find('tr').length;
+        var newIndex = rowCount;
+        
+        // Build products select options
+        var productsSelect = '<option value="0">' + (typeof flexmiorAdmin !== 'undefined' && flexmiorAdmin.strings && flexmiorAdmin.strings.selectProduct ? flexmiorAdmin.strings.selectProduct : '-- Select Product --') + '</option>';
+        
+        // Try to get products from localized data first
+        if (typeof flexmiorAdmin !== 'undefined' && flexmiorAdmin.allProducts && Array.isArray(flexmiorAdmin.allProducts) && flexmiorAdmin.allProducts.length > 0) {
+            for (var i = 0; i < flexmiorAdmin.allProducts.length; i++) {
+                var product = flexmiorAdmin.allProducts[i];
+                if (product && product.id && product.name) {
+                    productsSelect += '<option value="' + product.id + '">' + product.name + ' (ID: ' + product.id + ')</option>';
+                }
+            }
+        } else {
+            // Fallback: Get products HTML from first row if it exists
+            var firstRow = tbody.find('tr').first();
+            if (firstRow.length > 0) {
+                var existingSelect = firstRow.find('.fmo-product-select');
+                if (existingSelect.length > 0) {
+                    productsSelect = existingSelect.html();
+                }
+            } else {
+                alert('Error: Cannot add product row. Products data not available. Please refresh the page.');
+                return;
+            }
+        }
+        
+        // Build discount type select options
+        var discountTypeSelect = '';
+        if (typeof flexmiorAdmin !== 'undefined' && flexmiorAdmin.strings) {
+            discountTypeSelect = '<option value="percent">' + (flexmiorAdmin.strings.discountTypePercent || 'Percentage (%)') + '</option>' +
+                '<option value="fixed">' + (flexmiorAdmin.strings.discountTypeFixed || 'Fixed Amount') + '</option>' +
+                '<option value="price">' + (flexmiorAdmin.strings.discountTypePrice || 'Set Price') + '</option>';
+        } else {
+            // Fallback: Get from first row if it exists
+            var firstRow = tbody.find('tr').first();
+            if (firstRow.length > 0) {
+                var existingDiscountSelect = firstRow.find('.fmo-discount-type-select');
+                if (existingDiscountSelect.length > 0) {
+                    discountTypeSelect = existingDiscountSelect.html();
+                } else {
+                    discountTypeSelect = '<option value="percent">Percentage (%)</option>' +
+                        '<option value="fixed">Fixed Amount</option>' +
+                        '<option value="price">Set Price</option>';
+                }
+            } else {
+                discountTypeSelect = '<option value="percent">Percentage (%)</option>' +
+                    '<option value="fixed">Fixed Amount</option>' +
+                    '<option value="price">Set Price</option>';
+            }
+        }
+        
+        var removeText = (typeof flexmiorAdmin !== 'undefined' && flexmiorAdmin.strings && flexmiorAdmin.strings.remove ? flexmiorAdmin.strings.remove : 'Remove');
+        
+        var newRow = '<tr class="fmo-product-row" data-index="' + newIndex + '">' +
+            '<td>' +
+                '<select name="flexmior_auto_add_products[' + newIndex + '][product_id]" class="fmo-select fmo-product-select" required>' +
+                    productsSelect +
+                '</select>' +
+            '</td>' +
+            '<td>' +
+                '<input type="number" name="flexmior_auto_add_products[' + newIndex + '][threshold]" value="" min="0" step="0.01" class="fmo-input fmo-threshold-input" placeholder="50.00" required />' +
+            '</td>' +
+            '<td>' +
+                '<select name="flexmior_auto_add_products[' + newIndex + '][discount_type]" class="fmo-select fmo-discount-type-select">' +
+                    discountTypeSelect +
+                '</select>' +
+            '</td>' +
+            '<td>' +
+                '<input type="number" name="flexmior_auto_add_products[' + newIndex + '][discount_value]" value="" min="0" step="0.01" class="fmo-input fmo-discount-value-input" placeholder="0.00" />' +
+            '</td>' +
+            '<td>' +
+                '<button type="button" class="button fmo-remove-product-row">' + removeText + '</button>' +
+            '</td>' +
+        '</tr>';
+        
+        tbody.append(newRow);
+        
+        // Trigger change event on discount type select to update placeholder
+        var newRowElement = tbody.find('tr[data-index="' + newIndex + '"]');
+        if (newRowElement.length > 0) {
+            newRowElement.find('.fmo-discount-type-select').trigger('change');
+        }
+    }
+    
+    // Remove product row from table
+    function removeProductRow(button) {
+        var row = $(button).closest('tr');
+        row.fadeOut(300, function() {
+            $(this).remove();
+            // Update indices
+            $('#fmo-auto-add-products-tbody tr').each(function(index) {
+                $(this).attr('data-index', index);
+                $(this).find('input, select').each(function() {
+                    var name = $(this).attr('name');
+                    if (name) {
+                        name = name.replace(/\[\d+\]/, '[' + index + ']');
+                        $(this).attr('name', name);
+                    }
+                });
+            });
+        });
+    }
+    
+    // Handle add product row button
+    $(document).on('click', '#fmo-add-product-row', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        try {
+            addProductRow();
+        } catch (error) {
+            console.error('Error adding product row:', error);
+            alert('Error adding product row. Please refresh the page and try again.');
+        }
+    });
+    
+    // Handle remove product row button
+    $(document).on('click', '.fmo-remove-product-row', function(e) {
+        e.preventDefault();
+        var tbody = $('#fmo-auto-add-products-tbody');
+        if (tbody.find('tr').length > 1) {
+            removeProductRow(this);
+        } else {
+            alert('You must have at least one product row.');
+        }
+    });
+    
+    // Handle discount type change in table rows
+    $(document).on('change', '.fmo-discount-type-select', function() {
+        var discountType = $(this).val();
+        var discountValueInput = $(this).closest('tr').find('.fmo-discount-value-input');
+        var placeholder = '0.00';
+        
+        if (typeof flexmiorAdmin !== 'undefined' && flexmiorAdmin.strings) {
+            if (discountType === 'percent') {
+                placeholder = '10';
+            } else if (discountType === 'fixed') {
+                placeholder = '5.00';
+            } else if (discountType === 'price') {
+                placeholder = '20.00';
+            }
+        } else {
+            if (discountType === 'percent') {
+                placeholder = '10';
+            } else if (discountType === 'fixed') {
+                placeholder = '5.00';
+            } else if (discountType === 'price') {
+                placeholder = '20.00';
+            }
+        }
+        
+        discountValueInput.attr('placeholder', placeholder);
+    });
+    
+    // Toggle discount fields visibility
+    function toggleDiscountFields() {
+        var discountCheckbox = $('#flexmior_auto_add_discount_enabled');
+        var discountFields = $('#fmo-auto-add-discount-type-field, #fmo-auto-add-discount-value-field');
+        var discountType = $('#flexmior_auto_add_discount_type').val();
+        var description = $('#fmo-discount-description');
+        
+        if (discountCheckbox.is(':checked')) {
+            discountFields.slideDown(300);
+        } else {
+            discountFields.slideUp(300);
+        }
+        
+        // Update description based on discount type
+        if (typeof flexmiorAdmin !== 'undefined' && flexmiorAdmin.strings) {
+            if (discountType === 'percent') {
+                description.text(flexmiorAdmin.strings.discountPercent || 'Enter the discount percentage (e.g., 10 for 10% discount).');
+            } else {
+                description.text(flexmiorAdmin.strings.discountFixed || 'Enter the fixed discount amount (e.g., 5.00).');
+            }
+        } else {
+            if (discountType === 'percent') {
+                description.text('Enter the discount percentage (e.g., 10 for 10% discount).');
+            } else {
+                description.text('Enter the fixed discount amount (e.g., 5.00).');
+            }
+        }
+    }
+    
+    // Initialize auto add fields visibility
+    toggleAutoAddFields();
+    toggleDiscountFields();
+    
+    // Listen for auto add checkbox changes
+    $('#flexmior_auto_add_enabled').on('change', function() {
+        toggleAutoAddFields();
+        toggleDiscountFields();
+    });
+    
+    // Listen for discount checkbox changes
+    $('#flexmior_auto_add_discount_enabled').on('change', function() {
+        toggleDiscountFields();
+    });
+    
+    // Listen for discount type changes
+    $('#flexmior_auto_add_discount_type').on('change', function() {
+        var discountType = $(this).val();
+        var description = $('#fmo-discount-description');
+        
+        if (typeof flexmiorAdmin !== 'undefined' && flexmiorAdmin.strings) {
+            if (discountType === 'percent') {
+                description.text(flexmiorAdmin.strings.discountPercent || 'Enter the discount percentage (e.g., 10 for 10% discount).');
+            } else {
+                description.text(flexmiorAdmin.strings.discountFixed || 'Enter the fixed discount amount (e.g., 5.00).');
+            }
+        } else {
+            if (discountType === 'percent') {
+                description.text('Enter the discount percentage (e.g., 10 for 10% discount).');
+            } else {
+                description.text('Enter the fixed discount amount (e.g., 5.00).');
+            }
+        }
+    });
+    
     // Toggle category amount input based on enable checkbox
     function toggleCategoryAmountInput() {
         $('.fmo-category-enable-checkbox').each(function() {

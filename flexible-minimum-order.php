@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) { exit; } // Exit if accessed directly
  * Plugin Name: Flexible Minimum Order
  * Plugin URI: https://wpsupporting.com/plugins/flexible-minimum-order/
  * Description: Set a custom minimum order amount for WooCommerce with modern admin interface and full HPOS compatibility.
- * Version: 1.2.1
+ * Version: 1.3.0
  * Author: wpsupporting
  * Author URI: https://wpsupporting.com
  * Text Domain: flexible-minimum-order
@@ -48,7 +48,7 @@ if ( ! in_array( 'woocommerce/woocommerce.php', apply_filters( 'active_plugins',
 }
 
 // Дефинираме константи
-define( 'FLEXMIOR_VERSION', '1.2.1' );
+define( 'FLEXMIOR_VERSION', '1.3.0' );
 define( 'FLEXMIOR_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FLEXMIOR_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
@@ -186,6 +186,23 @@ class FLEXMIOR_Plugin {
         
         // Обработка на директни checkout линкове
         add_action( 'template_redirect', array( $this, 'handle_direct_checkout_link' ) );
+        
+        // Автоматично добавяне на продукт при достигната сума
+        add_action( 'woocommerce_cart_updated', array( $this, 'maybe_auto_add_product' ) );
+        add_action( 'woocommerce_after_cart_item_quantity_update', array( $this, 'maybe_auto_add_product' ), 10, 4 );
+        add_action( 'woocommerce_add_to_cart', array( $this, 'maybe_auto_add_product' ), 10, 6 );
+        
+        // Скриване на продукта от магазина
+        add_filter( 'woocommerce_product_is_visible', array( $this, 'hide_auto_add_product_from_shop' ), 10, 2 );
+        add_action( 'pre_get_posts', array( $this, 'exclude_auto_add_product_from_queries' ) );
+        
+        // Прилагане на отстъпка за автоматично добавения продукт
+        // Използваме по-висок приоритет за да работи правилно с други плъгини
+        add_action( 'woocommerce_before_calculate_totals', array( $this, 'apply_auto_add_product_discount' ), 999, 1 );
+        
+        // Филтри за показване на отстъпката (за да работи с валутни плъгини)
+        add_filter( 'woocommerce_cart_item_price', array( $this, 'display_auto_add_product_discount_price' ), 10, 3 );
+        add_filter( 'woocommerce_cart_item_subtotal', array( $this, 'display_auto_add_product_discount_subtotal' ), 10, 3 );
         
         // Добавяме action link в списъка с продукти за копиране на checkout линк
         if ( is_admin() ) {
@@ -646,7 +663,7 @@ class FLEXMIOR_Plugin {
         }
         
         // Check for page parameter
-        if ( 'flexible-minimum-order-about' === $page || 'flexmior-order-progress' === $page || 'flexmior-product-links' === $page ) {
+        if ( 'flexible-minimum-order-about' === $page || 'flexmior-order-progress' === $page || 'flexmior-product-links' === $page || 'flexmior-auto-add-product' === $page ) {
             $match = true;
         }
 
@@ -660,6 +677,11 @@ class FLEXMIOR_Plugin {
             $match = true;
         }
 
+        // Check for Auto Add Product page
+        if ( 'flexible-minimum-order_page_flexmior-auto-add-product' === $hook ) {
+            $match = true;
+        }
+
         // Check for products list page (to show copy link action)
         if ( $screen && isset( $screen->id ) && 'edit-product' === $screen->id ) {
             $match = true;
@@ -669,8 +691,8 @@ class FLEXMIOR_Plugin {
             wp_enqueue_style( 'fmo-admin-style', FLEXMIOR_PLUGIN_URL . 'assets/admin.css', array(), FLEXMIOR_VERSION );
             wp_enqueue_script( 'fmo-admin-script', FLEXMIOR_PLUGIN_URL . 'assets/admin.js', array( 'jquery' ), FLEXMIOR_VERSION, true );
             
-            // Локализираме скрипта с AJAX данни
-            wp_localize_script( 'fmo-admin-script', 'flexmiorAdmin', array(
+            // Подготвяме данни за локализация
+            $localize_data = array(
                 'ajaxUrl' => admin_url( 'admin-ajax.php' ),
                 'nonce'   => wp_create_nonce( 'flexmior-ajax-nonce' ),
                 'strings' => array(
@@ -682,8 +704,46 @@ class FLEXMIOR_Plugin {
                     'copied'     => __( 'Copied!', 'flexible-minimum-order' ),
                     // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
                     'copyFailed' => __( 'Failed to copy link. Please copy manually.', 'flexible-minimum-order' ),
+                    // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+                    'discountPercent' => __( 'Enter the discount percentage (e.g., 10 for 10% discount).', 'flexible-minimum-order' ),
+                    // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+                    'discountFixed' => __( 'Enter the fixed discount amount (e.g., 5.00).', 'flexible-minimum-order' ),
+                    // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+                    'discountPrice' => __( 'Enter the specific price for the product (e.g., 20.00).', 'flexible-minimum-order' ),
+                    // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+                    'selectProduct' => __( '-- Select Product --', 'flexible-minimum-order' ),
+                    // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+                    'remove' => __( 'Remove', 'flexible-minimum-order' ),
+                    // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+                    'discountTypePercent' => __( 'Percentage (%)', 'flexible-minimum-order' ),
+                    // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+                    'discountTypeFixed' => __( 'Fixed Amount', 'flexible-minimum-order' ),
+                    // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+                    'discountTypePrice' => __( 'Set Price', 'flexible-minimum-order' ),
                 ),
-            ) );
+            );
+            
+            // Ако сме на Auto Add Product страницата, добавяме продуктите
+            if ( 'flexible-minimum-order_page_flexmior-auto-add-product' === $hook && class_exists( 'WooCommerce' ) ) {
+                $products = wc_get_products( array(
+                    'limit'  => -1,
+                    'status' => 'publish',
+                    'orderby' => 'title',
+                    'order' => 'ASC',
+                ) );
+                
+                $products_data = array();
+                foreach ( $products as $product ) {
+                    $products_data[] = array(
+                        'id'   => $product->get_id(),
+                        'name' => $product->get_name(),
+                    );
+                }
+                $localize_data['allProducts'] = $products_data;
+            }
+            
+            // Локализираме скрипта с AJAX данни
+            wp_localize_script( 'fmo-admin-script', 'flexmiorAdmin', $localize_data );
             
             // Зареждаме order-progress.js само на Order Progress страницата
             if ( 'flexmior-order-progress' === $page ) {
@@ -892,6 +952,429 @@ class FLEXMIOR_Plugin {
             'product_name' => $product->get_name(),
             'variations'   => $variations,
         ) );
+    }
+
+    /**
+     * Проверява и добавя автоматично продукти в количката при достигната сума
+     */
+    public function maybe_auto_add_product() {
+        // Защита срещу безкраен цикъл
+        static $processing = false;
+        if ( $processing ) {
+            return;
+        }
+        $processing = true;
+
+        // Проверяваме дали функционалността е активирана
+        $auto_add_enabled = get_option( 'flexmior_auto_add_enabled', 0 );
+        if ( ! $auto_add_enabled ) {
+            $processing = false;
+            return;
+        }
+
+        // Проверяваме дали WooCommerce е активен
+        if ( ! function_exists( 'WC' ) || ! WC() || ! WC()->cart ) {
+            $processing = false;
+            return;
+        }
+
+        // Вземаме настройките за множество продукти
+        $auto_add_products = get_option( 'flexmior_auto_add_products', array() );
+        $remove_below = get_option( 'flexmior_auto_add_remove_below', 0 );
+
+        // Миграция от стари настройки (за обратна съвместимост)
+        if ( empty( $auto_add_products ) ) {
+            $old_product_id = get_option( 'flexmior_auto_add_product_id', 0 );
+            $old_threshold = get_option( 'flexmior_auto_add_threshold', 0 );
+            if ( $old_product_id > 0 && $old_threshold > 0 ) {
+                $auto_add_products = array(
+                    array(
+                        'product_id'    => $old_product_id,
+                        'threshold'     => $old_threshold,
+                        'discount_type' => get_option( 'flexmior_auto_add_discount_type', 'percent' ),
+                        'discount_value' => get_option( 'flexmior_auto_add_discount_value', 0 ),
+                    ),
+                );
+            }
+        }
+
+        if ( empty( $auto_add_products ) ) {
+            $processing = false;
+            return;
+        }
+
+        // Създаваме списък с ID-та на автоматично добавените продукти
+        $auto_add_product_ids = array();
+        foreach ( $auto_add_products as $product_data ) {
+            $auto_add_product_ids[] = intval( $product_data['product_id'] );
+        }
+
+        // Изчисляваме текущата сума в количката (без автоматично добавените продукти)
+        $cart_total = 0;
+        foreach ( WC()->cart->get_cart() as $cart_item ) {
+            $cart_product_id = ! empty( $cart_item['variation_id'] ) ? $cart_item['variation_id'] : $cart_item['product_id'];
+            // Пропускаме автоматично добавените продукти при изчисляване на сумата
+            if ( ! in_array( $cart_product_id, $auto_add_product_ids, true ) ) {
+                $cart_total += floatval( $cart_item['line_subtotal'] );
+            }
+        }
+
+        // Обработваме всеки продукт
+        foreach ( $auto_add_products as $product_data ) {
+            $product_id = intval( $product_data['product_id'] );
+            $threshold = floatval( $product_data['threshold'] );
+
+            if ( $product_id <= 0 || $threshold <= 0 ) {
+                continue;
+            }
+
+            // Проверяваме дали продуктът съществува
+            $product = wc_get_product( $product_id );
+            if ( ! $product || ! $product->is_purchasable() ) {
+                continue;
+            }
+
+            // Проверяваме дали продуктът вече е в количката
+            $cart_item_key = $this->find_cart_item_key( $product_id );
+
+            // Ако продуктът е в количката
+            if ( $cart_item_key !== false ) {
+                // Проверяваме дали трябва да го премахнем (ако сумата е под threshold и опцията е активирана)
+                if ( $remove_below && $cart_total < $threshold ) {
+                    WC()->cart->remove_cart_item( $cart_item_key );
+                }
+                continue;
+            }
+
+            // Ако продуктът не е в количката, проверяваме дали трябва да го добавим
+            if ( $cart_total >= $threshold ) {
+                // Добавяме продукта в количката
+                $quantity = 1;
+                if ( $product->is_type( 'variable' ) ) {
+                    // За вариации трябва да вземем първата налична вариация
+                    $variations = $product->get_available_variations();
+                    if ( ! empty( $variations ) ) {
+                        $variation_id = $variations[0]['variation_id'];
+                        WC()->cart->add_to_cart( $product_id, $quantity, $variation_id );
+                    }
+                } else {
+                    WC()->cart->add_to_cart( $product_id, $quantity );
+                }
+            }
+        }
+
+        $processing = false;
+    }
+
+    /**
+     * Намира cart item key за даден продукт
+     */
+    private function find_cart_item_key( $product_id ) {
+        if ( ! function_exists( 'WC' ) || ! WC() || ! WC()->cart ) {
+            return false;
+        }
+
+        foreach ( WC()->cart->get_cart() as $cart_item_key => $cart_item ) {
+            $cart_product_id = ! empty( $cart_item['variation_id'] ) ? $cart_item['variation_id'] : $cart_item['product_id'];
+            if ( $cart_product_id == $product_id ) {
+                return $cart_item_key;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Скрива продуктите от магазина ако е настроено
+     */
+    public function hide_auto_add_product_from_shop( $visible, $product_id ) {
+        // Проверяваме дали функционалността е активирана
+        $auto_add_enabled = get_option( 'flexmior_auto_add_enabled', 0 );
+        $auto_add_hide_product = get_option( 'flexmior_auto_add_hide_product', 0 );
+        
+        if ( ! $auto_add_enabled || ! $auto_add_hide_product ) {
+            return $visible;
+        }
+
+        // Вземаме списъка с продукти за автоматично добавяне
+        $auto_add_products = get_option( 'flexmior_auto_add_products', array() );
+        
+        // Миграция от стари настройки
+        if ( empty( $auto_add_products ) ) {
+            $old_product_id = get_option( 'flexmior_auto_add_product_id', 0 );
+            if ( $old_product_id > 0 ) {
+                $auto_add_products = array( array( 'product_id' => $old_product_id ) );
+            }
+        }
+
+        // Проверяваме дали това е продукт за автоматично добавяне
+        foreach ( $auto_add_products as $product_data ) {
+            $auto_add_product_id = intval( $product_data['product_id'] );
+            if ( $product_id == $auto_add_product_id ) {
+                // Скриваме продукта от магазина, но го показваме в количката
+                if ( is_cart() || is_checkout() ) {
+                    return true; // Показваме в количката и checkout
+                }
+                return false; // Скриваме от shop, category, search страници
+            }
+        }
+
+        return $visible;
+    }
+
+    /**
+     * Изключва продуктите от заявките (shop, category, search)
+     */
+    public function exclude_auto_add_product_from_queries( $query ) {
+        // Проверяваме дали функционалността е активирана
+        $auto_add_enabled = get_option( 'flexmior_auto_add_enabled', 0 );
+        $auto_add_hide_product = get_option( 'flexmior_auto_add_hide_product', 0 );
+        
+        if ( ! $auto_add_enabled || ! $auto_add_hide_product ) {
+            return;
+        }
+
+        // Проверяваме дали това е WooCommerce заявка
+        if ( ! $query->is_main_query() || is_admin() ) {
+            return;
+        }
+
+        // Проверяваме дали сме на shop, category или search страница
+        if ( ! ( is_shop() || is_product_category() || is_product_tag() || is_search() ) ) {
+            return;
+        }
+
+        // Вземаме списъка с продукти за автоматично добавяне
+        $auto_add_products = get_option( 'flexmior_auto_add_products', array() );
+        
+        // Миграция от стари настройки
+        if ( empty( $auto_add_products ) ) {
+            $old_product_id = get_option( 'flexmior_auto_add_product_id', 0 );
+            if ( $old_product_id > 0 ) {
+                $auto_add_products = array( array( 'product_id' => $old_product_id ) );
+            }
+        }
+
+        if ( empty( $auto_add_products ) ) {
+            return;
+        }
+
+        // Събираме ID-та на продуктите
+        $product_ids = array();
+        foreach ( $auto_add_products as $product_data ) {
+            $product_id = intval( $product_data['product_id'] );
+            if ( $product_id > 0 ) {
+                $product_ids[] = $product_id;
+            }
+        }
+
+        if ( empty( $product_ids ) ) {
+            return;
+        }
+
+        // Изключваме продуктите от заявката
+        $post__not_in = $query->get( 'post__not_in' );
+        if ( ! is_array( $post__not_in ) ) {
+            $post__not_in = array();
+        }
+        $post__not_in = array_merge( $post__not_in, $product_ids );
+        $query->set( 'post__not_in', $post__not_in );
+    }
+
+    /**
+     * Прилага отстъпка за автоматично добавените продукти (само ако сумата е над threshold)
+     * Използва cart item meta за да избегне конфликти с други плъгини
+     */
+    public function apply_auto_add_product_discount( $cart ) {
+        // Защита срещу множествено извикване
+        static $processing = false;
+        if ( $processing ) {
+            return;
+        }
+        $processing = true;
+
+        // Проверяваме дали функционалността е активирана
+        $auto_add_enabled = get_option( 'flexmior_auto_add_enabled', 0 );
+        
+        if ( ! $auto_add_enabled ) {
+            $processing = false;
+            return;
+        }
+
+        // Проверяваме дали WooCommerce е активен
+        if ( ! function_exists( 'WC' ) || ! WC() || ! WC()->cart ) {
+            $processing = false;
+            return;
+        }
+
+        // Вземаме настройките за множество продукти
+        $auto_add_products = get_option( 'flexmior_auto_add_products', array() );
+
+        // Миграция от стари настройки (за обратна съвместимост)
+        if ( empty( $auto_add_products ) ) {
+            $old_product_id = get_option( 'flexmior_auto_add_product_id', 0 );
+            $old_threshold = get_option( 'flexmior_auto_add_threshold', 0 );
+            $old_discount_type = get_option( 'flexmior_auto_add_discount_type', 'percent' );
+            $old_discount_value = get_option( 'flexmior_auto_add_discount_value', 0 );
+            
+            if ( $old_product_id > 0 && $old_threshold > 0 && $old_discount_value > 0 ) {
+                $auto_add_products = array(
+                    array(
+                        'product_id'    => $old_product_id,
+                        'threshold'     => $old_threshold,
+                        'discount_type' => $old_discount_type,
+                        'discount_value' => $old_discount_value,
+                    ),
+                );
+            }
+        }
+
+        if ( empty( $auto_add_products ) ) {
+            $processing = false;
+            return;
+        }
+
+        // Създаваме мап на продуктите с техните настройки
+        $products_map = array();
+        $auto_add_product_ids = array();
+        foreach ( $auto_add_products as $product_data ) {
+            $product_id = intval( $product_data['product_id'] );
+            if ( $product_id > 0 ) {
+                $products_map[ $product_id ] = $product_data;
+                $auto_add_product_ids[] = $product_id;
+            }
+        }
+
+        if ( empty( $products_map ) ) {
+            $processing = false;
+            return;
+        }
+
+        // Изчисляваме текущата сума в количката (без автоматично добавените продукти)
+        $cart_total = 0;
+        foreach ( $cart->get_cart() as $cart_item ) {
+            $cart_product_id = ! empty( $cart_item['variation_id'] ) ? $cart_item['variation_id'] : $cart_item['product_id'];
+            // Пропускаме автоматично добавените продукти при изчисляване на сумата
+            if ( ! in_array( $cart_product_id, $auto_add_product_ids, true ) ) {
+                $cart_total += floatval( $cart_item['line_subtotal'] );
+            }
+        }
+
+        // Прилагаме отстъпка за всеки продукт САМО ако сумата е над неговия threshold
+        foreach ( $cart->get_cart() as $cart_item_key => $cart_item ) {
+            $cart_product_id = ! empty( $cart_item['variation_id'] ) ? $cart_item['variation_id'] : $cart_item['product_id'];
+            
+            // Проверяваме дали това е автоматично добавен продукт
+            if ( ! isset( $products_map[ $cart_product_id ] ) ) {
+                continue;
+            }
+
+            $product_data = $products_map[ $cart_product_id ];
+            $threshold = floatval( $product_data['threshold'] );
+            $discount_type = isset( $product_data['discount_type'] ) ? $product_data['discount_type'] : 'percent';
+            $discount_value = floatval( $product_data['discount_value'] );
+
+            // Ако няма отстъпка, пропускаме
+            if ( $discount_value <= 0 ) {
+                continue;
+            }
+
+            // Вземаме оригиналната цена от продукта
+            $product = wc_get_product( $cart_product_id );
+            if ( ! $product ) {
+                continue;
+            }
+            
+            $original_price = floatval( $product->get_price() );
+            
+            // Запазваме оригиналната цена в cart item meta (за защита срещу презаписване)
+            if ( ! isset( $cart_item['flexmior_original_price'] ) ) {
+                $cart->cart_contents[ $cart_item_key ]['flexmior_original_price'] = $original_price;
+            } else {
+                // Използваме запазената оригинална цена
+                $original_price = floatval( $cart_item['flexmior_original_price'] );
+            }
+            
+            if ( $cart_total >= $threshold ) {
+                // Прилагаме отстъпка
+                $discounted_price = $original_price;
+                
+                if ( $discount_type === 'percent' ) {
+                    // Процентна отстъпка
+                    $discount_amount = ( $original_price * $discount_value ) / 100;
+                    $discounted_price = max( 0, $original_price - $discount_amount );
+                } elseif ( $discount_type === 'fixed' ) {
+                    // Фиксирана отстъпка
+                    $discounted_price = max( 0, $original_price - $discount_value );
+                } elseif ( $discount_type === 'price' ) {
+                    // Директна цена
+                    $discounted_price = max( 0, $discount_value );
+                }
+                
+                // Запазваме отстъпката в cart item meta
+                $cart->cart_contents[ $cart_item_key ]['flexmior_discount_applied'] = true;
+                $cart->cart_contents[ $cart_item_key ]['flexmior_discounted_price'] = $discounted_price;
+                
+                // Прилагаме отстъпката само ако цената не е променена от друг плъгин
+                $current_price = floatval( $cart_item['data']->get_price() );
+                if ( abs( $current_price - $original_price ) < 0.01 ) {
+                    // Цената не е променена от друг плъгин, можем да приложим отстъпката
+                    $cart_item['data']->set_price( $discounted_price );
+                }
+            } else {
+                // Премахваме отстъпката (връщаме оригиналната цена)
+                $cart->cart_contents[ $cart_item_key ]['flexmior_discount_applied'] = false;
+                unset( $cart->cart_contents[ $cart_item_key ]['flexmior_discounted_price'] );
+                
+                // Връщаме оригиналната цена само ако не е променена от друг плъгин
+                $current_price = floatval( $cart_item['data']->get_price() );
+                if ( isset( $cart_item['flexmior_discounted_price'] ) && abs( $current_price - floatval( $cart_item['flexmior_discounted_price'] ) ) < 0.01 ) {
+                    // Текущата цена е нашата отстъпка, можем да я върнем
+                    $cart_item['data']->set_price( $original_price );
+                }
+            }
+        }
+
+        $processing = false;
+    }
+
+    /**
+     * Показва отстъпката в цената (за съвместимост с валутни плъгини)
+     */
+    public function display_auto_add_product_discount_price( $price, $cart_item, $cart_item_key ) {
+        // Проверяваме дали има приложена отстъпка
+        if ( ! isset( $cart_item['flexmior_discount_applied'] ) || ! $cart_item['flexmior_discount_applied'] ) {
+            return $price;
+        }
+
+        if ( ! isset( $cart_item['flexmior_discounted_price'] ) ) {
+            return $price;
+        }
+
+        // Показваме отстъпката
+        $discounted_price = floatval( $cart_item['flexmior_discounted_price'] );
+        return wc_price( $discounted_price );
+    }
+
+    /**
+     * Показва отстъпката в subtotal (за съвместимост с валутни плъгини)
+     */
+    public function display_auto_add_product_discount_subtotal( $subtotal, $cart_item, $cart_item_key ) {
+        // Проверяваме дали има приложена отстъпка
+        if ( ! isset( $cart_item['flexmior_discount_applied'] ) || ! $cart_item['flexmior_discount_applied'] ) {
+            return $subtotal;
+        }
+
+        if ( ! isset( $cart_item['flexmior_discounted_price'] ) ) {
+            return $subtotal;
+        }
+
+        // Показваме отстъпката
+        $discounted_price = floatval( $cart_item['flexmior_discounted_price'] );
+        $quantity = intval( $cart_item['quantity'] );
+        $total = $discounted_price * $quantity;
+        
+        return wc_price( $total );
     }
 
     /**
