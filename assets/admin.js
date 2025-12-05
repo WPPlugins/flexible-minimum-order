@@ -352,4 +352,233 @@ jQuery(document).ready(function($) {
             $element.select();
         }
     }
+    
+    // Copy checkout link functionality for product list
+    $(document).on('click', '.flexmior-copy-checkout-link', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        
+        var $this = $(this);
+        var isVariable = $this.hasClass('flexmior-variable-product') || $this.attr('data-is-variable') === '1';
+        
+        // Извличаме product ID - опитваме се по различни начини
+        var productId = $this.attr('data-product-id');
+        if (!productId) {
+            productId = $this.data('product-id');
+        }
+        if (!productId) {
+            // Опитваме се да извлечем от href или други атрибути
+            var href = $this.attr('href');
+            if (href && href.indexOf('product_id=') !== -1) {
+                var match = href.match(/product_id=(\d+)/);
+                if (match && match[1]) {
+                    productId = match[1];
+                }
+            }
+        }
+        
+        // Конвертираме в число
+        productId = parseInt(productId, 10);
+        
+        if (!productId || isNaN(productId) || productId <= 0) {
+            console.warn('Flexmior: No valid product ID found', $this);
+            alert('Error: Product ID not found.');
+            return false;
+        }
+        
+        // Ако е variable продукт, показваме popup
+        if (isVariable) {
+            showVariationModal(productId, $this);
+            return false;
+        }
+        
+        // За обикновени продукти, копираме директно
+        var link = $this.attr('data-link') || $this.data('link');
+        
+        if (!link) {
+            console.warn('Flexmior: No link to copy for product ID:', productId);
+            alert('Error: No link found to copy.');
+            return false;
+        }
+        
+        // Use modern Clipboard API if available
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(link).then(function() {
+                showLinkCopySuccess($this);
+            }).catch(function(err) {
+                console.warn('Flexmior: Clipboard API failed:', err);
+                fallbackLinkCopy($this, link);
+            });
+        } else {
+            // Fallback for older browsers
+            fallbackLinkCopy($this, link);
+        }
+        
+        return false;
+    });
+    
+    // Функция за показване на модално прозорец за вариации
+    function showVariationModal(productId, $trigger) {
+        var modal = $('#flexmior-variation-modal');
+        
+        // Проверяваме дали модалното прозорец съществува
+        if (modal.length === 0) {
+            console.warn('Flexmior: Modal not found');
+            alert('Error: Variation selection modal not available. Please refresh the page.');
+            return;
+        }
+        
+        var select = $('#flexmior-modal-variation-select');
+        var productName = $('.flexmior-modal-product-name');
+        var copyBtn = $('.flexmior-modal-btn-copy');
+        
+        // Проверяваме дали flexmiorAdmin е зареден
+        if (typeof flexmiorAdmin === 'undefined') {
+            console.warn('Flexmior: flexmiorAdmin not loaded');
+            alert('Error: Plugin scripts not loaded properly. Please refresh the page.');
+            return;
+        }
+        
+        // Показваме модалното прозорец
+        modal.addClass('show').css('display', 'flex');
+        select.html('<option value="">' + (flexmiorAdmin.strings && flexmiorAdmin.strings.loading ? flexmiorAdmin.strings.loading : 'Loading...') + '</option>');
+        copyBtn.prop('disabled', true);
+        productName.text('');
+        
+        // Зареждаме вариациите чрез AJAX
+        $.ajax({
+            url: flexmiorAdmin.ajaxUrl,
+            type: 'POST',
+            data: {
+                action: 'flexmior_get_variations',
+                product_id: productId,
+                nonce: flexmiorAdmin.nonce
+            },
+            success: function(response) {
+                if (response.success && response.data) {
+                    productName.text(response.data.product_name);
+                    select.html('<option value="">-- Select a variation --</option>');
+                    
+                    if (response.data.variations && response.data.variations.length > 0) {
+                        $.each(response.data.variations, function(index, variation) {
+                            var optionText = variation.name + ' - ' + variation.price_html;
+                            if (variation.attributes) {
+                                optionText += ' (' + variation.attributes + ')';
+                            }
+                            select.append('<option value="' + variation.id + '">' + optionText + '</option>');
+                        });
+                    } else {
+                        select.html('<option value="">No variations available</option>');
+                    }
+                } else {
+                    var errorMsg = (flexmiorAdmin.strings && flexmiorAdmin.strings.error) ? flexmiorAdmin.strings.error : 'Error loading variations';
+                    alert(errorMsg);
+                    closeVariationModal();
+                }
+            },
+            error: function(xhr, status, error) {
+                console.error('Flexmior: AJAX error', status, error);
+                var errorMsg = (flexmiorAdmin.strings && flexmiorAdmin.strings.error) ? flexmiorAdmin.strings.error : 'Error loading variations';
+                alert(errorMsg);
+                closeVariationModal();
+            }
+        });
+        
+        // Запазваме trigger за след копиране
+        modal.data('trigger', $trigger);
+        modal.data('product-id', productId);
+    }
+    
+    // Функция за затваряне на модалното прозорец
+    function closeVariationModal() {
+        var modal = $('#flexmior-variation-modal');
+        modal.removeClass('show').css('display', 'none');
+        $('#flexmior-modal-variation-select').html('<option value="">-- Select a variation --</option>');
+        $('.flexmior-modal-product-name').text('');
+        $('.flexmior-modal-btn-copy').prop('disabled', true);
+    }
+    
+    // Затваряне на модалното прозорец
+    $(document).on('click', '.flexmior-modal-close, .flexmior-modal-overlay, .flexmior-modal-btn-cancel', function() {
+        closeVariationModal();
+    });
+    
+    // При промяна на вариацията, активираме бутона за копиране
+    $(document).on('change', '#flexmior-modal-variation-select', function() {
+        var variationId = $(this).val();
+        $('.flexmior-modal-btn-copy').prop('disabled', !variationId);
+    });
+    
+    // Копиране на линка след избор на вариация
+    $(document).on('click', '.flexmior-modal-btn-copy', function() {
+        var modal = $('#flexmior-variation-modal');
+        var variationId = $('#flexmior-modal-variation-select').val();
+        var productId = modal.data('product-id');
+        var $trigger = modal.data('trigger');
+        
+        if (!variationId || !productId) {
+            return;
+        }
+        
+        // Генерираме линка
+        var baseUrl = window.location.origin + '/';
+        var link = baseUrl + '?flexmior_add_to_cart=' + productId + '&flexmior_redirect=checkout&variation_id=' + variationId;
+        
+        // Копираме линка
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(link).then(function() {
+                showLinkCopySuccess($trigger);
+                closeVariationModal();
+            }).catch(function(err) {
+                console.warn('Flexmior: Clipboard API failed:', err);
+                fallbackLinkCopy($trigger, link);
+                closeVariationModal();
+            });
+        } else {
+            fallbackLinkCopy($trigger, link);
+            closeVariationModal();
+        }
+    });
+    
+    function showLinkCopySuccess($element) {
+        var originalHtml = $element.html();
+        var copiedText = (typeof flexmiorAdmin !== 'undefined' && flexmiorAdmin.strings && flexmiorAdmin.strings.copied) ? flexmiorAdmin.strings.copied : 'Copied!';
+        $element.html('<span class="dashicons dashicons-yes" style="font-size: 16px; vertical-align: middle; margin-right: 2px; color: #00a32a;"></span> ' + copiedText);
+        $element.css('color', '#00a32a');
+        
+        setTimeout(function() {
+            $element.html(originalHtml).css('color', '');
+        }, 2000);
+    }
+    
+    function fallbackLinkCopy($element, text) {
+        try {
+            var tempTextarea = $('<textarea>');
+            tempTextarea.val(text);
+            tempTextarea.css({
+                position: 'absolute',
+                left: '-9999px',
+                top: '-9999px',
+                opacity: '0'
+            });
+            $('body').append(tempTextarea);
+            
+            tempTextarea[0].select();
+            tempTextarea[0].setSelectionRange(0, 99999);
+            
+            var successful = document.execCommand('copy');
+            tempTextarea.remove();
+            
+            if (successful) {
+                showLinkCopySuccess($element);
+            } else {
+                var errorMsg = (typeof flexmiorAdmin !== 'undefined' && flexmiorAdmin.strings && flexmiorAdmin.strings.copyFailed) ? flexmiorAdmin.strings.copyFailed : 'Failed to copy link. Please copy manually.';
+                alert(errorMsg);
+            }
+        } catch (err) {
+            console.warn('Fallback copy failed:', err);
+            var errorMsg = (typeof flexmiorAdmin !== 'undefined' && flexmiorAdmin.strings && flexmiorAdmin.strings.copyFailed) ? flexmiorAdmin.strings.copyFailed : 'Failed to copy link. Please copy manually.';
+            alert(errorMsg);
+        }
+    }
 });

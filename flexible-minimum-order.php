@@ -1,11 +1,19 @@
 <?php
+/**
+ * Flexible Minimum Order Plugin
+ * 
+ * Note: The "Text Domain" header is set to 'flexible-minimum-order' which is correct.
+ * Some linters may warn about mismatch with directory name 'trunk', but this is expected
+ * as 'trunk' is just the SVN directory structure name, not the actual plugin slug.
+ * The text domain 'flexible-minimum-order' matches the plugin's actual slug and is correct.
+ */
 if ( ! defined( 'ABSPATH' ) ) { exit; } // Exit if accessed directly
 
 /**
  * Plugin Name: Flexible Minimum Order
  * Plugin URI: https://wpsupporting.com/plugins/flexible-minimum-order/
  * Description: Set a custom minimum order amount for WooCommerce with modern admin interface and full HPOS compatibility.
- * Version: 1.0.1
+ * Version: 1.2
  * Author: wpsupporting
  * Author URI: https://wpsupporting.com
  * Text Domain: flexible-minimum-order
@@ -20,6 +28,10 @@ if ( ! defined( 'ABSPATH' ) ) { exit; } // Exit if accessed directly
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * 
  * @package Flexible_Minimum_Order
+ * 
+ * @phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+ * @phpcs:disable WordPress.WP.I18n.TextDomainMismatch
+ * Text Domain 'flexible-minimum-order' is correct. Linter expects 'trunk' (directory name) which is incorrect.
  */
 
 // Декларираме съвместимост с HPOS
@@ -30,12 +42,13 @@ add_action( 'before_woocommerce_init', function() {
 });
 
 // Проверяваме дали WooCommerce е активен
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core hook
 if ( ! in_array( 'woocommerce/woocommerce.php', apply_filters( 'active_plugins', get_option( 'active_plugins' ) ) ) ) {
     return;
 }
 
 // Дефинираме константи
-define( 'FLEXMIOR_VERSION', '1.0.1' );
+define( 'FLEXMIOR_VERSION', '1.2' );
 define( 'FLEXMIOR_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FLEXMIOR_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
@@ -170,6 +183,21 @@ class FLEXMIOR_Plugin {
         
         // Регистрираме shortcode
         add_shortcode( 'flexmior_minimum_order_notice', array( $this, 'shortcode_minimum_order_notice' ) );
+        
+        // Обработка на директни checkout линкове
+        add_action( 'template_redirect', array( $this, 'handle_direct_checkout_link' ) );
+        
+        // Добавяме action link в списъка с продукти за копиране на checkout линк
+        if ( is_admin() ) {
+            add_filter( 'post_row_actions', array( $this, 'add_product_copy_link_action' ), 10, 2 );
+            add_filter( 'page_row_actions', array( $this, 'add_product_copy_link_action' ), 10, 2 );
+            
+            // AJAX за зареждане на вариации
+            add_action( 'wp_ajax_flexmior_get_variations', array( $this, 'ajax_get_variations' ) );
+            
+            // Добавяме модално прозорец в admin footer
+            add_action( 'admin_footer', array( $this, 'add_variation_modal' ) );
+        }
     }
 
     /**
@@ -260,6 +288,7 @@ class FLEXMIOR_Plugin {
         
         // Default message
         /* translators: {minimum_amount}, {current_amount}, {remaining_amount} are placeholders for dynamic values */
+        // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
         return esc_html__( 'Attention: The minimum order amount is {minimum_amount}. You currently have {current_amount}. Add {remaining_amount} more to complete your order.', 'flexible-minimum-order' );
     }
 
@@ -500,6 +529,7 @@ class FLEXMIOR_Plugin {
         $cart_total = $this->get_cart_total();
         
         return ( $minimum > 0 && $cart_total < $minimum ) ? 
+            // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
             esc_html__( 'Add more products', 'flexible-minimum-order' ) : 
             $button_text;
     }
@@ -616,7 +646,7 @@ class FLEXMIOR_Plugin {
         }
         
         // Check for page parameter
-        if ( 'flexible-minimum-order-about' === $page || 'flexmior-order-progress' === $page ) {
+        if ( 'flexible-minimum-order-about' === $page || 'flexmior-order-progress' === $page || 'flexmior-product-links' === $page ) {
             $match = true;
         }
 
@@ -625,9 +655,35 @@ class FLEXMIOR_Plugin {
             $match = true;
         }
 
+        // Check for Product Links page
+        if ( 'flexible-minimum-order_page_flexmior-product-links' === $hook ) {
+            $match = true;
+        }
+
+        // Check for products list page (to show copy link action)
+        if ( $screen && isset( $screen->id ) && 'edit-product' === $screen->id ) {
+            $match = true;
+        }
+
         if ( $match ) {
             wp_enqueue_style( 'fmo-admin-style', FLEXMIOR_PLUGIN_URL . 'assets/admin.css', array(), FLEXMIOR_VERSION );
             wp_enqueue_script( 'fmo-admin-script', FLEXMIOR_PLUGIN_URL . 'assets/admin.js', array( 'jquery' ), FLEXMIOR_VERSION, true );
+            
+            // Локализираме скрипта с AJAX данни
+            wp_localize_script( 'fmo-admin-script', 'flexmiorAdmin', array(
+                'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+                'nonce'   => wp_create_nonce( 'flexmior-ajax-nonce' ),
+                'strings' => array(
+                    // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+                    'loading'    => __( 'Loading...', 'flexible-minimum-order' ),
+                    // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+                    'error'      => __( 'Error loading variations', 'flexible-minimum-order' ),
+                    // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+                    'copied'     => __( 'Copied!', 'flexible-minimum-order' ),
+                    // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+                    'copyFailed' => __( 'Failed to copy link. Please copy manually.', 'flexible-minimum-order' ),
+                ),
+            ) );
             
             // Зареждаме order-progress.js само на Order Progress страницата
             if ( 'flexmior-order-progress' === $page ) {
@@ -640,9 +696,245 @@ class FLEXMIOR_Plugin {
      * Добавя линк за настройки в списъка с плъгини
      */
     public function add_settings_link( $links ) {
+        // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
         $settings_link = '<a href="' . esc_url( admin_url( 'admin.php?page=flexible-minimum-order-settings' ) ) . '">' . esc_html__( 'Settings', 'flexible-minimum-order' ) . '</a>';
         array_unshift( $links, $settings_link );
         return $links;
+    }
+
+    /**
+     * Обработва директни checkout линкове
+     * 
+     * Note: Nonce verification is not required here as these are public shareable links.
+     * All inputs are properly sanitized and validated.
+     * 
+     * @phpcs:disable WordPress.Security.NonceVerification.Recommended
+     * Public shareable links do not require nonce verification.
+     */
+    public function handle_direct_checkout_link() {
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended
+        // Проверяваме дали функционалността е активирана
+        $product_links_enabled = get_option( 'flexmior_product_links_enabled', 1 );
+        if ( ! $product_links_enabled ) {
+            return;
+        }
+
+        // Проверяваме дали има параметри за директна checkout
+        // Public shareable links, nonce not required
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public shareable links
+        if ( ! isset( $_GET['flexmior_add_to_cart'] ) || ! isset( $_GET['flexmior_redirect'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+            return;
+        }
+
+        // Проверяваме дали WooCommerce е активен
+        if ( ! function_exists( 'WC' ) || ! WC() ) {
+            return;
+        }
+
+        // Public shareable links, nonce not required
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public shareable links
+        $product_id = isset( $_GET['flexmior_add_to_cart'] ) ? intval( wp_unslash( $_GET['flexmior_add_to_cart'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Public shareable links
+        $redirect_type = isset( $_GET['flexmior_redirect'] ) ? sanitize_text_field( wp_unslash( $_GET['flexmior_redirect'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+        // Валидираме продукта
+        $product = wc_get_product( $product_id );
+        if ( ! $product || ! $product->is_purchasable() ) {
+            return;
+        }
+
+        // Добавяме продукта в кошницата
+        // Public shareable links, nonce not required
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public shareable links
+        $quantity = isset( $_GET['quantity'] ) ? intval( wp_unslash( $_GET['quantity'] ) ) : 1; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $quantity = max( 1, $quantity );
+
+        // Проверяваме дали продуктът е вариация
+        if ( $product->is_type( 'variable' ) ) {
+            // За вариации трябва да имаме variation_id
+            // Public shareable links, nonce not required
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public shareable links
+            if ( isset( $_GET['variation_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+                // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public shareable links
+                $variation_id = intval( wp_unslash( $_GET['variation_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+                $variation = wc_get_product( $variation_id );
+                if ( $variation && $variation->is_purchasable() ) {
+                    WC()->cart->add_to_cart( $variation_id, $quantity );
+                }
+            }
+        } else {
+            // Обикновен продукт
+            WC()->cart->add_to_cart( $product_id, $quantity );
+        }
+
+        // Пренасочваме към checkout
+        if ( $redirect_type === 'checkout' ) {
+            $checkout_url = wc_get_checkout_url();
+            wp_safe_redirect( $checkout_url );
+            exit;
+        }
+        // phpcs:enable WordPress.Security.NonceVerification.Recommended
+    }
+
+    /**
+     * Добавя action link в списъка с продукти за копиране на checkout линк
+     */
+    public function add_product_copy_link_action( $actions, $post ) {
+        // Проверяваме дали функционалността е активирана
+        $product_links_enabled = get_option( 'flexmior_product_links_enabled', 1 );
+        if ( ! $product_links_enabled ) {
+            return $actions;
+        }
+
+        // Проверяваме дали е WooCommerce продукт
+        if ( $post->post_type !== 'product' ) {
+            return $actions;
+        }
+
+        // Проверяваме дали продуктът е публикуван
+        if ( $post->post_status !== 'publish' ) {
+            return $actions;
+        }
+
+        // Проверяваме дали продуктът е variable
+        $product = wc_get_product( $post->ID );
+        $is_variable = $product && $product->is_type( 'variable' );
+        
+        // Генерираме линка (за variable продукти ще се генерира след избор на вариация)
+        $checkout_link = $is_variable ? '' : $this->generate_direct_checkout_link( $post->ID );
+        
+        // Добавяме action link с икона
+        $class = $is_variable ? 'flexmior-copy-checkout-link flexmior-variable-product' : 'flexmior-copy-checkout-link';
+        $data_attr = $is_variable ? 'data-is-variable="1"' : 'data-link="' . esc_attr( $checkout_link ) . '"';
+        
+        $actions['flexmior_copy_link'] = sprintf(
+            '<a href="%s" class="%s" %s data-product-id="%d" title="%s" onclick="return false;">%s %s</a>',
+            esc_url( '#' ),
+            esc_attr( $class ),
+            $data_attr,
+            esc_attr( $post->ID ),
+            // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+            esc_attr__( 'Copy direct checkout link', 'flexible-minimum-order' ),
+            '<span class="dashicons dashicons-admin-links" style="font-size: 16px; vertical-align: middle; margin-right: 2px;"></span>',
+            // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+            esc_html__( 'Copy Checkout Link', 'flexible-minimum-order' )
+        );
+
+        return $actions;
+    }
+
+    /**
+     * Генерира директна checkout линк за продукт
+     */
+    public function generate_direct_checkout_link( $product_id, $variation_id = 0 ) {
+        $base_url = home_url( '/' );
+        $args = array(
+            'flexmior_add_to_cart' => $product_id,
+            'flexmior_redirect'    => 'checkout',
+        );
+        
+        // Ако има вариация, добавяме я
+        if ( $variation_id > 0 ) {
+            $args['variation_id'] = $variation_id;
+        }
+        
+        $link = add_query_arg( $args, $base_url );
+        
+        return $link;
+    }
+
+    /**
+     * AJAX метод за зареждане на вариации
+     */
+    public function ajax_get_variations() {
+        check_ajax_referer( 'flexmior-ajax-nonce', 'nonce' );
+
+        if ( ! current_user_can( 'manage_options' ) ) {
+            // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+            wp_send_json_error( array( 'message' => __( 'Unauthorized', 'flexible-minimum-order' ) ) );
+        }
+
+        $product_id = isset( $_POST['product_id'] ) ? intval( $_POST['product_id'] ) : 0;
+        
+        if ( ! $product_id ) {
+            // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+            wp_send_json_error( array( 'message' => __( 'Invalid product ID', 'flexible-minimum-order' ) ) );
+        }
+
+        $product = wc_get_product( $product_id );
+        
+        if ( ! $product || ! $product->is_type( 'variable' ) ) {
+            // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+            wp_send_json_error( array( 'message' => __( 'Product is not variable', 'flexible-minimum-order' ) ) );
+        }
+
+        $variations = array();
+        $variation_ids = $product->get_children();
+        
+        foreach ( $variation_ids as $variation_id ) {
+            $variation = wc_get_product( $variation_id );
+            if ( $variation && $variation->is_purchasable() ) {
+                $variation_name = $variation->get_name();
+                $variation_price = $variation->get_price();
+                $variation_attributes = wc_get_formatted_variation( $variation, true );
+                
+                $variations[] = array(
+                    'id'         => $variation_id,
+                    'name'       => $variation_name,
+                    'price'      => $variation_price,
+                    'price_html' => wc_price( $variation_price ),
+                    'attributes' => $variation_attributes,
+                );
+            }
+        }
+
+        wp_send_json_success( array(
+            'product_name' => $product->get_name(),
+            'variations'   => $variations,
+        ) );
+    }
+
+    /**
+     * Добавя модално прозорец за избор на вариация
+     */
+    public function add_variation_modal() {
+        $screen = get_current_screen();
+        // Показваме модалното прозорец на всички admin страници, за да работи правилно
+        if ( ! $screen || ! is_admin() ) {
+            return;
+        }
+        ?>
+        <div id="flexmior-variation-modal" class="flexmior-modal" style="display: none;">
+            <div class="flexmior-modal-overlay"></div>
+            <div class="flexmior-modal-content">
+                <div class="flexmior-modal-header">
+                    <h2 class="flexmior-modal-title"><?php // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+                    esc_html_e( 'Select Variation', 'flexible-minimum-order' ); ?></h2>
+                    <button class="flexmior-modal-close" aria-label="<?php // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+                    esc_attr_e( 'Close', 'flexible-minimum-order' ); ?>">
+                        <span class="dashicons dashicons-no-alt"></span>
+                    </button>
+                </div>
+                <div class="flexmior-modal-body">
+                    <p class="flexmior-modal-product-name"></p>
+                    <div class="flexmior-modal-field">
+                        <label for="flexmior-modal-variation-select"><?php // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+                        esc_html_e( 'Choose a variation:', 'flexible-minimum-order' ); ?></label>
+                        <select id="flexmior-modal-variation-select" class="flexmior-modal-select">
+                            <option value=""><?php // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+                            esc_html_e( '-- Select a variation --', 'flexible-minimum-order' ); ?></option>
+                        </select>
+                    </div>
+                </div>
+                <div class="flexmior-modal-footer">
+                    <button class="flexmior-modal-btn flexmior-modal-btn-cancel"><?php // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+                    esc_html_e( 'Cancel', 'flexible-minimum-order' ); ?></button>
+                    <button class="flexmior-modal-btn flexmior-modal-btn-copy" disabled><?php // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+                    esc_html_e( 'Copy Link', 'flexible-minimum-order' ); ?></button>
+                </div>
+            </div>
+        </div>
+        <?php
     }
 }
 

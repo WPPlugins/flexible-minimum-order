@@ -1,6 +1,9 @@
 <?php
 if ( ! defined( 'ABSPATH' ) ) { exit; } // Exit if accessed directly
 
+// phpcs:disable WordPress.WP.I18n.TextDomainMismatch
+// Text domain 'flexible-minimum-order' is correct. Linter expects 'trunk' (directory name) which is incorrect.
+
 /**
  * Клас за страницата с настройки
  */
@@ -47,8 +50,24 @@ class FLEXMIOR_Settings_Page {
             56
         );
 
-        // Добавяме подменю "Order Progress"
-        // Order Progress подменю премахнато - използваме само основните настройки
+        add_submenu_page(
+            'flexible-minimum-order-settings',
+            esc_html__( 'Minimum Order', 'flexible-minimum-order' ),
+            esc_html__( 'Minimum Order', 'flexible-minimum-order' ),
+            'manage_options',
+            'flexible-minimum-order-settings',
+            array( $this, 'main_settings_page_html' )
+        );
+
+        // Добавяме подменю "Product Links"
+        add_submenu_page(
+            'flexible-minimum-order-settings',
+            'Product Links',
+            'Product Links',
+            'manage_options',
+            'flexmior-product-links',
+            array( $this, 'product_links_page_html' )
+        );
         
         // Добавяме подменю "About"
         add_submenu_page(
@@ -162,6 +181,7 @@ class FLEXMIOR_Settings_Page {
         update_option( 'flexmior_min_order_message_text', '' );
         update_option( 'flexmior_min_order_categories_enabled', 0 );
         update_option( 'flexmior_min_order_categories_settings', array() );
+        update_option( 'flexmior_product_links_enabled', 1 );
         
         // Визуални настройки
         update_option( 'flexmior_text_color', '#333333' );
@@ -201,6 +221,7 @@ class FLEXMIOR_Settings_Page {
                 $custom_message_enabled = isset( $_POST['flexmior_custom_message_enabled'] ) ? 1 : 0;
                 $message = isset( $_POST['flexmior_min_order_message_text'] ) ? sanitize_textarea_field( wp_unslash( $_POST['flexmior_min_order_message_text'] ) ) : '';
                 $categories_enabled = isset( $_POST['flexmior_min_order_categories_enabled'] ) ? 1 : 0;
+                $product_links_enabled = isset( $_POST['flexmior_product_links_enabled'] ) ? 1 : 0;
                 } else {
                     // Това е Visual Settings форма - запазваме само визуалните настройки
                     $enabled = get_option( 'flexmior_min_order_enabled', 0 );
@@ -209,6 +230,7 @@ class FLEXMIOR_Settings_Page {
                     $custom_message_enabled = get_option( 'flexmior_custom_message_enabled', 0 );
                     $message = get_option( 'flexmior_min_order_message_text', '' );
                     $categories_enabled = get_option( 'flexmior_min_order_categories_enabled', 0 );
+                    $product_links_enabled = get_option( 'flexmior_product_links_enabled', 1 );
                 }
                 
                 // Visual settings
@@ -251,6 +273,7 @@ class FLEXMIOR_Settings_Page {
                     update_option( 'flexmior_min_order_message_text', $message );
                     update_option( 'flexmior_min_order_categories_enabled', $categories_enabled );
                     update_option( 'flexmior_min_order_categories_settings', $categories_settings );
+                    update_option( 'flexmior_product_links_enabled', $product_links_enabled );
                 }
                 
                 // Save visual settings
@@ -272,6 +295,7 @@ class FLEXMIOR_Settings_Page {
         $custom_message_enabled = get_option( 'flexmior_custom_message_enabled', 0 );
         $message = get_option( 'flexmior_min_order_message_text', '' );
         $categories_enabled = get_option( 'flexmior_min_order_categories_enabled', 0 );
+        $product_links_enabled = get_option( 'flexmior_product_links_enabled', 1 );
         
         // Visual settings
         $text_color = get_option( 'flexmior_text_color', '#333333' );
@@ -375,6 +399,19 @@ class FLEXMIOR_Settings_Page {
                                 </div>
                             </div>
                             <p class="fmo-field-description"><?php esc_html_e( 'Allow different minimum amounts for different product categories.', 'flexible-minimum-order' ); ?></p>
+                        </div>
+                    </div>
+
+                    <div class="fmo-field">
+                        <div class="fmo-field-label">
+                            <label for="flexmior_product_links_enabled"><?php esc_html_e( 'Direct Checkout Links', 'flexible-minimum-order' ); ?></label>
+                        </div>
+                        <div class="fmo-field-input">
+                            <label class="fmo-checkbox-label">
+                                <input type="checkbox" id="flexmior_product_links_enabled" name="flexmior_product_links_enabled" value="1" <?php checked( $product_links_enabled, 1 ); ?> />
+                                <span class="fmo-checkbox-text"><?php esc_html_e( 'Enable direct checkout links', 'flexible-minimum-order' ); ?></span>
+                            </label>
+                            <p class="fmo-field-description"><?php esc_html_e( 'Enable the ability to generate direct checkout links for products. Access this feature from the "Product Links" menu.', 'flexible-minimum-order' ); ?></p>
                         </div>
                     </div>
                     
@@ -570,6 +607,259 @@ class FLEXMIOR_Settings_Page {
 
         </div>
 
+        <?php
+    }
+
+    /**
+     * HTML за страницата "Product Links"
+     */
+    public function product_links_page_html() {
+        // Проверяваме дали потребителят има права
+        if ( ! current_user_can( 'manage_options' ) ) {
+            return;
+        }
+
+        // Проверяваме дали WooCommerce е активен
+        if ( ! class_exists( 'WooCommerce' ) ) {
+            echo '<div class="notice notice-error"><p>';
+            esc_html_e( 'WooCommerce must be active to use this feature!', 'flexible-minimum-order' );
+            echo '</p></div>';
+            return;
+        }
+
+        // Проверяваме дали функционалността е активирана
+        $product_links_enabled = get_option( 'flexmior_product_links_enabled', 1 );
+        if ( ! $product_links_enabled ) {
+            echo '<div class="notice notice-warning"><p>';
+            esc_html_e( 'Direct checkout links feature is disabled. Please enable it in the main settings page.', 'flexible-minimum-order' );
+            echo '</p></div>';
+        }
+
+        // Вземаме всички продукти
+        $products = wc_get_products( array(
+            'limit'  => -1,
+            'status' => 'publish',
+        ) );
+
+        // Генерираме линк ако е избран продукт
+        $generated_link = '';
+        $selected_product_id = 0;
+        $selected_variation_id = 0;
+        $selected_product = null;
+        $variations = array();
+        
+        // GET parameters are used for displaying data only, not for form processing
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display-only GET parameters, no form submission
+        if ( isset( $_GET['product_id'] ) && ! empty( $_GET['product_id'] ) ) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display-only GET parameters, no form submission
+            $selected_product_id = intval( wp_unslash( $_GET['product_id'] ) );
+            $selected_product = wc_get_product( $selected_product_id );
+            
+            if ( $selected_product ) {
+                // Проверяваме дали е variable продукт
+                if ( $selected_product->is_type( 'variable' ) ) {
+                    // Вземаме всички вариации
+                    $variation_ids = $selected_product->get_children();
+                    foreach ( $variation_ids as $variation_id ) {
+                        $variation = wc_get_product( $variation_id );
+                        if ( $variation && $variation->is_purchasable() ) {
+                            $variations[ $variation_id ] = $variation;
+                        }
+                    }
+                    
+                    // Ако е избрана вариация, генерираме линк
+                    // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display-only GET parameters, no form submission
+                    if ( isset( $_GET['variation_id'] ) && ! empty( $_GET['variation_id'] ) ) {
+                        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display-only GET parameters, no form submission
+                        $selected_variation_id = intval( wp_unslash( $_GET['variation_id'] ) );
+                        if ( function_exists( 'flexmior' ) ) {
+                            $generated_link = flexmior()->generate_direct_checkout_link( $selected_product_id, $selected_variation_id );
+                        }
+                    }
+                } else {
+                    // Обикновен продукт
+                    if ( function_exists( 'flexmior' ) ) {
+                        $generated_link = flexmior()->generate_direct_checkout_link( $selected_product_id );
+                    }
+                }
+            }
+        }
+        ?>
+        <div class="wrap fmo-admin">
+            <div class="fmo-header">
+                <h1 class="fmo-title">Product Links</h1>
+                <p class="fmo-subtitle"><?php esc_html_e( 'Generate direct checkout links for your products', 'flexible-minimum-order' ); ?></p>
+            </div>
+
+            <div class="fmo-settings-container">
+                <div class="fmo-card">
+                    <h2 class="fmo-card-title"><?php esc_html_e( 'Generate Direct Checkout Link', 'flexible-minimum-order' ); ?></h2>
+                    <p class="fmo-section-subtitle"><?php esc_html_e( 'Select a product to generate a link that adds it to cart and redirects directly to checkout', 'flexible-minimum-order' ); ?></p>
+
+                    <form method="get" action="" class="fmo-form">
+                        <input type="hidden" name="page" value="flexmior-product-links" />
+                        
+                        <div class="fmo-field">
+                            <div class="fmo-field-label">
+                                <label for="product_id"><?php esc_html_e( 'Select Product', 'flexible-minimum-order' ); ?></label>
+                            </div>
+                            <div class="fmo-field-input">
+                                <select id="product_id" name="product_id" class="fmo-select">
+                                    <option value=""><?php esc_html_e( '-- Select a product --', 'flexible-minimum-order' ); ?></option>
+                                    <?php foreach ( $products as $product ) : ?>
+                                        <option value="<?php echo esc_attr( $product->get_id() ); ?>" <?php selected( $selected_product_id, $product->get_id() ); ?>>
+                                            <?php echo esc_html( $product->get_name() ); ?> (<?php echo esc_html( wc_price( $product->get_price() ) ); ?>)
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <p class="fmo-field-description"><?php esc_html_e( 'Choose a product to generate a direct checkout link.', 'flexible-minimum-order' ); ?></p>
+                            </div>
+                        </div>
+
+                        <?php if ( $selected_product && $selected_product->is_type( 'variable' ) && ! empty( $variations ) ) : ?>
+                            <div class="fmo-field" id="fmo-variation-field">
+                                <div class="fmo-field-label">
+                                    <label for="variation_id"><?php esc_html_e( 'Select Variation', 'flexible-minimum-order' ); ?></label>
+                                </div>
+                                <div class="fmo-field-input">
+                                    <select id="variation_id" name="variation_id" class="fmo-select">
+                                        <option value=""><?php esc_html_e( '-- Select a variation --', 'flexible-minimum-order' ); ?></option>
+                                        <?php foreach ( $variations as $variation_id => $variation ) : ?>
+                                            <?php
+                                            $variation_name = $variation->get_name();
+                                            $variation_price = $variation->get_price();
+                                            $variation_attributes = wc_get_formatted_variation( $variation, true );
+                                            ?>
+                                            <option value="<?php echo esc_attr( $variation_id ); ?>" <?php selected( $selected_variation_id, $variation_id ); ?>>
+                                                <?php echo esc_html( $variation_name ); ?> - <?php echo esc_html( wc_price( $variation_price ) ); ?>
+                                                <?php if ( $variation_attributes ) : ?>
+                                                    (<?php echo esc_html( $variation_attributes ); ?>)
+                                                <?php endif; ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                    <p class="fmo-field-description"><?php esc_html_e( 'Choose a variation for variable products.', 'flexible-minimum-order' ); ?></p>
+                                </div>
+                            </div>
+                        <?php endif; ?>
+
+                        <div class="fmo-actions">
+                            <button type="submit" class="fmo-btn fmo-btn-primary" id="fmo-generate-btn"><?php esc_html_e( 'Generate Link', 'flexible-minimum-order' ); ?></button>
+                        </div>
+                    </form>
+
+                    <?php if ( ! empty( $generated_link ) ) : ?>
+                        <div class="fmo-field">
+                            <div class="fmo-field-label">
+                                <label for="generated_link"><?php esc_html_e( 'Generated Link', 'flexible-minimum-order' ); ?></label>
+                            </div>
+                            <div class="fmo-field-input">
+                                <div class="fmo-link-input-group">
+                                    <input type="text" id="generated_link" value="<?php echo esc_url( $generated_link ); ?>" readonly class="fmo-input fmo-link-input" />
+                                    <button type="button" class="fmo-btn fmo-btn-secondary fmo-copy-btn" onclick="flexmiorCopyToClipboard()"><?php esc_html_e( 'Copy', 'flexible-minimum-order' ); ?></button>
+                                </div>
+                                <p class="fmo-field-description"><?php esc_html_e( 'This link will add the product to cart and redirect to checkout page.', 'flexible-minimum-order' ); ?></p>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                </div>
+
+                <div class="fmo-card">
+                    <h2 class="fmo-card-title"><?php esc_html_e( 'How It Works', 'flexible-minimum-order' ); ?></h2>
+                    <p class="fmo-section-subtitle"><?php esc_html_e( 'Learn how to use direct checkout links effectively', 'flexible-minimum-order' ); ?></p>
+                    <ul class="fmo-instructions-list">
+                        <li><?php esc_html_e( 'Select a product from the dropdown above', 'flexible-minimum-order' ); ?></li>
+                        <li><?php esc_html_e( 'Click "Generate Link" to create a direct checkout link', 'flexible-minimum-order' ); ?></li>
+                        <li><?php esc_html_e( 'Copy the generated link and use it anywhere (emails, social media, etc.)', 'flexible-minimum-order' ); ?></li>
+                        <li><?php esc_html_e( 'When customers click the link, the product will be added to cart and they will be redirected to checkout', 'flexible-minimum-order' ); ?></li>
+                        <li><?php esc_html_e( 'If the cart already has items, they will be preserved', 'flexible-minimum-order' ); ?></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <script>
+        jQuery(document).ready(function($) {
+            // Проверяваме дали има variable продукт избран
+            var selectedProductId = $('#product_id').val();
+            var variationField = $('#fmo-variation-field');
+            var generateBtn = $('#fmo-generate-btn');
+            
+            // Функция за проверка дали продуктът е variable
+            function checkIfVariableProduct() {
+                var productId = $('#product_id').val();
+                if (!productId) {
+                    variationField.hide();
+                    return;
+                }
+                
+                // Проверяваме дали вече има вариации за този продукт
+                var hasVariations = variationField.length > 0 && variationField.find('select option').length > 1;
+                
+                if (hasVariations) {
+                    variationField.show();
+                    // Изискваме избор на вариация
+                    generateBtn.prop('disabled', !$('#variation_id').val());
+                } else {
+                    variationField.hide();
+                    generateBtn.prop('disabled', false);
+                }
+            }
+            
+            // При промяна на продукта, презареждаме страницата за да заредим вариациите
+            $('#product_id').on('change', function() {
+                var productId = $(this).val();
+                if (productId) {
+                    // Презареждаме страницата с избрания продукт
+                    var url = new URL(window.location.href);
+                    url.searchParams.set('product_id', productId);
+                    url.searchParams.delete('variation_id');
+                    window.location.href = url.toString();
+                } else {
+                    // Премахваме параметрите
+                    var url = new URL(window.location.href);
+                    url.searchParams.delete('product_id');
+                    url.searchParams.delete('variation_id');
+                    window.location.href = url.toString();
+                }
+            });
+            
+            // При промяна на вариацията, активираме бутона
+            $('#variation_id').on('change', function() {
+                if ($(this).val()) {
+                    generateBtn.prop('disabled', false);
+                } else {
+                    generateBtn.prop('disabled', true);
+                }
+            });
+            
+            // Инициализация
+            checkIfVariableProduct();
+            
+            // Copy to clipboard функция
+            window.flexmiorCopyToClipboard = function() {
+                var copyText = document.getElementById('generated_link');
+                if ( ! copyText ) {
+                    return;
+                }
+                copyText.select();
+                copyText.setSelectionRange(0, 99999);
+                try {
+                    document.execCommand('copy');
+                    var btn = document.querySelector('.fmo-copy-btn');
+                    if ( btn ) {
+                        var originalText = btn.textContent;
+                        btn.textContent = '<?php echo esc_js( __( 'Copied!', 'flexible-minimum-order' ) ); ?>';
+                        setTimeout(function() {
+                            btn.textContent = originalText;
+                        }, 2000);
+                    }
+                } catch (err) {
+                    alert('<?php echo esc_js( __( 'Failed to copy link. Please copy manually.', 'flexible-minimum-order' ) ); ?>');
+                }
+            };
+        });
+        </script>
         <?php
     }
 }
