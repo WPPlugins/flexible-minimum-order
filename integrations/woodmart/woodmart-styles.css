@@ -1,0 +1,155 @@
+/* Woodmart тема специфични стилове */
+
+/* Основен стил за предупреждението */
+.flexmior-woodmart-warning {
+    display: block !important;
+    position: relative !important;
+    z-index: 9999 !important;
+    margin: 20px 0 !important;
+    clear: both !important;
+    float: none !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+/* Woodmart checkout специфични стилове */
+.flexmior-woodmart-checkout-warning {
+    margin: 20px 0 30px 0 !important;
+}
+
+/* Woodmart cart специфични стилове */
+.flexmior-woodmart-cart-warning {
+    margin: 15px 0 20px 0 !important;
+}
+
+/* Woodmart container стилове */
+.woocommerce .flexmior-woodmart-warning,
+.woodmart-woocommerce-layered-nav .flexmior-woodmart-warning {
+    margin: 20px 0 !important;
+}
+
+/* Woodmart row стилове */
+.wd-cart-page .flexmior-woodmart-warning,
+.wd-checkout-page .flexmior-woodmart-warning {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+}
+
+/* Mini cart стилове */
+.flexmior-woodmart-mini-cart-warning {
+    display: block !important;
+    padding: 10px 15px !important;
+    margin: 10px 0 !important;
+    background-color: #fff3cd !important;
+    border: 1px solid #ffc107 !important;
+    border-radius: 4px !important;
+    color: #856404 !important;
+    font-size: 13px !important;
+    text-align: center !important;
+}
+
+.flexmior-woodmart-mini-cart-warning .woocommerce-Price-amount {
+    font-weight: bold !important;
+}
+
+/* Footer warning стилове */
+.flexmior-woodmart-footer-warning {
+    position: fixed !important;
+    top: 20px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    z-index: 999999 !important;
+    max-width: 90% !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+}
+
+/* Цветове на плейсхолдърите чрез CSS променливи */
+.flexmior-woodmart-warning .flexmior-minimum-amount,
+.flexmior-woodmart-warning .flexmior-minimum-amount * {
+    color: var(--flexmior-minimum-amount-color) !important;
+}
+
+.flexmior-woodmart-warning .flexmior-current-amount,
+.flexmior-woodmart-warning .flexmior-current-amount * {
+    color: var(--flexmior-current-amount-color) !important;
+}
+
+.flexmior-woodmart-warning .flexmior-remaining-amount,
+.flexmior-woodmart-warning .flexmior-remaining-amount * {
+    color: var(--flexmior-remaining-amount-color) !important;
+}
+
+/* Woodmart AJAX cart стилове */
+.wd-cart-widget .flexmior-woodmart-mini-cart-warning {
+    margin: 10px 15px !important;
+}
+
+/* Woodmart sidebar cart */
+.wd-cart-design-side .flexmior-woodmart-mini-cart-warning {
+    margin: 15px !important;
+}
+
+/* Woodmart sticky cart */
+.wd-sticky-btn-cart .flexmior-woodmart-mini-cart-warning {
+    display: none !important;
+}
+
+/* Woodmart responsive стилове */
+@media (max-width: 1024px) {
+    .flexmior-woodmart-warning {
+        margin: 15px 0 !important;
+    }
+    
+    .flexmior-woodmart-footer-warning {
+        max-width: 95% !important;
+        font-size: 14px !important;
+    }
+}
+
+@media (max-width: 768px) {
+    .flexmior-woodmart-warning {
+        margin: 12px 0 !important;
+        font-size: 14px !important;
+        padding: 12px !important;
+    }
+    
+    .flexmior-woodmart-mini-cart-warning {
+        font-size: 12px !important;
+        padding: 8px 12px !important;
+    }
+    
+    .flexmior-woodmart-footer-warning {
+        top: 10px !important;
+        padding: 12px 15px !important;
+    }
+}
+
+@media (max-width: 480px) {
+    .flexmior-woodmart-warning {
+        font-size: 13px !important;
+        padding: 10px !important;
+    }
+    
+    .flexmior-woodmart-footer-warning {
+        font-size: 13px !important;
+    }
+}
+
+/* Woodmart dark mode support */
+.wd-dark-scheme .flexmior-woodmart-mini-cart-warning {
+    background-color: #3d3d00 !important;
+    border-color: #666600 !important;
+    color: #ffcc00 !important;
+}
+
+/* Woodmart quantity buttons compatibility */
+.wd-quantity .flexmior-woodmart-warning {
+    margin-top: 15px !important;
+}
+
+/* Prevent conflicts with Woodmart animations */
+.flexmior-woodmart-warning {
+    animation: none !important;
+    transition: none !important;
+}
+

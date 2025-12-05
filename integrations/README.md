@@ -7,6 +7,9 @@
 ```
 integrations/
 ├── class-integration-manager.php    # Мениджър за интеграции
+├── woodmart/                       # Woodmart тема интеграция
+│   ├── class-woodmart-integration.php
+│   └── woodmart-styles.css
 ├── divi/                           # Divi тема интеграция
 │   ├── class-divi-integration.php
 │   └── divi-styles.css
@@ -20,7 +23,22 @@ integrations/
 
 ## Интеграции
 
-### 1. Divi тема (`divi/`)
+### 1. Woodmart тема (`woodmart/`)
+- **Файл:** `class-woodmart-integration.php`
+- **Стилове:** `woodmart-styles.css`
+- **Hook-ове:** 
+  - `woocommerce_before_checkout_form`
+  - `woocommerce_before_cart`
+  - `woocommerce_before_cart_table`
+  - `woodmart_before_mini_cart`
+  - `wp_footer`
+- **Специфични функции:**
+  - AJAX cart update поддръжка
+  - Mini cart widget съобщение
+  - Responsive стилове за Woodmart
+  - Dark mode поддръжка
+
+### 3. Divi тема (`divi/`)
 - **Файл:** `class-divi-integration.php`
 - **Стилове:** `divi-styles.css`
 - **Hook-ове:** 
@@ -28,7 +46,7 @@ integrations/
   - `et_pb_after_page_builder`
 - **Специфични стилове за Divi модули и секции**
 
-### 2. Default теми (`default/`)
+### 4. Default теми (`default/`)
 - **Файл:** `class-default-integration.php`
 - **Стилове:** `default-styles.css`
 - **Hook-ове:**
@@ -38,7 +56,7 @@ integrations/
   - `wp_footer`
 - **Поддържа:** Twenty Twenty серии, Storefront, и други default теми
 
-### 3. Gutenberg блокове (`blocks/`)
+### 5. Gutenberg блокове (`blocks/`)
 - **Файл:** `class-blocks-integration.php`
 - **Стилове:** `blocks-styles.css`
 - **Hook-ове:**

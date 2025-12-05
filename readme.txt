@@ -5,7 +5,7 @@ Tags: woocommerce, minimum order, cart, checkout, ecommerce
 Requires at least: 6.1
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.3.1
+Stable tag: 1.3.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -91,6 +91,14 @@ Yes! The plugin follows WordPress security best practices with proper nonce veri
 
 == Changelog ==
 
+= 1.3.2 =
+* Added Woodmart theme integration with full AJAX cart support
+* Added mini cart widget message for Woodmart theme
+* Added protection against duplicate plugin loading using FLEXIBLE_MINIMUM_ORDER_LOADED constant
+* Improved theme detection for Woodmart, Divi, and default themes
+* Added dark mode support for Woodmart theme
+* Enhanced responsive styles for all integrations
+
 = 1.3.1 =
 * Fixed Gutenberg/Blocks integration - HTML tags now display correctly as HTML instead of plain text
 * Fixed syntax error in JavaScript code for Blocks integration
@@ -153,6 +161,9 @@ Yes! The plugin follows WordPress security best practices with proper nonce veri
 * Modern admin interface
 
 == Upgrade Notice ==
+
+= 1.3.2 =
+New feature release! Added Woodmart theme integration with AJAX cart support, mini cart widget message, and dark mode support. Also includes protection against duplicate plugin loading.
 
 = 1.3.1 =
 Bug fix release! Fixed critical issue with Gutenberg/Blocks integration where HTML tags were displaying as plain text. Also fixed syntax errors and improved security. All existing settings remain unchanged.

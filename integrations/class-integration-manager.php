@@ -29,12 +29,14 @@ class Flexmior_Integration_Manager {
          * но винаги зареждаме и Gutenberg Blocks интеграцията.
          *
          * Причина:
-         * - Темата може да е Divi или друга, но магазинът да използва
+         * - Темата може да е Divi, Woodmart или друга, но магазинът да използва
          *   WooCommerce Blocks за cart/checkout.
          * - Blocks интеграцията има собствени проверки (is_blocks_checkout())
          *   и ще се активира само когато наистина има блокове.
          */
-        if ( $this->is_divi_theme() ) {
+        if ( $this->is_woodmart_theme() ) {
+            $this->load_integration( 'woodmart', 'Flexmior_Woodmart_Integration' );
+        } elseif ( $this->is_divi_theme() ) {
             $this->load_integration( 'divi', 'Flexmior_Divi_Integration' );
         } else {
             $this->load_integration( 'default', 'Flexmior_Default_Integration' );
@@ -43,6 +45,25 @@ class Flexmior_Integration_Manager {
         // Винаги се опитваме да заредим Blocks интеграцията.
         // Тя сама ще прецени дали да се активира на съответната страница.
         $this->load_integration( 'blocks', 'Flexmior_Blocks_Integration' );
+    }
+    
+    /**
+     * Проверява дали е Woodmart тема
+     */
+    private function is_woodmart_theme() {
+        // Woodmart дефинира тези константи
+        if ( defined( 'WOODMART_THEME_DIR' ) ) {
+            return true;
+        }
+        
+        // Проверка за Woodmart функции
+        if ( function_exists( 'woodmart_get_opt' ) ) {
+            return true;
+        }
+        
+        // Проверка на името на темата
+        $template = strtolower( get_template() );
+        return strpos( $template, 'woodmart' ) !== false;
     }
     
     /**
