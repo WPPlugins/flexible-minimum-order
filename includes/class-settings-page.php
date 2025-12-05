@@ -201,6 +201,9 @@ class FLEXMIOR_Settings_Page {
         update_option( 'flexmior_text_color', '#333333' );
         update_option( 'flexmior_background_color', '#f8f9fa' );
         update_option( 'flexmior_border_color', '#e5e7eb' );
+        update_option( 'flexmior_minimum_amount_color', '' );
+        update_option( 'flexmior_current_amount_color', '' );
+        update_option( 'flexmior_remaining_amount_color', '' );
         update_option( 'flexmior_font_family', 'inherit' );
         update_option( 'flexmior_font_size', 14 );
         update_option( 'flexmior_font_weight', 'normal' );
@@ -252,6 +255,18 @@ class FLEXMIOR_Settings_Page {
                 $text_color = isset( $_POST['flexmior_text_color'] ) ? sanitize_hex_color( wp_unslash( $_POST['flexmior_text_color'] ) ) : '#333333';
                 $background_color = isset( $_POST['flexmior_background_color'] ) ? sanitize_hex_color( wp_unslash( $_POST['flexmior_background_color'] ) ) : '#f8f9fa';
                 $border_color = isset( $_POST['flexmior_border_color'] ) ? sanitize_hex_color( wp_unslash( $_POST['flexmior_border_color'] ) ) : '#e5e7eb';
+                $minimum_amount_color = '';
+                if ( isset( $_POST['flexmior_minimum_amount_color'] ) && ! empty( $_POST['flexmior_minimum_amount_color'] ) ) {
+                    $minimum_amount_color = sanitize_hex_color( wp_unslash( $_POST['flexmior_minimum_amount_color'] ) );
+                }
+                $current_amount_color = '';
+                if ( isset( $_POST['flexmior_current_amount_color'] ) && ! empty( $_POST['flexmior_current_amount_color'] ) ) {
+                    $current_amount_color = sanitize_hex_color( wp_unslash( $_POST['flexmior_current_amount_color'] ) );
+                }
+                $remaining_amount_color = '';
+                if ( isset( $_POST['flexmior_remaining_amount_color'] ) && ! empty( $_POST['flexmior_remaining_amount_color'] ) ) {
+                    $remaining_amount_color = sanitize_hex_color( wp_unslash( $_POST['flexmior_remaining_amount_color'] ) );
+                }
                 $font_family = isset( $_POST['flexmior_font_family'] ) ? sanitize_text_field( wp_unslash( $_POST['flexmior_font_family'] ) ) : 'inherit';
                 $font_size = isset( $_POST['flexmior_font_size'] ) ? intval( $_POST['flexmior_font_size'] ) : 14;
                 $font_weight = isset( $_POST['flexmior_font_weight'] ) ? sanitize_text_field( wp_unslash( $_POST['flexmior_font_weight'] ) ) : 'normal';
@@ -295,6 +310,9 @@ class FLEXMIOR_Settings_Page {
                 update_option( 'flexmior_text_color', $text_color );
                 update_option( 'flexmior_background_color', $background_color );
                 update_option( 'flexmior_border_color', $border_color );
+                update_option( 'flexmior_minimum_amount_color', $minimum_amount_color );
+                update_option( 'flexmior_current_amount_color', $current_amount_color );
+                update_option( 'flexmior_remaining_amount_color', $remaining_amount_color );
                 update_option( 'flexmior_font_family', $font_family );
                 update_option( 'flexmior_font_size', $font_size );
                 update_option( 'flexmior_font_weight', $font_weight );
@@ -315,6 +333,9 @@ class FLEXMIOR_Settings_Page {
         $text_color = get_option( 'flexmior_text_color', '#333333' );
         $background_color = get_option( 'flexmior_background_color', '#f8f9fa' );
         $border_color = get_option( 'flexmior_border_color', '#e5e7eb' );
+        $minimum_amount_color = get_option( 'flexmior_minimum_amount_color', '' );
+        $current_amount_color = get_option( 'flexmior_current_amount_color', '' );
+        $remaining_amount_color = get_option( 'flexmior_remaining_amount_color', '' );
         $font_family = get_option( 'flexmior_font_family', 'inherit' );
         $font_size = get_option( 'flexmior_font_size', 14 );
         $font_weight = get_option( 'flexmior_font_weight', 'normal' );
@@ -416,12 +437,6 @@ class FLEXMIOR_Settings_Page {
                         </div>
                     </div>
 
-                            
-                            <div class="fmo-actions">
-                                <button type="submit" name="flexmior_save_settings" class="fmo-btn fmo-btn-primary"><?php esc_html_e( 'Save Settings', 'flexible-minimum-order' ); ?></button>
-                                <button type="submit" name="flexmior_reset_settings" class="fmo-btn fmo-btn-danger" onclick="return confirm('<?php echo esc_js( __( 'Are you sure you want to reset all settings to default values? This action cannot be undone.', 'flexible-minimum-order' ) ); ?>')"><?php esc_html_e( 'Reset to Default', 'flexible-minimum-order' ); ?></button>
-                            </div>
-                        </form>
                         </div>
                     </div>
                     
@@ -429,9 +444,6 @@ class FLEXMIOR_Settings_Page {
                         <div class="fmo-card">
                             <h2 class="fmo-card-title"><?php esc_html_e( 'Visual Settings', 'flexible-minimum-order' ); ?></h2>
                             <p class="fmo-section-subtitle"><?php esc_html_e( 'Customize the appearance of minimum order messages', 'flexible-minimum-order' ); ?></p>
-                
-                <form method="post" action="" class="fmo-form">
-                    <?php wp_nonce_field( 'flexmior_save_settings', 'flexmior_settings_nonce' ); ?>
                     
                     
                     <div class="fmo-field">
@@ -461,6 +473,36 @@ class FLEXMIOR_Settings_Page {
                         <div class="fmo-field-input">
                             <input type="color" id="flexmior_border_color" name="flexmior_border_color" value="<?php echo esc_attr( $border_color ); ?>" class="fmo-color-input" />
                             <p class="fmo-field-description"><?php esc_html_e( 'Choose the border color for minimum order messages.', 'flexible-minimum-order' ); ?></p>
+                        </div>
+                    </div>
+                    
+                    <div class="fmo-field">
+                        <div class="fmo-field-label">
+                            <label for="flexmior_minimum_amount_color"><?php esc_html_e( '{minimum_amount} Color', 'flexible-minimum-order' ); ?></label>
+                        </div>
+                        <div class="fmo-field-input">
+                            <input type="color" id="flexmior_minimum_amount_color" name="flexmior_minimum_amount_color" value="<?php echo esc_attr( $minimum_amount_color ); ?>" class="fmo-color-input" />
+                            <p class="fmo-field-description"><?php esc_html_e( 'Choose the color for the {minimum_amount} placeholder in messages. Leave empty to use default text color.', 'flexible-minimum-order' ); ?></p>
+                        </div>
+                    </div>
+                    
+                    <div class="fmo-field">
+                        <div class="fmo-field-label">
+                            <label for="flexmior_current_amount_color"><?php esc_html_e( '{current_amount} Color', 'flexible-minimum-order' ); ?></label>
+                        </div>
+                        <div class="fmo-field-input">
+                            <input type="color" id="flexmior_current_amount_color" name="flexmior_current_amount_color" value="<?php echo esc_attr( $current_amount_color ); ?>" class="fmo-color-input" />
+                            <p class="fmo-field-description"><?php esc_html_e( 'Choose the color for the {current_amount} placeholder in messages. Leave empty to use default text color.', 'flexible-minimum-order' ); ?></p>
+                        </div>
+                    </div>
+                    
+                    <div class="fmo-field">
+                        <div class="fmo-field-label">
+                            <label for="flexmior_remaining_amount_color"><?php esc_html_e( '{remaining_amount} Color', 'flexible-minimum-order' ); ?></label>
+                        </div>
+                        <div class="fmo-field-input">
+                            <input type="color" id="flexmior_remaining_amount_color" name="flexmior_remaining_amount_color" value="<?php echo esc_attr( $remaining_amount_color ); ?>" class="fmo-color-input" />
+                            <p class="fmo-field-description"><?php esc_html_e( 'Choose the color for the {remaining_amount} placeholder in messages. Leave empty to use default text color.', 'flexible-minimum-order' ); ?></p>
                         </div>
                     </div>
                     
@@ -509,14 +551,15 @@ class FLEXMIOR_Settings_Page {
                             <p class="fmo-field-description"><?php esc_html_e( 'Choose the font weight for minimum order messages.', 'flexible-minimum-order' ); ?></p>
                                     </div>
                                 </div>
-                    
-                            <div class="fmo-actions">
-                                <button type="submit" name="flexmior_save_settings" class="fmo-btn fmo-btn-primary"><?php esc_html_e( 'Save Visual Settings', 'flexible-minimum-order' ); ?></button>
-                            </div>
-                        </form>
                         </div>
                     </div>
                 </div>
+                            
+                            <div class="fmo-actions" style="margin-top: 20px; padding: 20px; background: #f8f9fa; border-radius: 8px;">
+                                <button type="submit" name="flexmior_save_settings" class="fmo-btn fmo-btn-primary"><?php esc_html_e( 'Save All Settings', 'flexible-minimum-order' ); ?></button>
+                                <button type="submit" name="flexmior_reset_settings" class="fmo-btn fmo-btn-danger" onclick="return confirm('<?php echo esc_js( __( 'Are you sure you want to reset all settings to default values? This action cannot be undone.', 'flexible-minimum-order' ) ); ?>')"><?php esc_html_e( 'Reset to Default', 'flexible-minimum-order' ); ?></button>
+                            </div>
+                        </form>
                 
                 <div class="fmo-shortcode-section">
                     <div class="fmo-card">
@@ -1075,6 +1118,7 @@ class FLEXMIOR_Settings_Page {
                                                             foreach ( $products as $product ) {
                                                                 // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- selected() already returns escaped HTML
                                                                 $selected = selected( $product_data['product_id'], $product->get_id(), false );
+                                                                // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $selected already escaped by selected() function
                                                                 echo '<option value="' . esc_attr( $product->get_id() ) . '" ' . $selected . '>' . esc_html( $product->get_name() ) . ' (ID: ' . esc_html( $product->get_id() ) . ')</option>';
                                                             }
                                                             ?>

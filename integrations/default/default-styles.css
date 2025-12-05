@@ -30,6 +30,19 @@
     clear: both !important;
 }
 
+/* Цветове на плейсхолдърите чрез CSS променливи */
+.flexmior-minimum-amount {
+    color: var(--flexmior-minimum-amount-color) !important;
+}
+
+.flexmior-current-amount {
+    color: var(--flexmior-current-amount-color) !important;
+}
+
+.flexmior-remaining-amount {
+    color: var(--flexmior-remaining-amount-color) !important;
+}
+
 /* Responsive за default теми */
 @media (max-width: 768px) {
     .flexmior-default-warning {

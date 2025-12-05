@@ -24,14 +24,25 @@ class Flexmior_Integration_Manager {
             return;
         }
         
-        // Зареждаме само подходящата интеграция
+        /**
+         * Зареждаме основната интеграция според темата,
+         * но винаги зареждаме и Gutenberg Blocks интеграцията.
+         *
+         * Причина:
+         * - Темата може да е Divi или друга, но магазинът да използва
+         *   WooCommerce Blocks за cart/checkout.
+         * - Blocks интеграцията има собствени проверки (is_blocks_checkout())
+         *   и ще се активира само когато наистина има блокове.
+         */
         if ( $this->is_divi_theme() ) {
             $this->load_integration( 'divi', 'Flexmior_Divi_Integration' );
-        } elseif ( $this->is_blocks_checkout() ) {
-            $this->load_integration( 'blocks', 'Flexmior_Blocks_Integration' );
         } else {
             $this->load_integration( 'default', 'Flexmior_Default_Integration' );
         }
+
+        // Винаги се опитваме да заредим Blocks интеграцията.
+        // Тя сама ще прецени дали да се активира на съответната страница.
+        $this->load_integration( 'blocks', 'Flexmior_Blocks_Integration' );
     }
     
     /**

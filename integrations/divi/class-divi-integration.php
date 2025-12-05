@@ -57,8 +57,20 @@ class Flexmior_Divi_Integration {
             $styles = $this->plugin->get_custom_styles();
             $inline_styles = $styles ? esc_attr( $styles ) . ' display: block !important; position: relative !important; z-index: 9999 !important;' : 'display: block !important; position: relative !important; z-index: 9999 !important;';
             
+            // Разрешаваме inline стилове за цветовете на плейсхолдърите и всички тагове от wc_price()
+            // Използваме wp_kses_post() като база и добавяме допълнителни разрешения
+            $allowed_html = wp_kses_allowed_html( 'post' );
+            // Добавяме разрешение за style атрибута в span таговете
+            if ( ! isset( $allowed_html['span'] ) ) {
+                $allowed_html['span'] = array();
+            }
+            $allowed_html['span']['style'] = array();
+            $allowed_html['span']['class'] = array();
+            $allowed_html['bdi'] = array();
+            $message_safe = wp_kses( $message, $allowed_html );
             echo '<div class="woocommerce-error flexible-minimum-order-checkout-warning flexmior-divi-warning" style="' . esc_attr( $inline_styles ) . '">';
-            echo wp_kses_post( $message );
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Already escaped with wp_kses()
+            echo $message_safe;
             echo '</div>';
             
             Flexmior_Integration_Manager::mark_warning_displayed();
@@ -88,8 +100,20 @@ class Flexmior_Divi_Integration {
             $styles = $this->plugin->get_custom_styles();
             $inline_styles = $styles ? esc_attr( $styles ) . ' display: block !important; position: fixed !important; top: 20px !important; left: 50% !important; transform: translateX(-50%) !important; z-index: 99999 !important; max-width: 90% !important; box-shadow: 0 4px 12px rgba(0,0,0,0.15) !important;' : 'display: block !important; position: fixed !important; top: 20px !important; left: 50% !important; transform: translateX(-50%) !important; z-index: 99999 !important; max-width: 90% !important; box-shadow: 0 4px 12px rgba(0,0,0,0.15) !important;';
             
+            // Разрешаваме inline стилове за цветовете на плейсхолдърите и всички тагове от wc_price()
+            // Използваме wp_kses_post() като база и добавяме допълнителни разрешения
+            $allowed_html = wp_kses_allowed_html( 'post' );
+            // Добавяме разрешение за style атрибута в span таговете
+            if ( ! isset( $allowed_html['span'] ) ) {
+                $allowed_html['span'] = array();
+            }
+            $allowed_html['span']['style'] = array();
+            $allowed_html['span']['class'] = array();
+            $allowed_html['bdi'] = array();
+            $message_safe = wp_kses( $message, $allowed_html );
             echo '<div class="woocommerce-error flexible-minimum-order-checkout-warning flexmior-divi-warning" style="' . esc_attr( $inline_styles ) . '">';
-            echo wp_kses_post( $message );
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Already escaped with wp_kses()
+            echo $message_safe;
             echo '</div>';
             
             Flexmior_Integration_Manager::mark_warning_displayed();

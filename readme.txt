@@ -3,9 +3,9 @@ Contributors: wpsupporting
 Donate link: https://paypal.me/gdimitrovbg
 Tags: woocommerce, minimum order, cart, checkout, ecommerce
 Requires at least: 6.1
-Tested up to: 6.8
+Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -91,6 +91,15 @@ Yes! The plugin follows WordPress security best practices with proper nonce veri
 
 == Changelog ==
 
+= 1.3.1 =
+* Fixed Gutenberg/Blocks integration - HTML tags now display correctly as HTML instead of plain text
+* Fixed syntax error in JavaScript code for Blocks integration
+* Fixed output escaping issues in all integration files
+* Updated "Tested up to" WordPress version to 6.9
+* Removed all debug messages (console.log and error_log) for production release
+* Improved HTML rendering in Gutenberg Blocks minimum order messages
+* Enhanced security with proper output escaping and sanitization
+
 = 1.3.0 =
 * Added Auto Add Product feature - Automatically add products to cart when customers reach specified amounts
 * Added support for multiple auto-add products with individual configuration per product
@@ -144,6 +153,9 @@ Yes! The plugin follows WordPress security best practices with proper nonce veri
 * Modern admin interface
 
 == Upgrade Notice ==
+
+= 1.3.1 =
+Bug fix release! Fixed critical issue with Gutenberg/Blocks integration where HTML tags were displaying as plain text. Also fixed syntax errors and improved security. All existing settings remain unchanged.
 
 = 1.3.0 =
 Major feature release! Added Auto Add Product functionality with support for multiple products, discount options, and automatic product management. The "Enable direct checkout links" option has been moved to the Product Links page. All existing settings remain unchanged.

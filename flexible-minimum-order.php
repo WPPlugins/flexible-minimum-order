@@ -13,13 +13,13 @@ if ( ! defined( 'ABSPATH' ) ) { exit; } // Exit if accessed directly
  * Plugin Name: Flexible Minimum Order
  * Plugin URI: https://wpsupporting.com/plugins/flexible-minimum-order/
  * Description: Set a custom minimum order amount for WooCommerce with modern admin interface and full HPOS compatibility.
- * Version: 1.3.0
+ * Version: 1.3.1
  * Author: wpsupporting
  * Author URI: https://wpsupporting.com
  * Text Domain: flexible-minimum-order
  * Domain Path: /languages
  * Requires at least: 6.1
- * Tested up to: 6.8
+ * Tested up to: 6.9
  * Requires PHP: 7.4
  * WC requires at least: 5.0
  * WC tested up to: 8.5
@@ -47,8 +47,32 @@ if ( ! in_array( 'woocommerce/woocommerce.php', apply_filters( 'active_plugins',
     return;
 }
 
+// Проверка за правилна инсталация
+// Плъгинът трябва да е в директория 'flexible-minimum-order', не в 'trunk'
+$plugin_dir_name = basename( dirname( __FILE__ ) );
+if ( 'trunk' === $plugin_dir_name || 'tags' === $plugin_dir_name ) {
+	add_action( 'admin_notices', function() use ( $plugin_dir_name ) {
+		$message = sprintf(
+			/* translators: %s: Directory name */
+			__( 'Грешка: Flexible Minimum Order плъгинът е инсталиран в грешна директория (%s). Плъгинът трябва да бъде в директория "flexible-minimum-order", не в "%s". Моля, преименувайте директорията от "%s" на "flexible-minimum-order" в wp-content/plugins/.', 'flexible-minimum-order' ),
+			$plugin_dir_name,
+			$plugin_dir_name,
+			$plugin_dir_name
+		);
+		echo '<div class="notice notice-error"><p><strong>' . esc_html__( 'Flexible Minimum Order:', 'flexible-minimum-order' ) . '</strong> ' . esc_html( $message ) . '</p></div>';
+	} );
+	return; // Спираме изпълнението на плъгина
+}
+
+// Проверка за двойно зареждане - предотвратява фатални грешки ако плъгинът е инсталиран на няколко места
+if ( defined( 'FLEXIBLE_MINIMUM_ORDER_LOADED' ) ) {
+	// Плъгинът вече е зареден от друга директория
+	return; // Тихо спираме изпълнението на плъгина
+}
+define( 'FLEXIBLE_MINIMUM_ORDER_LOADED', true );
+
 // Дефинираме константи
-define( 'FLEXMIOR_VERSION', '1.3.0' );
+define( 'FLEXMIOR_VERSION', '1.3.1' );
 define( 'FLEXMIOR_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FLEXMIOR_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
@@ -167,7 +191,9 @@ class FLEXMIOR_Plugin {
         
         // WooCommerce Blocks (Gutenberg) валидация
         add_filter( 'woocommerce_store_api_checkout_errors', array( $this, 'blocks_checkout_validation' ), 10, 2 );
-        add_filter( 'woocommerce_store_api_cart_errors', array( $this, 'blocks_cart_validation' ), 10, 1 );
+        // ПРЕМАХНАТО: woocommerce_store_api_cart_errors - показва дублиращо се съобщение
+        // JavaScript версията (Blocks интеграция) вече показва съобщението в cart
+        // add_filter( 'woocommerce_store_api_cart_errors', array( $this, 'blocks_cart_validation' ), 10, 1 );
         // Показване на съобщение в кошницата - САМО когато е активирано
         add_action( 'woocommerce_before_cart_table', array( $this, 'display_cart_notice' ) );
         
@@ -177,6 +203,9 @@ class FLEXMIOR_Plugin {
         // Стилове и скриптове
         add_action( 'admin_enqueue_scripts', array( $this, 'admin_scripts' ) );
         add_action( 'wp_enqueue_scripts', array( $this, 'frontend_scripts' ) );
+        
+        // Инжектиране на CSS променливи за цветовете на плейсхолдърите
+        add_action( 'wp_head', array( $this, 'inject_color_css_variables' ), 10 );
         
         // Добавяме линк за настройки в списъка с плъгини
         add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), array( $this, 'add_settings_link' ) );
@@ -306,7 +335,7 @@ class FLEXMIOR_Plugin {
         // Default message
         /* translators: {minimum_amount}, {current_amount}, {remaining_amount} are placeholders for dynamic values */
         // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
-        return esc_html__( 'Attention: The minimum order amount is {minimum_amount}. You currently have {current_amount}. Add {remaining_amount} more to complete your order.', 'flexible-minimum-order' );
+        return __( 'Attention: The minimum order amount is {minimum_amount}. You currently have {current_amount}. Add {remaining_amount} more to complete your order.', 'flexible-minimum-order' );
     }
 
     /**
@@ -347,12 +376,34 @@ class FLEXMIOR_Plugin {
      * Обработва шорткодовете в текста
      */
     public function process_message_shortcodes( $text, $minimum_amount, $current_amount, $remaining_amount ) {
-        $text = str_replace( '{minimum_amount}', wp_kses_post( wc_price( $minimum_amount ) ), $text );
-        $text = str_replace( '{current_amount}', wp_kses_post( wc_price( $current_amount ) ), $text );
-        $text = str_replace( '{remaining_amount}', wp_kses_post( wc_price( $remaining_amount ) ), $text );
-        $text = str_replace( '{minimum_price}', wp_kses_post( wc_price( $minimum_amount ) ), $text );
-        $text = str_replace( '{current_price}', wp_kses_post( wc_price( $current_amount ) ), $text );
-        $text = str_replace( '{remaining_price}', wp_kses_post( wc_price( $remaining_amount ) ), $text );
+        // Вземаме цветовете за плейсхолдърите
+        $minimum_amount_color = get_option( 'flexmior_minimum_amount_color', '' );
+        $current_amount_color = get_option( 'flexmior_current_amount_color', '' );
+        $remaining_amount_color = get_option( 'flexmior_remaining_amount_color', '' );
+        
+        // Форматираме сумите (wc_price() вече връща HTML)
+        $minimum_price_html = wc_price( $minimum_amount );
+        $current_price_html = wc_price( $current_amount );
+        $remaining_price_html = wc_price( $remaining_amount );
+        
+        // Прилагаме цветовете чрез CSS класове ако са зададени
+        if ( ! empty( $minimum_amount_color ) ) {
+            $minimum_price_html = '<span class="flexmior-minimum-amount">' . $minimum_price_html . '</span>';
+        }
+        if ( ! empty( $current_amount_color ) ) {
+            $current_price_html = '<span class="flexmior-current-amount">' . $current_price_html . '</span>';
+        }
+        if ( ! empty( $remaining_amount_color ) ) {
+            $remaining_price_html = '<span class="flexmior-remaining-amount">' . $remaining_price_html . '</span>';
+        }
+        
+        // Заменяме плейсхолдърите
+        $text = str_replace( '{minimum_amount}', $minimum_price_html, $text );
+        $text = str_replace( '{current_amount}', $current_price_html, $text );
+        $text = str_replace( '{remaining_amount}', $remaining_price_html, $text );
+        $text = str_replace( '{minimum_price}', $minimum_price_html, $text );
+        $text = str_replace( '{current_price}', $current_price_html, $text );
+        $text = str_replace( '{remaining_price}', $remaining_price_html, $text );
         
         return $text;
     }
@@ -418,7 +469,19 @@ class FLEXMIOR_Plugin {
         );
         
         $styles = $this->get_custom_styles();
-        return '<div class="woocommerce-info flexible-minimum-order-shortcode-notice" style="' . esc_attr( $styles ) . '">' . wp_kses_post( $message ) . '</div>';
+        // Разрешаваме inline стилове за цветовете на плейсхолдърите и всички тагове от wc_price()
+        // Използваме wp_kses_post() като база и добавяме допълнителни разрешения
+        $allowed_html = wp_kses_allowed_html( 'post' );
+        // Добавяме разрешение за style атрибута в span таговете
+        if ( ! isset( $allowed_html['span'] ) ) {
+            $allowed_html['span'] = array();
+        }
+        $allowed_html['span']['style'] = array();
+        $allowed_html['span']['class'] = array();
+        $allowed_html['bdi'] = array();
+        $message_safe = wp_kses( $message, $allowed_html );
+        
+        return '<div class="woocommerce-info flexible-minimum-order-shortcode-notice" style="' . esc_attr( $styles ) . '">' . $message_safe . '</div>';
     }
 
 
@@ -458,7 +521,15 @@ class FLEXMIOR_Plugin {
                 $remaining 
             );
             
-            wc_add_notice( sanitize_text_field( $message ), 'error' );
+            // Разрешаваме inline стилове за цветовете на плейсхолдърите
+            $allowed_html = wp_kses_allowed_html( 'post' );
+            if ( ! isset( $allowed_html['span'] ) ) {
+                $allowed_html['span'] = array();
+            }
+            $allowed_html['span']['style'] = array();
+            $allowed_html['span']['class'] = array();
+            $allowed_html['bdi'] = array();
+            wc_add_notice( wp_kses( $message, $allowed_html ), 'error' );
         }
     }
 
@@ -528,8 +599,24 @@ class FLEXMIOR_Plugin {
                 $remaining 
             );
             
-            $errors->add( 'min_order_amount', sanitize_text_field( $message ) );
-            wc_add_notice( sanitize_text_field( $message ), 'error' );
+            // Разрешаваме inline стилове за цветовете на плейсхолдърите
+            $allowed_html = wp_kses_allowed_html( 'post' );
+            if ( ! isset( $allowed_html['span'] ) ) {
+                $allowed_html['span'] = array();
+            }
+            $allowed_html['span']['style'] = array();
+            $allowed_html['span']['class'] = array();
+            $allowed_html['bdi'] = array();
+            $errors->add( 'min_order_amount', wp_kses( $message, $allowed_html ) );
+            // Разрешаваме inline стилове за цветовете на плейсхолдърите
+            $allowed_html = wp_kses_allowed_html( 'post' );
+            if ( ! isset( $allowed_html['span'] ) ) {
+                $allowed_html['span'] = array();
+            }
+            $allowed_html['span']['style'] = array();
+            $allowed_html['span']['class'] = array();
+            $allowed_html['bdi'] = array();
+            wc_add_notice( wp_kses( $message, $allowed_html ), 'error' );
         }
     }
 
@@ -576,8 +663,21 @@ class FLEXMIOR_Plugin {
             $styles = $this->get_custom_styles();
             $inline_styles = $styles ? esc_attr( $styles ) . ' display: block !important; position: relative !important; z-index: 9999 !important;' : 'display: block !important; position: relative !important; z-index: 9999 !important;';
             
+            // Разрешаваме inline стилове за цветовете на плейсхолдърите и всички тагове от wc_price()
+            // Използваме wp_kses_post() като база и добавяме допълнителни разрешения
+            $allowed_html = wp_kses_allowed_html( 'post' );
+            // Добавяме разрешение за style атрибута в span таговете
+            if ( ! isset( $allowed_html['span'] ) ) {
+                $allowed_html['span'] = array();
+            }
+            $allowed_html['span']['style'] = array();
+            $allowed_html['span']['class'] = array();
+            $allowed_html['bdi'] = array();
+            $message_safe = wp_kses( $message, $allowed_html );
+            
             echo '<div class="woocommerce-error flexible-minimum-order-checkout-warning" style="' . esc_attr( $inline_styles ) . '">';
-            echo wp_kses_post( $message );
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Already escaped with wp_kses()
+            echo $message_safe;
             echo '</div>';
             
             // Маркираме че съобщението е показано
@@ -610,6 +710,33 @@ class FLEXMIOR_Plugin {
             return;
         }
 
+        // Проверяваме дали е WooCommerce Blocks - ако е, не показваме тук, защото JavaScript версията ще го покаже
+        // Използваме множество проверки за да сме сигурни
+        $is_blocks = false;
+        
+        // Проверка 1: has_block() за cart/checkout блокове (проверяваме в текущия пост и в шаблоните)
+        if ( has_block( 'woocommerce/checkout' ) || has_block( 'woocommerce/cart' ) ) {
+            $is_blocks = true;
+        }
+        
+        // Проверка 2: WooCommerce Blocks функции
+        if ( function_exists( 'is_wc_blocks_checkout' ) && is_wc_blocks_checkout() ) {
+            $is_blocks = true;
+        }
+        if ( function_exists( 'is_wc_blocks_cart' ) && is_wc_blocks_cart() ) {
+            $is_blocks = true;
+        }
+        
+        if ( $is_blocks ) {
+            // Не показваме тук, защото JavaScript версията ще го покаже
+            return;
+        }
+
+        // Проверяваме дали вече е показано съобщение от интеграция
+        if ( Flexmior_Integration_Manager::has_warning_displayed() ) {
+            return;
+        }
+
         $minimum = $this->get_minimum_amount();
         $cart_total = $this->get_cart_total();
         
@@ -625,7 +752,31 @@ class FLEXMIOR_Plugin {
             $styles = $this->get_custom_styles();
             $inline_styles = $styles ? esc_attr( $styles ) : '';
             
-            echo '<div class="woocommerce-info flexible-minimum-order-cart-notice"' . ( $inline_styles ? ' style="' . esc_attr( $inline_styles ) . '"' : '' ) . '>' . wp_kses_post( $message ) . '</div>';
+            // Разрешаваме inline стилове за цветовете на плейсхолдърите и всички тагове от wc_price()
+            // Използваме wp_kses_post() като база и добавяме допълнителни разрешения
+            $allowed_html = wp_kses_allowed_html( 'post' );
+            // Добавяме разрешение за style атрибута в span таговете
+            if ( ! isset( $allowed_html['span'] ) ) {
+                $allowed_html['span'] = array();
+            }
+            $allowed_html['span']['style'] = array();
+            $allowed_html['span']['class'] = array();
+            $allowed_html['bdi'] = array();
+            $message_safe = wp_kses( $message, $allowed_html );
+            
+            // Добавяме data атрибут за да може JavaScript да идентифицира и премахне това съобщение ако има Blocks версия
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Already escaped with wp_kses()
+            echo '<div class="woocommerce-info flexible-minimum-order-cart-notice flexmior-php-notice"' . ( $inline_styles ? ' style="' . esc_attr( $inline_styles ) . '"' : '' ) . ' data-flexmior-source="php">' . $message_safe . '</div>';
+            
+            // Добавяме JavaScript който веднага премахва това съобщение ако има Blocks версия
+            echo '<script type="text/javascript">';
+            echo '(function() {';
+            echo 'if (document.querySelector(".flexmior-blocks-warning")) {';
+            echo 'var phpNotice = document.querySelector(".flexmior-php-notice");';
+            echo 'if (phpNotice) { phpNotice.remove(); }';
+            echo '}';
+            echo '})();';
+            echo '</script>';
         }
     }
 
@@ -639,6 +790,38 @@ class FLEXMIOR_Plugin {
             array(), 
             FLEXMIOR_VERSION 
         );
+    }
+
+    /**
+     * Инжектира CSS променливи за цветовете на плейсхолдърите в <head>
+     */
+    public function inject_color_css_variables() {
+        $minimum_amount_color = get_option( 'flexmior_minimum_amount_color', '' );
+        $current_amount_color = get_option( 'flexmior_current_amount_color', '' );
+        $remaining_amount_color = get_option( 'flexmior_remaining_amount_color', '' );
+        
+        // Ако няма зададени цветове, не инжектираме нищо
+        if ( empty( $minimum_amount_color ) && empty( $current_amount_color ) && empty( $remaining_amount_color ) ) {
+            return;
+        }
+        
+        echo '<style id="flexmior-color-variables">';
+        echo ':root {';
+        
+        if ( ! empty( $minimum_amount_color ) ) {
+            echo '--flexmior-minimum-amount-color: ' . esc_attr( $minimum_amount_color ) . ';';
+        }
+        
+        if ( ! empty( $current_amount_color ) ) {
+            echo '--flexmior-current-amount-color: ' . esc_attr( $current_amount_color ) . ';';
+        }
+        
+        if ( ! empty( $remaining_amount_color ) ) {
+            echo '--flexmior-remaining-amount-color: ' . esc_attr( $remaining_amount_color ) . ';';
+        }
+        
+        echo '}';
+        echo '</style>';
     }
 
 
@@ -1472,8 +1655,9 @@ function flexmior_activate() {
         update_option( 'flexmior_min_order_amount', 25 );
     }
     
+    // По подразбиране плъгинът е ИЗКЛЮЧЕН при първа активация
     if ( ! get_option( 'flexmior_min_order_enabled' ) ) {
-        update_option( 'flexmior_min_order_enabled', 1 );
+        update_option( 'flexmior_min_order_enabled', 0 );
     }
 }
 
