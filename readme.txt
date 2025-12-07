@@ -1,19 +1,19 @@
-=== Flexible Minimum Order ===
+=== ShopBoost – WooCommerce Toolkit ===
 Contributors: wpsupporting
 Donate link: https://paypal.me/gdimitrovbg
 Tags: woocommerce, minimum order, cart, checkout, ecommerce
 Requires at least: 6.1
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.3.2
+Stable tag: 1.3.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Set a custom minimum order amount for WooCommerce with modern admin interface and full HPOS compatibility.
+WooCommerce toolkit with minimum order amounts, auto-add products, and direct checkout links. Increase order value with modern admin interface.
 
 == Description ==
 
-Flexible Minimum Order is a powerful WordPress plugin that allows you to set custom minimum order amounts for your WooCommerce store. This plugin helps increase your average order value by preventing customers from completing orders below a specified threshold.
+ShopBoost – WooCommerce Toolkit is a powerful WordPress plugin that provides essential tools to boost your WooCommerce store's performance. Set custom minimum order amounts, create category-based rules, automatically add products to cart, and generate direct checkout links. This comprehensive toolkit helps increase your average order value by preventing customers from completing orders below a specified threshold and providing advanced cart management features.
 
 = Key Features =
 
@@ -91,6 +91,17 @@ Yes! The plugin follows WordPress security best practices with proper nonce veri
 
 == Changelog ==
 
+= 1.3.3 =
+* Redesigned General Functions page with modern card-based layout
+* Added feature toggle system for enabling/disabling individual features
+* Added 6 new "Coming Soon" features: Advent Calendar, Free Shipping Bar, Price Tracking, Abandoned Cart, Price Variation, and Checkout Field Editor
+* Improved admin interface with full-width responsive grid layout
+* Updated plugin icons (Shopboostar.png and Icondash.ico) for better visual identity
+* Removed deprecated icon-128x128.png
+* Enhanced product links page with improved product name and price formatting
+* Optimized icon sizes for better performance (20x20px for menu icons)
+* Improved code organization and preparation for future feature releases
+
 = 1.3.2 =
 * Added Woodmart theme integration with full AJAX cart support
 * Added mini cart widget message for Woodmart theme
@@ -161,6 +172,9 @@ Yes! The plugin follows WordPress security best practices with proper nonce veri
 * Modern admin interface
 
 == Upgrade Notice ==
+
+= 1.3.3 =
+Design update release! Redesigned General Functions page with modern card-based interface, added feature toggle system, and introduced 6 new "Coming Soon" features. Updated plugin icons and improved overall admin experience. All existing settings remain unchanged.
 
 = 1.3.2 =
 New feature release! Added Woodmart theme integration with AJAX cart support, mini cart widget message, and dark mode support. Also includes protection against duplicate plugin loading.

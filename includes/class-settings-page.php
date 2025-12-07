@@ -40,46 +40,83 @@ class FLEXMIOR_Settings_Page {
      */
     public function add_menu() {
         
+        // Определяме пътя към иконата за dashboard менюто
+        $icon_url = '';
+        if ( defined( 'FLEXMIOR_PLUGIN_URL' ) ) {
+            $assets_path = plugin_dir_path( dirname( __FILE__ ) ) . 'assets/';
+            // Първо проверяваме за Shopboostar.png (основна икона)
+            if ( file_exists( $assets_path . 'Shopboostar.png' ) ) {
+                $icon_url = FLEXMIOR_PLUGIN_URL . 'assets/Shopboostar.png';
+            } elseif ( file_exists( $assets_path . 'shopboostar.png' ) ) {
+                $icon_url = FLEXMIOR_PLUGIN_URL . 'assets/shopboostar.png';
+            } elseif ( file_exists( $assets_path . 'Icondash.png' ) ) {
+                $icon_url = FLEXMIOR_PLUGIN_URL . 'assets/Icondash.png';
+            } elseif ( file_exists( $assets_path . 'icondash.png' ) ) {
+                $icon_url = FLEXMIOR_PLUGIN_URL . 'assets/icondash.png';
+            } elseif ( file_exists( $assets_path . 'Icondash.ico' ) ) {
+                $icon_url = FLEXMIOR_PLUGIN_URL . 'assets/Icondash.ico';
+            } elseif ( file_exists( $assets_path . 'icondash.ico' ) ) {
+                $icon_url = FLEXMIOR_PLUGIN_URL . 'assets/icondash.ico';
+            }
+        }
+        
         add_menu_page(
-            esc_html__( 'Flexible Minimum Order', 'flexible-minimum-order' ),
-            esc_html__( 'Flexible Minimum Order', 'flexible-minimum-order' ),
+            esc_html__( 'ShopBoost', 'flexible-minimum-order' ),
+            esc_html__( 'ShopBoost', 'flexible-minimum-order' ),
             'manage_options',
             'flexible-minimum-order-settings',
-            array( $this, 'main_settings_page_html' ),
-            'dashicons-cart',
+            array( $this, 'general_functions_page_html' ),
+            $icon_url ? $icon_url : 'dashicons-cart',
             56
         );
 
+        // Добавяме подменю "General Functions" (първо подменю)
         add_submenu_page(
             'flexible-minimum-order-settings',
-            esc_html__( 'Minimum Order', 'flexible-minimum-order' ),
-            esc_html__( 'Minimum Order', 'flexible-minimum-order' ),
+            esc_html__( 'General Functions', 'flexible-minimum-order' ),
+            esc_html__( 'General Functions', 'flexible-minimum-order' ),
             'manage_options',
             'flexible-minimum-order-settings',
-            array( $this, 'main_settings_page_html' )
+            array( $this, 'general_functions_page_html' )
         );
 
-        // Добавяме подменю "Product Links"
-        add_submenu_page(
-            'flexible-minimum-order-settings',
-            'Product Links',
-            'Product Links',
-            'manage_options',
-            'flexmior-product-links',
-            array( $this, 'product_links_page_html' )
-        );
+        // Добавяме подменю "Minimum Order" - само ако е активирано
+        if ( $this->is_feature_enabled( 'minimum_order' ) ) {
+            add_submenu_page(
+                'flexible-minimum-order-settings',
+                esc_html__( 'Minimum Order', 'flexible-minimum-order' ),
+                esc_html__( 'Minimum Order', 'flexible-minimum-order' ),
+                'manage_options',
+                'flexmior-minimum-order-settings',
+                array( $this, 'main_settings_page_html' )
+            );
+        }
 
-        // Добавяме подменю "Auto Add Product"
-        add_submenu_page(
-            'flexible-minimum-order-settings',
-            esc_html__( 'Auto Add Product', 'flexible-minimum-order' ),
-            esc_html__( 'Auto Add Product', 'flexible-minimum-order' ),
-            'manage_options',
-            'flexmior-auto-add-product',
-            array( $this, 'auto_add_product_page_html' )
-        );
+        // Добавяме подменю "Product Links" - само ако е активирано
+        if ( $this->is_feature_enabled( 'product_links' ) ) {
+            add_submenu_page(
+                'flexible-minimum-order-settings',
+                'Product Links',
+                'Product Links',
+                'manage_options',
+                'flexmior-product-links',
+                array( $this, 'product_links_page_html' )
+            );
+        }
+
+        // Добавяме подменю "Auto Add Product" - само ако е активирано
+        if ( $this->is_feature_enabled( 'auto_add_product' ) ) {
+            add_submenu_page(
+                'flexible-minimum-order-settings',
+                esc_html__( 'Auto Add Product', 'flexible-minimum-order' ),
+                esc_html__( 'Auto Add Product', 'flexible-minimum-order' ),
+                'manage_options',
+                'flexmior-auto-add-product',
+                array( $this, 'auto_add_product_page_html' )
+            );
+        }
         
-        // Добавяме подменю "About"
+        // Добавяме подменю "About" (винаги видимо)
         add_submenu_page(
             'flexible-minimum-order-settings',
             esc_html__( 'About', 'flexible-minimum-order' ),
@@ -89,6 +126,22 @@ class FLEXMIOR_Settings_Page {
             array( $this, 'about_page_html' )
         );
         
+    }
+    
+    /**
+     * Проверява дали дадена функция е активирана
+     */
+    private function is_feature_enabled( $feature ) {
+        switch ( $feature ) {
+            case 'minimum_order':
+                return (bool) get_option( 'flexmior_feature_minimum_order_enabled', 1 ); // По подразбиране активирано
+            case 'product_links':
+                return (bool) get_option( 'flexmior_feature_product_links_enabled', 0 );
+            case 'auto_add_product':
+                return (bool) get_option( 'flexmior_feature_auto_add_product_enabled', 0 );
+            default:
+                return false;
+        }
     }
 
     /**
@@ -169,7 +222,7 @@ class FLEXMIOR_Settings_Page {
         // Показваме съобщение ако WooCommerce не е активен
         if ( ! class_exists( 'WooCommerce' ) ) {
             echo '<div class="notice notice-error"><p>';
-            esc_html_e( 'Flexible Minimum Order requires WooCommerce to be active!', 'flexible-minimum-order' );
+            esc_html_e( 'ShopBoost requires WooCommerce to be active!', 'flexible-minimum-order' );
             echo '</p></div>';
         }
     }
@@ -183,6 +236,11 @@ class FLEXMIOR_Settings_Page {
      * Нулира всички настройки на плъгина
      */
     private function reset_all_settings() {
+        // Функции (General Functions)
+        update_option( 'flexmior_feature_minimum_order_enabled', 1 ); // По подразбиране активирано
+        update_option( 'flexmior_feature_product_links_enabled', 0 );
+        update_option( 'flexmior_feature_auto_add_product_enabled', 0 );
+        
         // Основни настройки
         update_option( 'flexmior_min_order_enabled', 0 );
         update_option( 'flexmior_min_order_amount', 0 );
@@ -207,6 +265,419 @@ class FLEXMIOR_Settings_Page {
         update_option( 'flexmior_font_family', 'inherit' );
         update_option( 'flexmior_font_size', 14 );
         update_option( 'flexmior_font_weight', 'normal' );
+    }
+
+    /**
+     * HTML за страницата "General Functions"
+     */
+    public function general_functions_page_html() {
+        // Проверяваме дали потребителят има права
+        if ( ! current_user_can( 'manage_options' ) ) {
+            return;
+        }
+        
+        // Обработваме запазването на настройките за функциите
+        if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
+            if ( isset( $_POST['flexmior_general_functions_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['flexmior_general_functions_nonce'] ) ), 'flexmior_save_general_functions' ) ) {
+                $minimum_order_enabled = isset( $_POST['flexmior_feature_minimum_order_enabled'] ) && $_POST['flexmior_feature_minimum_order_enabled'] === '1' ? 1 : 0;
+                $product_links_enabled = isset( $_POST['flexmior_feature_product_links_enabled'] ) && $_POST['flexmior_feature_product_links_enabled'] === '1' ? 1 : 0;
+                $auto_add_product_enabled = isset( $_POST['flexmior_feature_auto_add_product_enabled'] ) && $_POST['flexmior_feature_auto_add_product_enabled'] === '1' ? 1 : 0;
+                
+                update_option( 'flexmior_feature_minimum_order_enabled', $minimum_order_enabled );
+                update_option( 'flexmior_feature_product_links_enabled', $product_links_enabled );
+                update_option( 'flexmior_feature_auto_add_product_enabled', $auto_add_product_enabled );
+                
+                echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Settings saved successfully! Please refresh the page to see the updated menu.', 'flexible-minimum-order' ) . '</p></div>';
+                
+                // Презареждаме страницата за да се обновят менютата
+                echo '<script>setTimeout(function(){ window.location.reload(); }, 1000);</script>';
+            }
+        }
+        
+        // Вземаме текущите настройки
+        $minimum_order_enabled = get_option( 'flexmior_feature_minimum_order_enabled', 1 ); // По подразбиране активирано
+        $product_links_enabled = get_option( 'flexmior_feature_product_links_enabled', 0 );
+        $auto_add_product_enabled = get_option( 'flexmior_feature_auto_add_product_enabled', 0 );
+        ?>
+        <style>
+        .fmo-feature-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin: 20px 0;
+            width: 100%;
+            max-width: 100%;
+            padding: 0 20px;
+            box-sizing: border-box;
+        }
+        @media (min-width: 1200px) {
+            .fmo-feature-grid {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+        @media (min-width: 900px) and (max-width: 1199px) {
+            .fmo-feature-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+        @media (min-width: 600px) and (max-width: 899px) {
+            .fmo-feature-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        @media (max-width: 599px) {
+            .fmo-feature-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .fmo-feature-card-square {
+            background: #fff;
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 25px;
+            transition: all 0.3s ease;
+            position: relative;
+            width: 100%;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            min-height: 180px;
+        }
+        .fmo-feature-card-square:hover {
+            border-color: #2271b1;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .fmo-feature-card-square.active {
+            border-color: #46b450;
+            background: #f0f9f4;
+        }
+        .fmo-feature-header {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+        .fmo-feature-content {
+            flex: 1;
+            margin-bottom: 15px;
+        }
+        .fmo-feature-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin: 0 0 10px 0;
+            color: #1d2327;
+        }
+        .fmo-feature-description {
+            font-size: 13px;
+            color: #646970;
+            margin: 0;
+            line-height: 1.6;
+        }
+        .fmo-feature-status {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 8px;
+            margin-top: auto;
+        }
+        .fmo-toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 60px;
+            height: 34px;
+            flex-shrink: 0;
+        }
+        .fmo-toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .fmo-toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 34px;
+        }
+        .fmo-toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 26px;
+            width: 26px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        .fmo-toggle-switch input:checked + .fmo-toggle-slider {
+            background-color: #46b450;
+        }
+        .fmo-toggle-switch input:checked + .fmo-toggle-slider:before {
+            transform: translateX(26px);
+        }
+        .fmo-toggle-switch input:focus + .fmo-toggle-slider {
+            box-shadow: 0 0 1px #46b450;
+        }
+        .fmo-status-badge {
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        .fmo-status-badge.enabled {
+            background: #d4edda;
+            color: #155724;
+        }
+        .fmo-status-badge.disabled {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .fmo-feature-card-square.coming-soon {
+            opacity: 0.7;
+            border-color: #d1d5db;
+            background: #f9fafb;
+            cursor: not-allowed;
+        }
+        .fmo-feature-card-square.coming-soon:hover {
+            border-color: #d1d5db;
+            box-shadow: none;
+        }
+        .fmo-status-badge.coming-soon {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffc107;
+        }
+        .fmo-coming-soon-icon {
+            font-size: 24px;
+            margin-bottom: 8px;
+        }
+        .fmo-admin {
+            width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 0 20px !important;
+        }
+        .fmo-settings-container {
+            width: 100% !important;
+            max-width: 100% !important;
+            padding: 0 !important;
+            box-sizing: border-box;
+        }
+        .fmo-card {
+            width: 100% !important;
+            max-width: 100% !important;
+            box-sizing: border-box;
+            padding: 0 !important;
+        }
+        .fmo-card .fmo-card-title,
+        .fmo-card .fmo-section-subtitle {
+            padding: 0 20px;
+        }
+        .fmo-actions {
+            margin-left: 20px;
+            margin-right: 20px;
+        }
+        </style>
+        <div class="wrap fmo-admin">
+            <div class="fmo-header">
+                <h1 class="fmo-title"><?php esc_html_e( 'General Functions', 'flexible-minimum-order' ); ?></h1>
+                <p class="fmo-subtitle"><?php esc_html_e( 'Enable or disable features. Only enabled features will appear in the menu.', 'flexible-minimum-order' ); ?></p>
+            </div>
+            
+            <div class="fmo-settings-container">
+                <form method="post" action="" class="fmo-form">
+                    <?php wp_nonce_field( 'flexmior_save_general_functions', 'flexmior_general_functions_nonce' ); ?>
+                    
+                    <div class="fmo-card">
+                        <h2 class="fmo-card-title"><?php esc_html_e( 'Available Functions', 'flexible-minimum-order' ); ?></h2>
+                        <p class="fmo-section-subtitle"><?php esc_html_e( 'Toggle features on or off. Disabled features will be hidden from the menu.', 'flexible-minimum-order' ); ?></p>
+                        
+                        <div class="fmo-feature-grid">
+                            <!-- Minimum Order Function -->
+                            <div class="fmo-feature-card-square <?php echo $minimum_order_enabled ? 'active' : ''; ?>">
+                                <div class="fmo-feature-header">
+                                    <div class="fmo-feature-content">
+                                        <h3 class="fmo-feature-title"><?php esc_html_e( 'Minimum Order', 'flexible-minimum-order' ); ?></h3>
+                                        <p class="fmo-feature-description"><?php esc_html_e( 'Set custom minimum order amounts for your WooCommerce store. Increase average order value by preventing orders below a specified threshold.', 'flexible-minimum-order' ); ?></p>
+                                    </div>
+                                    <div class="fmo-feature-status">
+                                        <label class="fmo-toggle-switch">
+                                            <input type="checkbox" name="flexmior_feature_minimum_order_enabled" value="1" <?php checked( $minimum_order_enabled, 1 ); ?> />
+                                            <span class="fmo-toggle-slider"></span>
+                                        </label>
+                                        <span class="fmo-status-badge <?php echo $minimum_order_enabled ? 'enabled' : 'disabled'; ?>">
+                                            <?php echo $minimum_order_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Product Links Function -->
+                            <div class="fmo-feature-card-square <?php echo $product_links_enabled ? 'active' : ''; ?>">
+                                <div class="fmo-feature-header">
+                                    <div class="fmo-feature-content">
+                                        <h3 class="fmo-feature-title"><?php esc_html_e( 'Product Links', 'flexible-minimum-order' ); ?></h3>
+                                        <p class="fmo-feature-description"><?php esc_html_e( 'Generate direct checkout links for products. Share links that automatically add products to cart and redirect to checkout.', 'flexible-minimum-order' ); ?></p>
+                                    </div>
+                                    <div class="fmo-feature-status">
+                                        <label class="fmo-toggle-switch">
+                                            <input type="checkbox" name="flexmior_feature_product_links_enabled" value="1" <?php checked( $product_links_enabled, 1 ); ?> />
+                                            <span class="fmo-toggle-slider"></span>
+                                        </label>
+                                        <span class="fmo-status-badge <?php echo $product_links_enabled ? 'enabled' : 'disabled'; ?>">
+                                            <?php echo $product_links_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Auto Add Product Function -->
+                            <div class="fmo-feature-card-square <?php echo $auto_add_product_enabled ? 'active' : ''; ?>">
+                                <div class="fmo-feature-header">
+                                    <div class="fmo-feature-content">
+                                        <h3 class="fmo-feature-title"><?php esc_html_e( 'Auto Add Product', 'flexible-minimum-order' ); ?></h3>
+                                        <p class="fmo-feature-description"><?php esc_html_e( 'Automatically add products to cart when customers reach a certain amount. Configure discounts and thresholds for multiple products.', 'flexible-minimum-order' ); ?></p>
+                                    </div>
+                                    <div class="fmo-feature-status">
+                                        <label class="fmo-toggle-switch">
+                                            <input type="checkbox" name="flexmior_feature_auto_add_product_enabled" value="1" <?php checked( $auto_add_product_enabled, 1 ); ?> />
+                                            <span class="fmo-toggle-slider"></span>
+                                        </label>
+                                        <span class="fmo-status-badge <?php echo $auto_add_product_enabled ? 'enabled' : 'disabled'; ?>">
+                                            <?php echo $auto_add_product_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Advent Calendar - Coming Soon -->
+                            <div class="fmo-feature-card-square coming-soon">
+                                <div class="fmo-feature-header">
+                                    <div class="fmo-feature-content">
+                                        <h3 class="fmo-feature-title"><?php esc_html_e( 'Advent Calendar', 'flexible-minimum-order' ); ?></h3>
+                                        <p class="fmo-feature-description"><?php esc_html_e( 'Display a beautiful calendar widget for date selection and scheduling. Perfect for booking systems and appointment-based stores.', 'flexible-minimum-order' ); ?></p>
+                                    </div>
+                                    <div class="fmo-feature-status">
+                                        <div class="fmo-coming-soon-icon">🚧</div>
+                                        <span class="fmo-status-badge coming-soon">
+                                            <?php esc_html_e( 'Coming Soon', 'flexible-minimum-order' ); ?>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Free Shipping Bar - Coming Soon -->
+                            <div class="fmo-feature-card-square coming-soon">
+                                <div class="fmo-feature-header">
+                                    <div class="fmo-feature-content">
+                                        <h3 class="fmo-feature-title"><?php esc_html_e( 'Free Shipping Bar', 'flexible-minimum-order' ); ?></h3>
+                                        <p class="fmo-feature-description"><?php esc_html_e( 'Show a progress bar that encourages customers to add more items to qualify for free shipping. Increase average order value with visual incentives.', 'flexible-minimum-order' ); ?></p>
+                                    </div>
+                                    <div class="fmo-feature-status">
+                                        <div class="fmo-coming-soon-icon">🚧</div>
+                                        <span class="fmo-status-badge coming-soon">
+                                            <?php esc_html_e( 'Coming Soon', 'flexible-minimum-order' ); ?>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Price Tracking - Coming Soon -->
+                            <div class="fmo-feature-card-square coming-soon">
+                                <div class="fmo-feature-header">
+                                    <div class="fmo-feature-content">
+                                        <h3 class="fmo-feature-title"><?php esc_html_e( 'Price Tracking', 'flexible-minimum-order' ); ?></h3>
+                                        <p class="fmo-feature-description"><?php esc_html_e( 'Track product price changes over time. Show price history graphs and notify customers about price drops. Help customers make informed purchasing decisions.', 'flexible-minimum-order' ); ?></p>
+                                    </div>
+                                    <div class="fmo-feature-status">
+                                        <div class="fmo-coming-soon-icon">🚧</div>
+                                        <span class="fmo-status-badge coming-soon">
+                                            <?php esc_html_e( 'Coming Soon', 'flexible-minimum-order' ); ?>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Abandoned Cart - Coming Soon -->
+                            <div class="fmo-feature-card-square coming-soon">
+                                <div class="fmo-feature-header">
+                                    <div class="fmo-feature-content">
+                                        <h3 class="fmo-feature-title"><?php esc_html_e( 'Abandoned Cart', 'flexible-minimum-order' ); ?></h3>
+                                        <p class="fmo-feature-description"><?php esc_html_e( 'Recover abandoned carts with automated email reminders. Track cart abandonment rates and send personalized recovery emails to increase conversions.', 'flexible-minimum-order' ); ?></p>
+                                    </div>
+                                    <div class="fmo-feature-status">
+                                        <div class="fmo-coming-soon-icon">🚧</div>
+                                        <span class="fmo-status-badge coming-soon">
+                                            <?php esc_html_e( 'Coming Soon', 'flexible-minimum-order' ); ?>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Price Variation - Coming Soon -->
+                            <div class="fmo-feature-card-square coming-soon">
+                                <div class="fmo-feature-header">
+                                    <div class="fmo-feature-content">
+                                        <h3 class="fmo-feature-title"><?php esc_html_e( 'Price Variation', 'flexible-minimum-order' ); ?></h3>
+                                        <p class="fmo-feature-description"><?php esc_html_e( 'Display price variations for variable products in a clean, organized way. Show all available options with their prices in a single view to help customers choose.', 'flexible-minimum-order' ); ?></p>
+                                    </div>
+                                    <div class="fmo-feature-status">
+                                        <div class="fmo-coming-soon-icon">🚧</div>
+                                        <span class="fmo-status-badge coming-soon">
+                                            <?php esc_html_e( 'Coming Soon', 'flexible-minimum-order' ); ?>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Checkout Field Editor - Coming Soon -->
+                            <div class="fmo-feature-card-square coming-soon">
+                                <div class="fmo-feature-header">
+                                    <div class="fmo-feature-content">
+                                        <h3 class="fmo-feature-title"><?php esc_html_e( 'Checkout Field Editor', 'flexible-minimum-order' ); ?></h3>
+                                        <p class="fmo-feature-description"><?php esc_html_e( 'Customize checkout fields easily. Add, remove, reorder, and modify checkout form fields without coding. Create custom fields for specific business needs.', 'flexible-minimum-order' ); ?></p>
+                                    </div>
+                                    <div class="fmo-feature-status">
+                                        <div class="fmo-coming-soon-icon">🚧</div>
+                                        <span class="fmo-status-badge coming-soon">
+                                            <?php esc_html_e( 'Coming Soon', 'flexible-minimum-order' ); ?>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="fmo-actions" style="margin-top: 30px; padding: 20px; background: #f8f9fa; border-radius: 8px;">
+                            <button type="submit" name="flexmior_save_general_functions" class="fmo-btn fmo-btn-primary"><?php esc_html_e( 'Save Changes', 'flexible-minimum-order' ); ?></button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <script>
+        jQuery(document).ready(function($) {
+            // Обновяване на визуалното състояние на картичките при промяна на toggle
+            $('.fmo-toggle-switch input[type="checkbox"]').on('change', function() {
+                var $card = $(this).closest('.fmo-feature-card-square');
+                var $badge = $card.find('.fmo-status-badge');
+                var isChecked = $(this).is(':checked');
+                
+                if (isChecked) {
+                    $card.addClass('active');
+                    $badge.removeClass('disabled').addClass('enabled').text('<?php echo esc_js( __( 'Enabled', 'flexible-minimum-order' ) ); ?>');
+                } else {
+                    $card.removeClass('active');
+                    $badge.removeClass('enabled').addClass('disabled').text('<?php echo esc_js( __( 'Disabled', 'flexible-minimum-order' ) ); ?>');
+                }
+            });
+        });
+        </script>
+        <?php
     }
 
     /**
@@ -342,8 +813,8 @@ class FLEXMIOR_Settings_Page {
         ?>
         <div class="wrap fmo-admin">
             <div class="fmo-header">
-                <h1 class="fmo-title"><?php esc_html_e( 'Flexible Minimum Order Settings', 'flexible-minimum-order' ); ?></h1>
-                <p class="fmo-subtitle"><?php esc_html_e( 'Configure minimum order amounts for your WooCommerce store', 'flexible-minimum-order' ); ?></p>
+                <h1 class="fmo-title"><?php esc_html_e( 'ShopBoost Settings', 'flexible-minimum-order' ); ?></h1>
+                <p class="fmo-subtitle"><?php esc_html_e( 'Configure minimum order amounts and WooCommerce toolkit features', 'flexible-minimum-order' ); ?></p>
             </div>
             
             <div class="fmo-settings-container">
@@ -586,7 +1057,7 @@ class FLEXMIOR_Settings_Page {
             <div class="fmo-about-hero">
                 <h1 class="fmo-about-title"><?php esc_html_e( '100% Free WordPress Plugin', 'flexible-minimum-order' ); ?></h1>
                 <p class="fmo-about-subtitle">
-                    <?php esc_html_e( 'Flexible Minimum Order is a completely free plugin that helps you set minimum order amounts for your WooCommerce store. No hidden costs, no premium versions, no subscriptions - just a powerful, free tool for your business.', 'flexible-minimum-order' ); ?>
+                    <?php esc_html_e( 'ShopBoost – WooCommerce Toolkit is a completely free plugin that provides essential tools to boost your WooCommerce store performance. No hidden costs, no premium versions, no subscriptions - just a powerful, free toolkit for your business.', 'flexible-minimum-order' ); ?>
                 </p>
             </div>
 
@@ -787,8 +1258,14 @@ class FLEXMIOR_Settings_Page {
                                 <select id="product_id" name="product_id" class="fmo-select">
                                     <option value=""><?php esc_html_e( '-- Select a product --', 'flexible-minimum-order' ); ?></option>
                                     <?php foreach ( $products as $product ) : ?>
+                                        <?php
+                                        $product_price = $product->get_price();
+                                        $formatted_price = $product_price > 0 ? wc_price( $product_price, array( 'decimals' => 2 ) ) : esc_html__( 'Free', 'flexible-minimum-order' );
+                                        // Премахваме HTML таговете от цената за dropdown
+                                        $clean_price = strip_tags( $formatted_price );
+                                        ?>
                                         <option value="<?php echo esc_attr( $product->get_id() ); ?>" <?php selected( $selected_product_id, $product->get_id() ); ?>>
-                                            <?php echo esc_html( $product->get_name() ); ?> (<?php echo esc_html( wc_price( $product->get_price() ) ); ?>)
+                                            <?php echo esc_html( $product->get_name() ); ?> - <?php echo esc_html( $clean_price ); ?>
                                         </option>
                                     <?php endforeach; ?>
                                 </select>
@@ -809,9 +1286,11 @@ class FLEXMIOR_Settings_Page {
                                             $variation_name = $variation->get_name();
                                             $variation_price = $variation->get_price();
                                             $variation_attributes = wc_get_formatted_variation( $variation, true );
+                                            $formatted_variation_price = $variation_price > 0 ? wc_price( $variation_price, array( 'decimals' => 2 ) ) : esc_html__( 'Free', 'flexible-minimum-order' );
+                                            $clean_variation_price = strip_tags( $formatted_variation_price );
                                             ?>
                                             <option value="<?php echo esc_attr( $variation_id ); ?>" <?php selected( $selected_variation_id, $variation_id ); ?>>
-                                                <?php echo esc_html( $variation_name ); ?> - <?php echo esc_html( wc_price( $variation_price ) ); ?>
+                                                <?php echo esc_html( $variation_name ); ?> - <?php echo esc_html( $clean_variation_price ); ?>
                                                 <?php if ( $variation_attributes ) : ?>
                                                     (<?php echo esc_html( $variation_attributes ); ?>)
                                                 <?php endif; ?>

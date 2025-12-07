@@ -10,10 +10,10 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; } // Exit if accessed directly
 
 /**
- * Plugin Name: Flexible Minimum Order
+ * Plugin Name: ShopBoost – WooCommerce Toolkit
  * Plugin URI: https://wpsupporting.com/plugins/flexible-minimum-order/
- * Description: Set a custom minimum order amount for WooCommerce with modern admin interface and full HPOS compatibility.
- * Version: 1.3.2
+ * Description: Powerful WooCommerce toolkit with minimum order amounts, category-based rules, auto-add products, and direct checkout links. Increase your average order value with modern admin interface and full HPOS compatibility.
+ * Version: 1.3.3
  * Author: wpsupporting
  * Author URI: https://wpsupporting.com
  * Text Domain: flexible-minimum-order
@@ -59,7 +59,7 @@ if ( 'trunk' === $plugin_dir_name || 'tags' === $plugin_dir_name ) {
 			$plugin_dir_name,
 			$plugin_dir_name
 		);
-		echo '<div class="notice notice-error"><p><strong>' . esc_html__( 'Flexible Minimum Order:', 'flexible-minimum-order' ) . '</strong> ' . esc_html( $message ) . '</p></div>';
+		echo '<div class="notice notice-error"><p><strong>' . esc_html__( 'ShopBoost:', 'flexible-minimum-order' ) . '</strong> ' . esc_html( $message ) . '</p></div>';
 	} );
 	return; // Спираме изпълнението на плъгина
 }
@@ -72,7 +72,7 @@ if ( defined( 'FLEXIBLE_MINIMUM_ORDER_LOADED' ) ) {
 define( 'FLEXIBLE_MINIMUM_ORDER_LOADED', true );
 
 // Дефинираме константи
-define( 'FLEXMIOR_VERSION', '1.3.2' );
+define( 'FLEXMIOR_VERSION', '1.3.3' );
 define( 'FLEXMIOR_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FLEXMIOR_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
