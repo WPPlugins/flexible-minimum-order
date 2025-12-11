@@ -5,7 +5,7 @@ Tags: woocommerce, minimum order, cart, checkout, ecommerce
 Requires at least: 6.1
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.3.3
+Stable tag: 1.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -91,6 +91,15 @@ Yes! The plugin follows WordPress security best practices with proper nonce veri
 
 == Changelog ==
 
+= 1.4 =
+* Improved Checkout Field Editor with simplified modal design and better user experience
+* Enhanced Redirect page with compact layout and improved modal interface
+* Fixed drag and drop functionality for reordering checkout fields
+* Fixed show/hide functionality for default WooCommerce checkout fields
+* Enhanced security with improved SQL injection protection and data sanitization
+* Reorganized General Functions page - active features first, then Coming Soon features
+* Improved overall admin interface consistency and usability
+
 = 1.3.3 =
 * Redesigned General Functions page with modern card-based layout
 * Added feature toggle system for enabling/disabling individual features
@@ -172,6 +181,9 @@ Yes! The plugin follows WordPress security best practices with proper nonce veri
 * Modern admin interface
 
 == Upgrade Notice ==
+
+= 1.4 =
+Major improvements release! Enhanced Checkout Field Editor and Redirect features with improved interfaces, fixed drag and drop functionality, and strengthened security. All existing settings remain unchanged.
 
 = 1.3.3 =
 Design update release! Redesigned General Functions page with modern card-based interface, added feature toggle system, and introduced 6 new "Coming Soon" features. Updated plugin icons and improved overall admin experience. All existing settings remain unchanged.

@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) { exit; } // Exit if accessed directly
  * Plugin Name: ShopBoost – WooCommerce Toolkit
  * Plugin URI: https://wpsupporting.com/plugins/flexible-minimum-order/
  * Description: Powerful WooCommerce toolkit with minimum order amounts, category-based rules, auto-add products, and direct checkout links. Increase your average order value with modern admin interface and full HPOS compatibility.
- * Version: 1.3.3
+ * Version: 1.4
  * Author: wpsupporting
  * Author URI: https://wpsupporting.com
  * Text Domain: flexible-minimum-order
@@ -197,6 +197,16 @@ class FLEXMIOR_Plugin {
         // Показване на съобщение в кошницата - САМО когато е активирано
         add_action( 'woocommerce_before_cart_table', array( $this, 'display_cart_notice' ) );
         
+        // Прилагане на редиректи
+        add_action( 'template_redirect', array( $this, 'apply_redirects' ), 1 );
+        
+        // Checkout Field Editor - прилагане на полетата
+        add_filter( 'woocommerce_checkout_fields', array( $this, 'add_custom_checkout_fields' ), 999 );
+        add_action( 'woocommerce_checkout_process', array( $this, 'validate_custom_checkout_fields' ) );
+        add_action( 'woocommerce_checkout_update_order_meta', array( $this, 'save_custom_checkout_fields' ), 10, 2 );
+        add_action( 'woocommerce_admin_order_data_after_billing_address', array( $this, 'display_custom_fields_in_admin' ), 10, 1 );
+        add_action( 'woocommerce_email_order_meta_fields', array( $this, 'display_custom_fields_in_email' ), 10, 3 );
+        
         // Блокиране на checkout бутона ако не е достигната минималната сума
         add_filter( 'woocommerce_order_button_text', array( $this, 'modify_checkout_button' ) );
         
@@ -243,6 +253,26 @@ class FLEXMIOR_Plugin {
             
             // Добавяме модално прозорец в admin footer
             add_action( 'admin_footer', array( $this, 'add_variation_modal' ) );
+        }
+        
+        // URL Transliteration функционалност
+        if ( get_option( 'flexmior_url_transliteration_enabled', 0 ) ) {
+            // Транслитерация на permalinks при създаване/редактиране на постове
+            add_filter( 'sanitize_title', array( $this, 'transliterate_permalink' ), 10, 3 );
+            
+            // Транслитерация при запазване на постове (за ръчно променени slug-ове)
+            add_filter( 'wp_insert_post_data', array( $this, 'transliterate_post_slug' ), 10, 2 );
+            
+            // Транслитерация при запазване на термини
+            add_action( 'created_term', array( $this, 'transliterate_term_slug' ), 10, 3 );
+            add_action( 'edited_term', array( $this, 'transliterate_term_slug' ), 10, 3 );
+            
+            // Транслитерация на линкове в съдържанието
+            add_filter( 'the_content', array( $this, 'transliterate_content_urls' ), 999 );
+            add_filter( 'the_excerpt', array( $this, 'transliterate_content_urls' ), 999 );
+            
+            // Транслитерация на линкове в менюта
+            add_filter( 'wp_nav_menu_items', array( $this, 'transliterate_menu_urls' ), 999 );
         }
     }
 
@@ -846,12 +876,22 @@ class FLEXMIOR_Plugin {
         }
         
         // Check for page parameter
-        if ( 'flexible-minimum-order-about' === $page || 'flexmior-order-progress' === $page || 'flexmior-product-links' === $page || 'flexmior-auto-add-product' === $page ) {
+        if ( 'flexible-minimum-order-about' === $page || 'flexible-minimum-order-settings' === $page || 'flexmior-minimum-order-settings' === $page || 'flexmior-order-progress' === $page || 'flexmior-product-links' === $page || 'flexmior-auto-add-product' === $page || 'flexmior-url-transliteration' === $page || 'flexmior-redirect' === $page || 'flexmior-checkout-field-editor' === $page ) {
             $match = true;
         }
 
         // Check if current screen ID contains our plugin slug
         if ( $screen && isset( $screen->id ) && false !== strpos( (string) $screen->id, 'flexible-minimum-order' ) ) {
+            $match = true;
+        }
+
+        // Check for Minimum Order page
+        if ( 'flexible-minimum-order_page_flexmior-minimum-order-settings' === $hook ) {
+            $match = true;
+        }
+
+        // Check for General Functions page
+        if ( 'toplevel_page_flexible-minimum-order-settings' === $hook ) {
             $match = true;
         }
 
@@ -865,6 +905,21 @@ class FLEXMIOR_Plugin {
             $match = true;
         }
 
+        // Check for Redirect page
+        if ( 'flexible-minimum-order_page_flexmior-redirect' === $hook ) {
+            $match = true;
+        }
+
+        // Check for Checkout Field Editor page
+        if ( 'flexible-minimum-order_page_flexmior-checkout-field-editor' === $hook ) {
+            $match = true;
+        }
+
+        // Check for URL Transliteration page
+        if ( 'flexible-minimum-order_page_flexmior-url-transliteration' === $hook ) {
+            $match = true;
+        }
+
         // Check for products list page (to show copy link action)
         if ( $screen && isset( $screen->id ) && 'edit-product' === $screen->id ) {
             $match = true;
@@ -872,7 +927,10 @@ class FLEXMIOR_Plugin {
 
         if ( $match ) {
             wp_enqueue_style( 'fmo-admin-style', FLEXMIOR_PLUGIN_URL . 'assets/admin.css', array(), FLEXMIOR_VERSION );
-            wp_enqueue_script( 'fmo-admin-script', FLEXMIOR_PLUGIN_URL . 'assets/admin.js', array( 'jquery' ), FLEXMIOR_VERSION, true );
+            // Зареждаме jQuery UI sortable за drag and drop функционалност
+            wp_enqueue_script( 'jquery-ui-sortable' );
+            
+            wp_enqueue_script( 'fmo-admin-script', FLEXMIOR_PLUGIN_URL . 'assets/admin.js', array( 'jquery', 'jquery-ui-sortable' ), FLEXMIOR_VERSION, true );
             
             // Подготвяме данни за локализация
             $localize_data = array(
@@ -1602,6 +1660,679 @@ class FLEXMIOR_Plugin {
         </div>
         <?php
     }
+
+    /**
+     * Транслитерира български текст в латиница
+     */
+    private function transliterate_text( $text ) {
+        if ( empty( $text ) ) {
+            return $text;
+        }
+        
+        // Вземаме персонализираните мапвания
+        $custom_mappings = get_option( 'flexmior_custom_mappings', array() );
+        
+        // Стандартни мапвания
+        $default_mappings = array(
+            'А' => 'A', 'а' => 'a',
+            'Б' => 'B', 'б' => 'b',
+            'В' => 'V', 'в' => 'v',
+            'Г' => 'G', 'г' => 'g',
+            'Д' => 'D', 'д' => 'd',
+            'Е' => 'E', 'е' => 'e',
+            'Ж' => 'Zh', 'ж' => 'zh',
+            'З' => 'Z', 'з' => 'z',
+            'И' => 'I', 'и' => 'i',
+            'Й' => 'Y', 'й' => 'y',
+            'К' => 'K', 'к' => 'k',
+            'Л' => 'L', 'л' => 'l',
+            'М' => 'M', 'м' => 'm',
+            'Н' => 'N', 'н' => 'n',
+            'О' => 'O', 'о' => 'o',
+            'П' => 'P', 'п' => 'p',
+            'Р' => 'R', 'р' => 'r',
+            'С' => 'S', 'с' => 's',
+            'Т' => 'T', 'т' => 't',
+            'У' => 'U', 'у' => 'u',
+            'Ф' => 'F', 'ф' => 'f',
+            'Х' => 'H', 'х' => 'h',
+            'Ц' => 'Ts', 'ц' => 'ts',
+            'Ч' => 'Ch', 'ч' => 'ch',
+            'Ш' => 'Sh', 'ш' => 'sh',
+            'Щ' => 'Sht', 'щ' => 'sht',
+            'Ъ' => 'A', 'ъ' => 'a',
+            'Ь' => 'Y', 'ь' => 'y',
+            'Ю' => 'Yu', 'ю' => 'yu',
+            'Я' => 'Ya', 'я' => 'ya',
+        );
+        
+        // Обединяваме мапванията (персонализираните имат приоритет)
+        $mappings = array_merge( $default_mappings, $custom_mappings );
+        
+        // Транслитерираме
+        return strtr( $text, $mappings );
+    }
+
+    /**
+     * Транслитерира permalink при създаване/редактиране на постове
+     */
+    public function transliterate_permalink( $title, $raw_title = '', $context = 'save' ) {
+        if ( 'save' !== $context ) {
+            return $title;
+        }
+        
+        // Проверяваме дали функцията е активирана
+        if ( ! get_option( 'flexmior_url_transliteration_enabled', 0 ) ) {
+            return $title;
+        }
+        
+        // Транслитерираме само ако има български букви
+        if ( preg_match( '/[А-Яа-я]/u', $title ) ) {
+            $transliterated = $this->transliterate_text( $title );
+            // Премахваме специални символи и ги заменяме с тирета
+            $transliterated = preg_replace( '/[^a-zA-Z0-9\-]/', '-', $transliterated );
+            $transliterated = preg_replace( '/-+/', '-', $transliterated );
+            $transliterated = trim( $transliterated, '-' );
+            return strtolower( $transliterated );
+        }
+        
+        return $title;
+    }
+
+    /**
+     * Транслитерира post slug при запазване на поста
+     */
+    public function transliterate_post_slug( $data, $postarr ) {
+        // Проверяваме дали функцията е активирана
+        if ( ! get_option( 'flexmior_url_transliteration_enabled', 0 ) ) {
+            return $data;
+        }
+        
+        // Проверяваме дали има post_name (slug)
+        if ( isset( $data['post_name'] ) && ! empty( $data['post_name'] ) ) {
+            $post_name = urldecode( $data['post_name'] );
+            
+            // Ако има български букви, транслитерираме
+            if ( preg_match( '/[А-Яа-я]/u', $post_name ) ) {
+                $transliterated = $this->transliterate_text( $post_name );
+                // Премахваме специални символи и ги заменяме с тирета
+                $transliterated = preg_replace( '/[^a-zA-Z0-9\-]/', '-', $transliterated );
+                $transliterated = preg_replace( '/-+/', '-', $transliterated );
+                $transliterated = trim( $transliterated, '-' );
+                $data['post_name'] = strtolower( $transliterated );
+            }
+        }
+        
+        return $data;
+    }
+
+    /**
+     * Транслитерира term slug при запазване на термина
+     */
+    public function transliterate_term_slug( $term_id, $tt_id, $taxonomy ) {
+        // Проверяваме дали функцията е активирана
+        if ( ! get_option( 'flexmior_url_transliteration_enabled', 0 ) ) {
+            return;
+        }
+        
+        $term = get_term( $term_id, $taxonomy );
+        if ( is_wp_error( $term ) || ! $term ) {
+            return;
+        }
+        
+        $term_slug = urldecode( $term->slug );
+        
+        // Ако има български букви, транслитерираме
+        if ( preg_match( '/[А-Яа-я]/u', $term_slug ) ) {
+            $transliterated = $this->transliterate_text( $term_slug );
+            // Премахваме специални символи и ги заменяме с тирета
+            $transliterated = preg_replace( '/[^a-zA-Z0-9\-]/', '-', $transliterated );
+            $transliterated = preg_replace( '/-+/', '-', $transliterated );
+            $transliterated = trim( $transliterated, '-' );
+            $new_slug = strtolower( $transliterated );
+            
+            // Обновяваме slug-а
+            wp_update_term( $term_id, $taxonomy, array( 'slug' => $new_slug ) );
+        }
+    }
+
+    /**
+     * Транслитерира URL-и в съдържанието
+     */
+    public function transliterate_content_urls( $content ) {
+        if ( empty( $content ) ) {
+            return $content;
+        }
+        
+        // Проверяваме дали функцията е активирана
+        if ( ! get_option( 'flexmior_url_transliteration_enabled', 0 ) ) {
+            return $content;
+        }
+        
+        // Транслитерираме всички URL-и в съдържанието
+        $pattern = '/(https?:\/\/[^\s<>"\'{}|\\^`\[\]]+)/i';
+        $content = preg_replace_callback( $pattern, function( $matches ) {
+            return $this->transliterate_url( $matches[0] );
+        }, $content );
+        
+        return $content;
+    }
+
+    /**
+     * Транслитерира URL
+     */
+    private function transliterate_url( $url ) {
+        if ( empty( $url ) ) {
+            return $url;
+        }
+        
+        // Парсираме URL-а
+        $parsed = wp_parse_url( $url );
+        if ( ! $parsed || ! isset( $parsed['path'] ) ) {
+            return $url;
+        }
+        
+        // Декодираме path-а за да видим българските букви
+        $decoded_path = urldecode( $parsed['path'] );
+        
+        // Проверяваме дали има български букви
+        if ( ! preg_match( '/[А-Яа-я]/u', $decoded_path ) ) {
+            return $url;
+        }
+        
+        // Разделяме path-а на сегменти
+        $path_segments = explode( '/', trim( $decoded_path, '/' ) );
+        $transliterated_segments = array();
+        
+        foreach ( $path_segments as $segment ) {
+            if ( empty( $segment ) ) {
+                continue;
+            }
+            
+            // Транслитерираме сегмента
+            $transliterated_segment = $this->transliterate_text( $segment );
+            
+            // Премахваме специални символи и ги заменяме с тирета
+            $transliterated_segment = preg_replace( '/[^a-zA-Z0-9\-]/', '-', $transliterated_segment );
+            $transliterated_segment = preg_replace( '/-+/', '-', $transliterated_segment );
+            $transliterated_segment = trim( $transliterated_segment, '-' );
+            $transliterated_segment = strtolower( $transliterated_segment );
+            
+            if ( ! empty( $transliterated_segment ) ) {
+                $transliterated_segments[] = $transliterated_segment;
+            }
+        }
+        
+        // Построяваме новия path
+        $new_path = '/' . implode( '/', $transliterated_segments ) . '/';
+        
+        // Построяваме новия URL
+        $scheme = isset( $parsed['scheme'] ) ? $parsed['scheme'] . '://' : '';
+        $host = isset( $parsed['host'] ) ? $parsed['host'] : '';
+        $port = isset( $parsed['port'] ) ? ':' . $parsed['port'] : '';
+        $query = isset( $parsed['query'] ) ? '?' . $parsed['query'] : '';
+        $fragment = isset( $parsed['fragment'] ) ? '#' . $parsed['fragment'] : '';
+        
+        $new_url = $scheme . $host . $port . $new_path . $query . $fragment;
+        
+        return $new_url;
+    }
+
+    /**
+     * Транслитерира URL-и в менюта
+     */
+    public function transliterate_menu_urls( $items ) {
+        if ( empty( $items ) ) {
+            return $items;
+        }
+        
+        // Проверяваме дали функцията е активирана
+        if ( ! get_option( 'flexmior_url_transliteration_enabled', 0 ) ) {
+            return $items;
+        }
+        
+        // Транслитерираме всички URL-и в менюто
+        $pattern = '/(href=["\'])(https?:\/\/[^\s<>"\'{}|\\^`\[\]]+)(["\'])/i';
+        $items = preg_replace_callback( $pattern, function( $matches ) {
+            $transliterated_url = $this->transliterate_url( $matches[2] );
+            return $matches[1] . $transliterated_url . $matches[3];
+        }, $items );
+        
+        return $items;
+    }
+
+    /**
+     * Прилага редиректи
+     */
+    public function apply_redirects() {
+        // Проверяваме дали функцията е активирана
+        if ( ! get_option( 'flexmior_feature_redirect_enabled', 0 ) ) {
+            return;
+        }
+
+        // Проверяваме дали сме в админ панела или в AJAX заявка
+        if ( is_admin() || wp_doing_ajax() || wp_doing_cron() ) {
+            return;
+        }
+
+        // Проверяваме дали сме в login/register страници
+        if ( is_user_logged_in() === false && ( is_login() || is_registration() ) ) {
+            return;
+        }
+
+        global $wpdb;
+        $table_name = $wpdb->prefix . 'flexmior_redirects';
+        
+        // Проверяваме дали таблицата съществува
+        if ( $wpdb->get_var( "SHOW TABLES LIKE '$table_name'" ) !== $table_name ) {
+            return;
+        }
+
+        // Вземаме текущия URL
+        $request_uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
+        if ( empty( $request_uri ) ) {
+            return;
+        }
+
+        // Премахваме query string за сравнение
+        $request_path = strtok( $request_uri, '?' );
+        $request_path = trim( $request_path, '/' );
+        
+        // Нормализираме URL-а
+        $normalized_path = '/' . $request_path . '/';
+        $normalized_path_no_trailing = '/' . $request_path;
+
+        // Търсим редирект
+        $redirect = $wpdb->get_row( $wpdb->prepare(
+            "SELECT * FROM $table_name 
+            WHERE enabled = 1 
+            AND (source_url = %s OR source_url = %s OR source_url = %s OR source_url = %s)
+            LIMIT 1",
+            $request_path,
+            $normalized_path,
+            $normalized_path_no_trailing,
+            $request_uri
+        ) );
+
+        if ( ! $redirect ) {
+            return;
+        }
+
+        // Увеличаваме hit count
+        $wpdb->update(
+            $table_name,
+            array(
+                'hit_count' => $redirect->hit_count + 1,
+                'last_hit' => current_time( 'mysql' ),
+            ),
+            array( 'id' => $redirect->id ),
+            array( '%d', '%s' ),
+            array( '%d' )
+        );
+
+        // Прилагаме редирект
+        $target_url = $redirect->target_url;
+        $redirect_type = absint( $redirect->redirect_type );
+
+        // Проверяваме дали target URL е относителен или абсолютен
+        if ( ! preg_match( '/^https?:\/\//', $target_url ) ) {
+            // Относителен URL - добавяме домейна
+            $target_url = home_url( $target_url );
+        }
+
+        // Прилагаме редирект според типа
+        if ( 410 === $redirect_type ) {
+            status_header( 410 );
+            nocache_headers();
+            die();
+        } elseif ( 301 === $redirect_type ) {
+            wp_redirect( $target_url, 301 );
+            exit;
+        } elseif ( 302 === $redirect_type ) {
+            wp_redirect( $target_url, 302 );
+            exit;
+        } else {
+            // По подразбиране 301
+            wp_redirect( $target_url, 301 );
+            exit;
+        }
+    }
+
+    /**
+     * Добавя custom checkout полета и скрива стандартните
+     */
+    public function add_custom_checkout_fields( $fields ) {
+        // Проверяваме дали функцията е активирана
+        if ( ! get_option( 'flexmior_feature_checkout_field_editor_enabled', 0 ) ) {
+            return $fields;
+        }
+
+        // Скриваме стандартните полета които са маркирани като скрити
+        $hidden_fields = get_option( 'flexmior_hidden_checkout_fields', array() );
+        foreach ( $hidden_fields as $hidden_key ) {
+            // Проверяваме в коя секция е полето
+            foreach ( $fields as $position => $position_fields ) {
+                if ( isset( $position_fields[ $hidden_key ] ) ) {
+                    unset( $fields[ $position ][ $hidden_key ] );
+                }
+            }
+        }
+
+        // Прилагаме промените в required статуса на стандартните полета
+        $required_fields = get_option( 'flexmior_default_fields_required', array() );
+        foreach ( $required_fields as $field_key => $required_value ) {
+            foreach ( $fields as $position => $position_fields ) {
+                if ( isset( $position_fields[ $field_key ] ) ) {
+                    $fields[ $position ][ $field_key ]['required'] = (bool) $required_value;
+                }
+            }
+        }
+
+        // Прилагаме промените в priority на стандартните полета
+        $priority_fields = get_option( 'flexmior_default_fields_priority', array() );
+        foreach ( $priority_fields as $field_key => $priority_value ) {
+            foreach ( $fields as $position => $position_fields ) {
+                if ( isset( $position_fields[ $field_key ] ) ) {
+                    $fields[ $position ][ $field_key ]['priority'] = (int) $priority_value;
+                }
+            }
+        }
+
+        global $wpdb;
+        $table_name = $wpdb->prefix . 'flexmior_checkout_fields';
+        
+        // Проверяваме дали таблицата съществува
+        if ( $wpdb->get_var( "SHOW TABLES LIKE '$table_name'" ) !== $table_name ) {
+            return $fields;
+        }
+
+        // Вземаме всички активирани полета, сортирани по priority
+        $custom_fields = $wpdb->get_results(
+            "SELECT * FROM $table_name 
+            WHERE field_enabled = 1 
+            ORDER BY field_priority ASC, id ASC",
+            ARRAY_A
+        );
+
+        if ( empty( $custom_fields ) ) {
+            return $fields;
+        }
+
+        // Добавяме полетата според позицията им
+        foreach ( $custom_fields as $field_data ) {
+            $position = $field_data['field_position']; // billing, shipping, order
+            $field_key = $field_data['field_key'];
+            
+            // Проверяваме условната логика
+            if ( ! empty( $field_data['field_conditional_logic'] ) ) {
+                $conditional = json_decode( $field_data['field_conditional_logic'], true );
+                if ( $conditional && ! $this->check_conditional_logic( $conditional ) ) {
+                    continue; // Пропускаме полето ако условието не е изпълнено
+                }
+            }
+
+            // Инициализираме секцията ако не съществува
+            if ( ! isset( $fields[ $position ] ) ) {
+                $fields[ $position ] = array();
+            }
+
+            // Подготвяме опциите за select/radio/checkbox
+            $options = array();
+            if ( ! empty( $field_data['field_options'] ) ) {
+                $options_raw = explode( "\n", $field_data['field_options'] );
+                foreach ( $options_raw as $option ) {
+                    $option = trim( $option );
+                    if ( ! empty( $option ) ) {
+                        if ( strpos( $option, ':' ) !== false ) {
+                            list( $key, $value ) = explode( ':', $option, 2 );
+                            $options[ trim( $key ) ] = trim( $value );
+                        } else {
+                            $options[ $option ] = $option;
+                        }
+                    }
+                }
+            }
+
+            // Създаваме полето
+            $field_config = array(
+                'label'       => $field_data['field_label'],
+                'placeholder' => $field_data['field_placeholder'] ?: '',
+                'required'    => (bool) $field_data['field_required'],
+                'class'       => $field_data['field_css_class'] ? explode( ' ', $field_data['field_css_class'] ) : array(),
+                'priority'    => (int) $field_data['field_priority'],
+            );
+
+            // Добавяме wrapper class
+            if ( ! empty( $field_data['field_wrapper_class'] ) ) {
+                $field_config['input_class'] = explode( ' ', $field_data['field_wrapper_class'] );
+            }
+
+            // Добавяме default value
+            if ( ! empty( $field_data['field_default_value'] ) ) {
+                $field_config['default'] = $field_data['field_default_value'];
+            }
+
+            // Добавяме описание
+            if ( ! empty( $field_data['field_description'] ) ) {
+                $field_config['description'] = $field_data['field_description'];
+            }
+
+            // Добавяме опции за select/radio/checkbox
+            if ( ! empty( $options ) ) {
+                $field_config['options'] = $options;
+            }
+
+            // Добавяме валидация
+            if ( ! empty( $field_data['field_validation'] ) ) {
+                $field_config['validate'] = explode( ',', $field_data['field_validation'] );
+            }
+
+            // Добавяме полето
+            $fields[ $position ][ $field_key ] = $field_config;
+        }
+
+        return $fields;
+    }
+
+    /**
+     * Проверява условната логика
+     */
+    private function check_conditional_logic( $conditional ) {
+        if ( empty( $conditional ) || ! isset( $conditional['field'] ) || ! isset( $conditional['operator'] ) || ! isset( $conditional['value'] ) ) {
+            return true; // Ако няма условие, показваме полето
+        }
+
+        $field = $conditional['field'];
+        $operator = $conditional['operator'];
+        $value = $conditional['value'];
+
+        // Вземаме стойността на полето от POST данните
+        $field_value = isset( $_POST[ $field ] ) ? sanitize_text_field( wp_unslash( $_POST[ $field ] ) ) : '';
+
+        switch ( $operator ) {
+            case 'equals':
+                return $field_value === $value;
+            case 'not_equals':
+                return $field_value !== $value;
+            case 'contains':
+                return strpos( $field_value, $value ) !== false;
+            case 'not_contains':
+                return strpos( $field_value, $value ) === false;
+            case 'empty':
+                return empty( $field_value );
+            case 'not_empty':
+                return ! empty( $field_value );
+            default:
+                return true;
+        }
+    }
+
+    /**
+     * Валидира custom checkout полета
+     */
+    public function validate_custom_checkout_fields() {
+        // Проверяваме дали функцията е активирана
+        if ( ! get_option( 'flexmior_feature_checkout_field_editor_enabled', 0 ) ) {
+            return;
+        }
+
+        global $wpdb;
+        $table_name = $wpdb->prefix . 'flexmior_checkout_fields';
+        
+        if ( $wpdb->get_var( "SHOW TABLES LIKE '$table_name'" ) !== $table_name ) {
+            return;
+        }
+
+        $custom_fields = $wpdb->get_results(
+            "SELECT * FROM $table_name 
+            WHERE field_enabled = 1 AND field_required = 1",
+            ARRAY_A
+        );
+
+        foreach ( $custom_fields as $field ) {
+            $field_key = $field['field_key'];
+            $field_value = isset( $_POST[ $field_key ] ) ? sanitize_text_field( wp_unslash( $_POST[ $field_key ] ) ) : '';
+
+            // Проверяваме условната логика
+            if ( ! empty( $field['field_conditional_logic'] ) ) {
+                $conditional = json_decode( $field['field_conditional_logic'], true );
+                if ( $conditional && ! $this->check_conditional_logic( $conditional ) ) {
+                    continue; // Пропускаме валидацията ако условието не е изпълнено
+                }
+            }
+
+            // Проверяваме дали е задължително
+            if ( $field['field_required'] && empty( $field_value ) ) {
+                wc_add_notice( sprintf( __( '%s is a required field.', 'flexible-minimum-order' ), $field['field_label'] ), 'error' );
+            }
+
+            // Прилагаме custom валидация
+            if ( ! empty( $field['field_validation'] ) && ! empty( $field_value ) ) {
+                $validations = explode( ',', $field['field_validation'] );
+                foreach ( $validations as $validation ) {
+                    $validation = trim( $validation );
+                    switch ( $validation ) {
+                        case 'email':
+                            if ( ! is_email( $field_value ) ) {
+                                wc_add_notice( sprintf( __( '%s must be a valid email address.', 'flexible-minimum-order' ), $field['field_label'] ), 'error' );
+                            }
+                            break;
+                        case 'phone':
+                            if ( ! preg_match( '/^[\d\s\-\+\(\)]+$/', $field_value ) ) {
+                                wc_add_notice( sprintf( __( '%s must be a valid phone number.', 'flexible-minimum-order' ), $field['field_label'] ), 'error' );
+                            }
+                            break;
+                        case 'numeric':
+                            if ( ! is_numeric( $field_value ) ) {
+                                wc_add_notice( sprintf( __( '%s must be a number.', 'flexible-minimum-order' ), $field['field_label'] ), 'error' );
+                            }
+                            break;
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Запазва custom checkout полета в поръчката
+     */
+    public function save_custom_checkout_fields( $order_id, $data ) {
+        // Проверяваме дали функцията е активирана
+        if ( ! get_option( 'flexmior_feature_checkout_field_editor_enabled', 0 ) ) {
+            return;
+        }
+
+        global $wpdb;
+        $table_name = $wpdb->prefix . 'flexmior_checkout_fields';
+        
+        if ( $wpdb->get_var( "SHOW TABLES LIKE '$table_name'" ) !== $table_name ) {
+            return;
+        }
+
+        $custom_fields = $wpdb->get_results(
+            "SELECT * FROM $table_name WHERE field_enabled = 1",
+            ARRAY_A
+        );
+
+        foreach ( $custom_fields as $field ) {
+            $field_key = $field['field_key'];
+            if ( isset( $_POST[ $field_key ] ) ) {
+                $field_value = sanitize_text_field( wp_unslash( $_POST[ $field_key ] ) );
+                update_post_meta( $order_id, $field_key, $field_value );
+            }
+        }
+    }
+
+    /**
+     * Показва custom полета в админ панела (детайли на поръчката)
+     */
+    public function display_custom_fields_in_admin( $order ) {
+        // Проверяваме дали функцията е активирана
+        if ( ! get_option( 'flexmior_feature_checkout_field_editor_enabled', 0 ) ) {
+            return;
+        }
+
+        global $wpdb;
+        $table_name = $wpdb->prefix . 'flexmior_checkout_fields';
+        
+        if ( $wpdb->get_var( "SHOW TABLES LIKE '$table_name'" ) !== $table_name ) {
+            return;
+        }
+
+        $custom_fields = $wpdb->get_results(
+            "SELECT * FROM $table_name 
+            WHERE field_enabled = 1 AND field_show_in_order = 1",
+            ARRAY_A
+        );
+
+        if ( empty( $custom_fields ) ) {
+            return;
+        }
+
+        echo '<div class="address"><p><strong>' . esc_html__( 'Custom Fields', 'flexible-minimum-order' ) . ':</strong></p>';
+        foreach ( $custom_fields as $field ) {
+            $field_value = get_post_meta( $order->get_id(), $field['field_key'], true );
+            if ( ! empty( $field_value ) ) {
+                echo '<p><strong>' . esc_html( $field['field_label'] ) . ':</strong> ' . esc_html( $field_value ) . '</p>';
+            }
+        }
+        echo '</div>';
+    }
+
+    /**
+     * Показва custom полета в имейли
+     */
+    public function display_custom_fields_in_email( $fields, $sent_to_admin, $order ) {
+        // Проверяваме дали функцията е активирана
+        if ( ! get_option( 'flexmior_feature_checkout_field_editor_enabled', 0 ) ) {
+            return $fields;
+        }
+
+        global $wpdb;
+        $table_name = $wpdb->prefix . 'flexmior_checkout_fields';
+        
+        if ( $wpdb->get_var( "SHOW TABLES LIKE '$table_name'" ) !== $table_name ) {
+            return $fields;
+        }
+
+        $custom_fields = $wpdb->get_results(
+            "SELECT * FROM $table_name 
+            WHERE field_enabled = 1 AND field_show_in_email = 1",
+            ARRAY_A
+        );
+
+        foreach ( $custom_fields as $field ) {
+            $field_value = get_post_meta( $order->get_id(), $field['field_key'], true );
+            if ( ! empty( $field_value ) ) {
+                $fields[ $field['field_key'] ] = array(
+                    'label' => $field['field_label'],
+                    'value' => $field_value,
+                );
+            }
+        }
+
+        return $fields;
+    }
 }
 
 /**
@@ -1658,6 +2389,94 @@ function flexmior_activate() {
     // По подразбиране плъгинът е ИЗКЛЮЧЕН при първа активация
     if ( ! get_option( 'flexmior_min_order_enabled' ) ) {
         update_option( 'flexmior_min_order_enabled', 0 );
+    }
+    
+    // Създаваме таблица за редиректи
+    flexmior_create_redirects_table();
+    
+    // Създаваме таблица за checkout полета
+    flexmior_create_checkout_fields_table();
+}
+
+/**
+ * Създава таблица за редиректи
+ */
+function flexmior_create_redirects_table() {
+    global $wpdb;
+    
+    $table_name = $wpdb->prefix . 'flexmior_redirects';
+    $charset_collate = $wpdb->get_charset_collate();
+    
+    $sql = "CREATE TABLE IF NOT EXISTS $table_name (
+        id bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+        source_url varchar(255) NOT NULL,
+        target_url varchar(255) NOT NULL,
+        redirect_type varchar(10) NOT NULL DEFAULT '301',
+        enabled tinyint(1) NOT NULL DEFAULT 1,
+        hit_count bigint(20) UNSIGNED NOT NULL DEFAULT 0,
+        last_hit datetime DEFAULT NULL,
+        created_at datetime DEFAULT CURRENT_TIMESTAMP,
+        updated_at datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY  (id),
+        UNIQUE KEY source_url (source_url),
+        KEY enabled (enabled),
+        KEY redirect_type (redirect_type)
+    ) $charset_collate;";
+    
+    require_once( ABSPATH . 'wp-admin/includes/upgrade.php' );
+    dbDelta( $sql );
+    
+    // Проверяваме версията на таблицата
+    $db_version = get_option( 'flexmior_redirects_db_version', '0' );
+    if ( version_compare( $db_version, '1.0', '<' ) ) {
+        update_option( 'flexmior_redirects_db_version', '1.0' );
+    }
+}
+
+/**
+ * Създава таблица за checkout полета
+ */
+function flexmior_create_checkout_fields_table() {
+    global $wpdb;
+    
+    $table_name = $wpdb->prefix . 'flexmior_checkout_fields';
+    $charset_collate = $wpdb->get_charset_collate();
+    
+    $sql = "CREATE TABLE IF NOT EXISTS $table_name (
+        id bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+        field_key varchar(100) NOT NULL,
+        field_type varchar(50) NOT NULL DEFAULT 'text',
+        field_label varchar(255) NOT NULL,
+        field_placeholder varchar(255) DEFAULT NULL,
+        field_default_value text DEFAULT NULL,
+        field_options text DEFAULT NULL,
+        field_required tinyint(1) NOT NULL DEFAULT 0,
+        field_enabled tinyint(1) NOT NULL DEFAULT 1,
+        field_position varchar(50) NOT NULL DEFAULT 'billing',
+        field_priority int(11) NOT NULL DEFAULT 100,
+        field_validation varchar(255) DEFAULT NULL,
+        field_conditional_logic text DEFAULT NULL,
+        field_show_in_email tinyint(1) NOT NULL DEFAULT 1,
+        field_show_in_order tinyint(1) NOT NULL DEFAULT 1,
+        field_css_class varchar(255) DEFAULT NULL,
+        field_wrapper_class varchar(255) DEFAULT NULL,
+        field_description text DEFAULT NULL,
+        created_at datetime DEFAULT CURRENT_TIMESTAMP,
+        updated_at datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY  (id),
+        UNIQUE KEY field_key (field_key),
+        KEY field_position (field_position),
+        KEY field_enabled (field_enabled),
+        KEY field_priority (field_priority)
+    ) $charset_collate;";
+    
+    require_once( ABSPATH . 'wp-admin/includes/upgrade.php' );
+    dbDelta( $sql );
+    
+    // Проверяваме версията на таблицата
+    $db_version = get_option( 'flexmior_checkout_fields_db_version', '0' );
+    if ( version_compare( $db_version, '1.0', '<' ) ) {
+        update_option( 'flexmior_checkout_fields_db_version', '1.0' );
     }
 }
 
