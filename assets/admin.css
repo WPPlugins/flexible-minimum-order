@@ -695,6 +695,55 @@ form.checkout .flexible-minimum-order-checkout-warning + .flexible-minimum-order
     padding: 32px 16px;
 }
 
+/* Size Chart Multi-Select Styles */
+.flexmior-multiselect {
+    /* Keep native multiple select behavior */
+    -webkit-appearance: listbox;
+    -moz-appearance: listbox;
+    appearance: listbox;
+}
+
+.flexmior-multiselect:focus {
+    outline: 2px solid #2271b1;
+    outline-offset: 2px;
+    border-color: #2271b1 !important;
+    box-shadow: 0 0 0 3px rgba(34, 113, 177, 0.1);
+}
+
+.flexmior-multiselect option {
+    padding: 8px 12px;
+    background: #ffffff;
+    color: #111827;
+}
+
+.flexmior-multiselect option:checked {
+    background: #2271b1;
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.flexmior-multiselect option:hover {
+    background: #f3f4f6;
+}
+
+.flexmior-multiselect::-webkit-scrollbar {
+    width: 8px;
+}
+
+.flexmior-multiselect::-webkit-scrollbar-track {
+    background: #f9fafb;
+    border-radius: 4px;
+}
+
+.flexmior-multiselect::-webkit-scrollbar-thumb {
+    background: #d1d5db;
+    border-radius: 4px;
+}
+
+.flexmior-multiselect::-webkit-scrollbar-thumb:hover {
+    background: #9ca3af;
+}
+
 /* Responsive design */
 @media (max-width: 1024px) {
     .fmo-admin {

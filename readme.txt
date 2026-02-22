@@ -5,7 +5,7 @@ Tags: woocommerce, minimum order, cart, checkout, ecommerce
 Requires at least: 6.1
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.4
+Stable tag: 1.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -90,6 +90,10 @@ Yes! The plugin follows WordPress security best practices with proper nonce veri
 5. About page with plugin information
 
 == Changelog ==
+
+= 1.4.1 =
+* Minimum order now uses cart contents only (products) – shipping, taxes and fees are excluded from the minimum order check
+* Fixed redirect logic on login/registration pages (replaced undefined is_login/is_registration with proper WordPress/WooCommerce checks)
 
 = 1.4 =
 * Improved Checkout Field Editor with simplified modal design and better user experience

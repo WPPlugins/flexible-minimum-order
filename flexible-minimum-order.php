@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) { exit; } // Exit if accessed directly
  * Plugin Name: ShopBoost – WooCommerce Toolkit
  * Plugin URI: https://wpsupporting.com/plugins/flexible-minimum-order/
  * Description: Powerful WooCommerce toolkit with minimum order amounts, category-based rules, auto-add products, and direct checkout links. Increase your average order value with modern admin interface and full HPOS compatibility.
- * Version: 1.4
+ * Version: 1.4.1
  * Author: wpsupporting
  * Author URI: https://wpsupporting.com
  * Text Domain: flexible-minimum-order
@@ -72,7 +72,8 @@ if ( defined( 'FLEXIBLE_MINIMUM_ORDER_LOADED' ) ) {
 define( 'FLEXIBLE_MINIMUM_ORDER_LOADED', true );
 
 // Дефинираме константи
-define( 'FLEXMIOR_VERSION', '1.3.3' );
+// Важно: тази версия се използва за cache-busting на CSS/JS (admin.js/admin.css)
+define( 'FLEXMIOR_VERSION', '1.4.1' );
 define( 'FLEXMIOR_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FLEXMIOR_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
@@ -147,14 +148,15 @@ class FLEXMIOR_Plugin {
     }
 
     /**
-     * Връща валидната cart total
+     * Връща сумата само от продуктите в количката (без доставка, данъци и такси).
+     * Минималната поръчка се проверява само по тази сума.
      */
     public function get_cart_total() {
         if ( ! $this->is_cart_valid() ) {
             return 0;
         }
         
-        $cart_total = floatval( WC()->cart->get_total( 'raw' ) );
+        $cart_total = floatval( WC()->cart->get_cart_contents_total() );
         return max( 0, min( 999999, $cart_total ) );
     }
 
@@ -204,6 +206,22 @@ class FLEXMIOR_Plugin {
         add_filter( 'woocommerce_checkout_fields', array( $this, 'add_custom_checkout_fields' ), 999 );
         add_action( 'woocommerce_checkout_process', array( $this, 'validate_custom_checkout_fields' ) );
         add_action( 'woocommerce_checkout_update_order_meta', array( $this, 'save_custom_checkout_fields' ), 10, 2 );
+        
+        // Price Variation Display
+        if ( get_option( 'flexmior_feature_price_variation_enabled', 0 ) ) {
+            $position = get_option( 'flexmior_price_variation_position', 'after' );
+            $hook_priority = ( $position === 'before' ) ? 25 : 35;
+            add_action( 'woocommerce_single_product_summary', array( $this, 'display_price_variation_table' ), $hook_priority );
+            add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_price_variation_styles' ) );
+            
+            // Заменяме оригиналната вариация форма ако е избрано
+            if ( get_option( 'flexmior_price_variation_hide_original_variations', 0 ) ) {
+                // Премахваме оригиналната форма
+                remove_action( 'woocommerce_single_product_summary', 'woocommerce_template_single_add_to_cart', 30 );
+                add_action( 'woocommerce_single_product_summary', array( $this, 'replace_variations_form' ), 30 );
+                add_action( 'wp_head', array( $this, 'hide_original_variations_form_css' ) );
+            }
+        }
         add_action( 'woocommerce_admin_order_data_after_billing_address', array( $this, 'display_custom_fields_in_admin' ), 10, 1 );
         add_action( 'woocommerce_email_order_meta_fields', array( $this, 'display_custom_fields_in_email' ), 10, 3 );
         
@@ -220,8 +238,15 @@ class FLEXMIOR_Plugin {
         // Добавяме линк за настройки в списъка с плъгини
         add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), array( $this, 'add_settings_link' ) );
         
-        // Регистрираме shortcode
+        // Регистрираме shortcodes
         add_shortcode( 'flexmior_minimum_order_notice', array( $this, 'shortcode_minimum_order_notice' ) );
+        add_shortcode( 'flexmior_size_chart', array( $this, 'size_chart_shortcode' ) );
+        
+        // Size Chart функционалност
+        if ( get_option( 'flexmior_feature_size_chart_enabled', 0 ) ) {
+            add_filter( 'woocommerce_product_tabs', array( $this, 'add_size_chart_tab' ), 98 );
+            add_action( 'wp_footer', array( $this, 'size_chart_popup_html' ) );
+        }
         
         // Обработка на директни checkout линкове
         add_action( 'template_redirect', array( $this, 'handle_direct_checkout_link' ) );
@@ -242,6 +267,10 @@ class FLEXMIOR_Plugin {
         // Филтри за показване на отстъпката (за да работи с валутни плъгини)
         add_filter( 'woocommerce_cart_item_price', array( $this, 'display_auto_add_product_discount_price' ), 10, 3 );
         add_filter( 'woocommerce_cart_item_subtotal', array( $this, 'display_auto_add_product_discount_subtotal' ), 10, 3 );
+        
+        // Показване на визуално съобщение за приложената отстъпка
+        add_action( 'woocommerce_before_cart_table', array( $this, 'display_discount_notice' ), 5 );
+        add_action( 'woocommerce_before_checkout_form', array( $this, 'display_discount_notice' ), 5 );
         
         // Добавяме action link в списъка с продукти за копиране на checkout линк
         if ( is_admin() ) {
@@ -876,7 +905,19 @@ class FLEXMIOR_Plugin {
         }
         
         // Check for page parameter
-        if ( 'flexible-minimum-order-about' === $page || 'flexible-minimum-order-settings' === $page || 'flexmior-minimum-order-settings' === $page || 'flexmior-order-progress' === $page || 'flexmior-product-links' === $page || 'flexmior-auto-add-product' === $page || 'flexmior-url-transliteration' === $page || 'flexmior-redirect' === $page || 'flexmior-checkout-field-editor' === $page ) {
+        if (
+            'flexible-minimum-order-about' === $page
+            || 'flexible-minimum-order-settings' === $page
+            || 'flexmior-minimum-order-settings' === $page
+            || 'flexmior-order-progress' === $page
+            || 'flexmior-product-links' === $page
+            || 'flexmior-auto-add-product' === $page
+            || 'flexmior-url-transliteration' === $page
+            || 'flexmior-redirect' === $page
+            || 'flexmior-checkout-field-editor' === $page
+            || 'flexible-minimum-order-size-chart' === $page
+            || 'flexible-minimum-order-product-generator' === $page
+        ) {
             $match = true;
         }
 
@@ -1244,10 +1285,13 @@ class FLEXMIOR_Plugin {
             return;
         }
 
-        // Създаваме списък с ID-та на автоматично добавените продукти
+        // Създаваме списък с ID-та на автоматично добавените продукти (без product_id = 0)
         $auto_add_product_ids = array();
         foreach ( $auto_add_products as $product_data ) {
-            $auto_add_product_ids[] = intval( $product_data['product_id'] );
+            $product_id = intval( $product_data['product_id'] );
+            if ( $product_id > 0 ) {
+                $auto_add_product_ids[] = $product_id;
+            }
         }
 
         // Изчисляваме текущата сума в количката (без автоматично добавените продукти)
@@ -1260,12 +1304,19 @@ class FLEXMIOR_Plugin {
             }
         }
 
-        // Обработваме всеки продукт
+        // Обработваме всеки продукт или отстъпка
         foreach ( $auto_add_products as $product_data ) {
             $product_id = intval( $product_data['product_id'] );
             $threshold = floatval( $product_data['threshold'] );
 
-            if ( $product_id <= 0 || $threshold <= 0 ) {
+            // Пропускаме ако няма threshold
+            if ( $threshold <= 0 ) {
+                continue;
+            }
+
+            // Ако product_id = 0, това е "Discount Only" - пропускаме добавянето на продукт
+            if ( $product_id === 0 ) {
+                // За "Discount Only" не добавяме продукт, само отстъпката ще се приложи в apply_auto_add_product_discount()
                 continue;
             }
 
@@ -1478,17 +1529,17 @@ class FLEXMIOR_Plugin {
         // Създаваме мап на продуктите с техните настройки
         $products_map = array();
         $auto_add_product_ids = array();
+        $discount_only_rules = array(); // Правила за "Discount Only" (product_id = 0)
+        
         foreach ( $auto_add_products as $product_data ) {
             $product_id = intval( $product_data['product_id'] );
             if ( $product_id > 0 ) {
                 $products_map[ $product_id ] = $product_data;
                 $auto_add_product_ids[] = $product_id;
+            } elseif ( $product_id === 0 ) {
+                // Това е "Discount Only" правило
+                $discount_only_rules[] = $product_data;
             }
-        }
-
-        if ( empty( $products_map ) ) {
-            $processing = false;
-            return;
         }
 
         // Изчисляваме текущата сума в количката (без автоматично добавените продукти)
@@ -1499,6 +1550,94 @@ class FLEXMIOR_Plugin {
             if ( ! in_array( $cart_product_id, $auto_add_product_ids, true ) ) {
                 $cart_total += floatval( $cart_item['line_subtotal'] );
             }
+        }
+
+        // Прилагаме глобални отстъпки ("Discount Only") върху цялата количка
+        if ( ! empty( $discount_only_rules ) ) {
+            // Намираме най-високото правило което е приложимо (най-висок threshold който е достигнат)
+            $applicable_discount_rule = null;
+            foreach ( $discount_only_rules as $rule ) {
+                $threshold = floatval( $rule['threshold'] );
+                $discount_value = floatval( $rule['discount_value'] );
+                
+                if ( $cart_total >= $threshold && $discount_value > 0 ) {
+                    if ( $applicable_discount_rule === null || $threshold > floatval( $applicable_discount_rule['threshold'] ) ) {
+                        $applicable_discount_rule = $rule;
+                    }
+                }
+            }
+            
+            // Прилагаме глобалната отстъпка върху всички продукти в количката (без автоматично добавените)
+            if ( $applicable_discount_rule !== null ) {
+                $discount_type = isset( $applicable_discount_rule['discount_type'] ) ? $applicable_discount_rule['discount_type'] : 'percent';
+                $discount_value = floatval( $applicable_discount_rule['discount_value'] );
+                
+                foreach ( $cart->get_cart() as $cart_item_key => $cart_item ) {
+                    $cart_product_id = ! empty( $cart_item['variation_id'] ) ? $cart_item['variation_id'] : $cart_item['product_id'];
+                    
+                    // Пропускаме автоматично добавените продукти
+                    if ( in_array( $cart_product_id, $auto_add_product_ids, true ) ) {
+                        continue;
+                    }
+                    
+                    // Вземаме оригиналната цена
+                    if ( ! isset( $cart_item['flexmior_global_discount_original_price'] ) ) {
+                        $original_price = floatval( $cart_item['data']->get_price() );
+                        $cart->cart_contents[ $cart_item_key ]['flexmior_global_discount_original_price'] = $original_price;
+                    } else {
+                        $original_price = floatval( $cart_item['flexmior_global_discount_original_price'] );
+                    }
+                    
+                    // Прилагаме отстъпката
+                    $discounted_price = $original_price;
+                    
+                    if ( $discount_type === 'percent' ) {
+                        $discount_amount = ( $original_price * $discount_value ) / 100;
+                        $discounted_price = max( 0, $original_price - $discount_amount );
+                    } elseif ( $discount_type === 'fixed' ) {
+                        $discounted_price = max( 0, $original_price - $discount_value );
+                    }
+                    // За "price" тип не прилагаме при глобална отстъпка
+                    
+                    // Запазваме отстъпката
+                    $cart->cart_contents[ $cart_item_key ]['flexmior_global_discount_applied'] = true;
+                    $cart->cart_contents[ $cart_item_key ]['flexmior_global_discounted_price'] = $discounted_price;
+                    
+                    // Прилагаме отстъпката
+                    $cart_item['data']->set_price( $discounted_price );
+                }
+            } else {
+                // Премахваме глобалните отстъпки ако не са приложими
+                foreach ( $cart->get_cart() as $cart_item_key => $cart_item ) {
+                    if ( isset( $cart_item['flexmior_global_discount_applied'] ) && $cart_item['flexmior_global_discount_applied'] ) {
+                        if ( isset( $cart_item['flexmior_global_discount_original_price'] ) ) {
+                            $original_price = floatval( $cart_item['flexmior_global_discount_original_price'] );
+                            $cart_item['data']->set_price( $original_price );
+                            unset( $cart->cart_contents[ $cart_item_key ]['flexmior_global_discount_applied'] );
+                            unset( $cart->cart_contents[ $cart_item_key ]['flexmior_global_discounted_price'] );
+                        }
+                    }
+                }
+            }
+        } else {
+            // Премахваме глобалните отстъпки ако няма правила
+            foreach ( $cart->get_cart() as $cart_item_key => $cart_item ) {
+                if ( isset( $cart_item['flexmior_global_discount_applied'] ) && $cart_item['flexmior_global_discount_applied'] ) {
+                    if ( isset( $cart_item['flexmior_global_discount_original_price'] ) ) {
+                        $original_price = floatval( $cart_item['flexmior_global_discount_original_price'] );
+                        $cart_item['data']->set_price( $original_price );
+                        unset( $cart->cart_contents[ $cart_item_key ]['flexmior_global_discount_applied'] );
+                        unset( $cart->cart_contents[ $cart_item_key ]['flexmior_global_discounted_price'] );
+                        unset( $cart->cart_contents[ $cart_item_key ]['flexmior_global_discount_original_price'] );
+                    }
+                }
+            }
+        }
+
+        // Ако няма продукти за обработка, излизаме
+        if ( empty( $products_map ) ) {
+            $processing = false;
+            return;
         }
 
         // Прилагаме отстъпка за всеки продукт САМО ако сумата е над неговия threshold
@@ -1616,6 +1755,145 @@ class FLEXMIOR_Plugin {
         $total = $discounted_price * $quantity;
         
         return wc_price( $total );
+    }
+
+    /**
+     * Показва визуално съобщение за приложената отстъпка в количката и checkout
+     */
+    public function display_discount_notice() {
+        // Проверяваме дали функционалността е активирана
+        $auto_add_enabled = get_option( 'flexmior_auto_add_enabled', 0 );
+        if ( ! $auto_add_enabled ) {
+            return;
+        }
+
+        // Проверяваме дали WooCommerce е активен
+        if ( ! function_exists( 'WC' ) || ! WC() || ! WC()->cart || WC()->cart->is_empty() ) {
+            return;
+        }
+
+        // Вземаме настройките за множество продукти
+        $auto_add_products = get_option( 'flexmior_auto_add_products', array() );
+        if ( empty( $auto_add_products ) ) {
+            return;
+        }
+
+        // Проверяваме за глобална отстъпка ("Discount Only")
+        $discount_only_rules = array();
+        $auto_add_product_ids = array();
+        foreach ( $auto_add_products as $product_data ) {
+            $product_id = intval( $product_data['product_id'] );
+            if ( $product_id === 0 ) {
+                $discount_only_rules[] = $product_data;
+            } elseif ( $product_id > 0 ) {
+                $auto_add_product_ids[] = $product_id;
+            }
+        }
+
+        // Изчисляваме текущата сума в количката (без автоматично добавените продукти)
+        $cart_total = 0;
+        foreach ( WC()->cart->get_cart() as $cart_item ) {
+            $cart_product_id = ! empty( $cart_item['variation_id'] ) ? $cart_item['variation_id'] : $cart_item['product_id'];
+            if ( ! in_array( $cart_product_id, $auto_add_product_ids, true ) ) {
+                $cart_total += floatval( $cart_item['line_subtotal'] );
+            }
+        }
+
+        $discount_message = '';
+        $discount_type = '';
+        $discount_value = 0;
+
+        // Проверяваме за глобална отстъпка
+        if ( ! empty( $discount_only_rules ) ) {
+            $applicable_discount_rule = null;
+            foreach ( $discount_only_rules as $rule ) {
+                $threshold = floatval( $rule['threshold'] );
+                $discount_val = floatval( $rule['discount_value'] );
+                
+                if ( $cart_total >= $threshold && $discount_val > 0 ) {
+                    if ( $applicable_discount_rule === null || $threshold > floatval( $applicable_discount_rule['threshold'] ) ) {
+                        $applicable_discount_rule = $rule;
+                    }
+                }
+            }
+            
+            if ( $applicable_discount_rule !== null ) {
+                $discount_type = isset( $applicable_discount_rule['discount_type'] ) ? $applicable_discount_rule['discount_type'] : 'percent';
+                $discount_value = floatval( $applicable_discount_rule['discount_value'] );
+                
+                // Проверяваме дали наистина има приложена отстъпка в количката
+                $has_applied_discount = false;
+                foreach ( WC()->cart->get_cart() as $cart_item ) {
+                    if ( isset( $cart_item['flexmior_global_discount_applied'] ) && $cart_item['flexmior_global_discount_applied'] ) {
+                        $has_applied_discount = true;
+                        break;
+                    }
+                }
+                
+                if ( $has_applied_discount ) {
+                    if ( $discount_type === 'percent' ) {
+                        $discount_message = sprintf(
+                            /* translators: %s: Discount percentage */
+                            esc_html__( '🎉 Промо код активен! Получавате %s%% отстъпка върху цялата количка!', 'flexible-minimum-order' ),
+                            number_format( $discount_value, 0 )
+                        );
+                    } elseif ( $discount_type === 'fixed' ) {
+                        $discount_message = sprintf(
+                            /* translators: %s: Discount amount */
+                            esc_html__( '🎉 Промо код активен! Получавате %s отстъпка върху цялата количка!', 'flexible-minimum-order' ),
+                            wc_price( $discount_value )
+                        );
+                    }
+                }
+            }
+        }
+
+        // Проверяваме за отстъпки на отделни продукти
+        if ( empty( $discount_message ) && ! empty( $auto_add_product_ids ) ) {
+            $product_discounts = array();
+            foreach ( WC()->cart->get_cart() as $cart_item ) {
+                $cart_product_id = ! empty( $cart_item['variation_id'] ) ? $cart_item['variation_id'] : $cart_item['product_id'];
+                
+                if ( isset( $cart_item['flexmior_discount_applied'] ) && $cart_item['flexmior_discount_applied'] ) {
+                    // Намираме настройките за този продукт
+                    foreach ( $auto_add_products as $product_data ) {
+                        $product_id = intval( $product_data['product_id'] );
+                        if ( $product_id === $cart_product_id ) {
+                            $disc_type = isset( $product_data['discount_type'] ) ? $product_data['discount_type'] : 'percent';
+                            $disc_val = floatval( $product_data['discount_value'] );
+                            
+                            if ( $disc_type === 'percent' ) {
+                                $product_discounts[] = sprintf(
+                                    /* translators: %s: Discount percentage */
+                                    esc_html__( '%s%%', 'flexible-minimum-order' ),
+                                    number_format( $disc_val, 0 )
+                                );
+                            } elseif ( $disc_type === 'fixed' ) {
+                                $product_discounts[] = wc_price( $disc_val );
+                            } elseif ( $disc_type === 'price' ) {
+                                $product_discounts[] = esc_html__( 'специална цена', 'flexible-minimum-order' );
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+            
+            if ( ! empty( $product_discounts ) ) {
+                $discount_message = sprintf(
+                    /* translators: %s: List of discounts */
+                    esc_html__( '🎉 Промо код активен! Получавате отстъпка: %s', 'flexible-minimum-order' ),
+                    implode( ', ', array_unique( $product_discounts ) )
+                );
+            }
+        }
+
+        // Показваме съобщението ако има приложена отстъпка
+        if ( ! empty( $discount_message ) ) {
+            echo '<div class="flexmior-discount-notice woocommerce-message woocommerce-info" style="background: #d4edda; border: 2px solid #28a745; color: #155724; padding: 15px 20px; margin: 20px 0; border-radius: 8px; font-weight: 600; font-size: 16px; text-align: center; box-shadow: 0 2px 8px rgba(40, 167, 69, 0.2);">';
+            echo wp_kses_post( $discount_message );
+            echo '</div>';
+        }
     }
 
     /**
@@ -1916,8 +2194,17 @@ class FLEXMIOR_Plugin {
         }
 
         // Проверяваме дали сме в login/register страници
-        if ( is_user_logged_in() === false && ( is_login() || is_registration() ) ) {
-            return;
+        if ( is_user_logged_in() === false ) {
+            // Проверяваме дали сме на WordPress login страница
+            $request_uri_check = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
+            if ( strpos( $request_uri_check, 'wp-login.php' ) !== false || strpos( $request_uri_check, '/login' ) !== false || strpos( $request_uri_check, '/register' ) !== false ) {
+                return;
+            }
+            
+            // Проверяваме дали сме на WooCommerce account страница (която може да включва login/register)
+            if ( function_exists( 'is_account_page' ) && is_account_page() ) {
+                return;
+            }
         }
 
         global $wpdb;
@@ -2034,6 +2321,24 @@ class FLEXMIOR_Plugin {
             foreach ( $fields as $position => $position_fields ) {
                 if ( isset( $position_fields[ $field_key ] ) ) {
                     $fields[ $position ][ $field_key ]['priority'] = (int) $priority_value;
+                }
+            }
+        }
+
+        // Прилагаме промените в label, placeholder и description на стандартните полета
+        $custom_fields = get_option( 'flexmior_default_fields_custom', array() );
+        foreach ( $custom_fields as $field_key => $custom_data ) {
+            foreach ( $fields as $position => $position_fields ) {
+                if ( isset( $position_fields[ $field_key ] ) ) {
+                    if ( isset( $custom_data['label'] ) && ! empty( $custom_data['label'] ) ) {
+                        $fields[ $position ][ $field_key ]['label'] = $custom_data['label'];
+                    }
+                    if ( isset( $custom_data['placeholder'] ) ) {
+                        $fields[ $position ][ $field_key ]['placeholder'] = $custom_data['placeholder'];
+                    }
+                    if ( isset( $custom_data['description'] ) ) {
+                        $fields[ $position ][ $field_key ]['description'] = $custom_data['description'];
+                    }
                 }
             }
         }
@@ -2333,6 +2638,1434 @@ class FLEXMIOR_Plugin {
 
         return $fields;
     }
+
+    /**
+     * Заменя оригиналната WooCommerce вариация форма с нашата
+     */
+    public function replace_variations_form() {
+        global $product;
+        
+        if ( ! $product || ! is_a( $product, 'WC_Product' ) || ! $product->is_type( 'variable' ) ) {
+            // Ако не е variable продукт, показваме оригиналния add to cart
+            woocommerce_template_single_add_to_cart();
+            return;
+        }
+        
+        // Показваме само нашата таблица и add to cart бутона
+        // Таблицата вече е показана чрез display_price_variation_table
+        // Тук показваме само бутона за добавяне в количката
+        ?>
+        <div class="flexmior-custom-add-to-cart" style="margin-top: 20px;">
+            <form class="cart" action="<?php echo esc_url( apply_filters( 'woocommerce_add_to_cart_form_action', $product->get_permalink() ) ); ?>" method="post" enctype='multipart/form-data'>
+                <?php
+                // Quantity field
+                woocommerce_quantity_input(
+                    array(
+                        'min_value'   => apply_filters( 'woocommerce_quantity_input_min', $product->get_min_purchase_quantity(), $product ),
+                        'max_value'   => apply_filters( 'woocommerce_quantity_input_max', $product->get_max_purchase_quantity(), $product ),
+                        'input_value' => isset( $_POST['quantity'] ) ? wc_stock_amount( wp_unslash( $_POST['quantity'] ) ) : $product->get_min_purchase_quantity(),
+                    )
+                );
+                
+                // Hidden variation ID field - ще се попълва от JavaScript
+                echo '<input type="hidden" name="variation_id" id="flexmior-selected-variation-id" value="">';
+                echo '<input type="hidden" name="product_id" value="' . esc_attr( $product->get_id() ) . '">';
+                echo '<input type="hidden" name="add-to-cart" value="' . esc_attr( $product->get_id() ) . '">';
+                
+                // Add to cart button - използваме оригиналния текст от WooCommerce
+                $button_text = apply_filters( 'woocommerce_product_single_add_to_cart_text', $product->single_add_to_cart_text(), $product );
+                echo '<button type="submit" name="add-to-cart" value="' . esc_attr( $product->get_id() ) . '" class="single_add_to_cart_button button alt" style="margin-top: 15px; padding: 12px 30px; font-size: 16px; background: #2271b1; color: #fff; border: none; border-radius: 4px; cursor: pointer;" disabled>';
+                echo esc_html( $button_text );
+                echo '</button>';
+                ?>
+            </form>
+        </div>
+        <?php
+    }
+    
+    /**
+     * Скрива оригиналната WooCommerce вариация форма чрез CSS
+     */
+    public function hide_original_variations_form_css() {
+        if ( ! is_product() ) {
+            return;
+        }
+        
+        $product_id = get_the_ID();
+        $product = wc_get_product( $product_id );
+        
+        if ( ! $product || ! is_a( $product, 'WC_Product' ) || ! $product->is_type( 'variable' ) ) {
+            return;
+        }
+        
+        ?>
+        <style>
+        /* Скриваме оригиналната вариация форма */
+        .variations_form,
+        .woocommerce-variation-add-to-cart,
+        .single_variation_wrap,
+        .woocommerce-variation,
+        .woocommerce-variation-price,
+        .woocommerce-variation-description {
+            display: none !important;
+        }
+        /* Показваме нашата форма */
+        .flexmior-custom-add-to-cart {
+            display: block !important;
+        }
+        </style>
+        <?php
+    }
+
+    /**
+     * Показва таблица с ценови вариации за variable products
+     */
+    public function display_price_variation_table() {
+        global $product;
+        
+        // Вземаме продукта правилно ако не е наличен
+        if ( ! $product ) {
+            $product = wc_get_product( get_the_ID() );
+        }
+        
+        // Проверяваме дали продуктът е variable
+        if ( ! $product || ! is_a( $product, 'WC_Product' ) || ! $product->is_type( 'variable' ) ) {
+            return;
+        }
+        
+        // Вземаме всички вариации
+        $variations = $product->get_available_variations();
+        
+        if ( empty( $variations ) ) {
+            return;
+        }
+        
+        // Вземаме атрибутите на продукта
+        $attributes = $product->get_variation_attributes();
+        
+        if ( empty( $attributes ) ) {
+            return;
+        }
+        
+        // Групираме вариациите по атрибути
+        $variations_data = array();
+        
+        foreach ( $variations as $variation_data ) {
+            $variation_id = $variation_data['variation_id'];
+            $variation = wc_get_product( $variation_id );
+            
+            if ( ! $variation || ! $variation->is_purchasable() ) {
+                continue;
+            }
+            
+            $variation_attributes = $variation->get_variation_attributes();
+            $variation_name = wc_get_formatted_variation( $variation, true, false );
+            
+            $price = $variation->get_price();
+            $regular_price = $variation->get_regular_price();
+            $sale_price = $variation->get_sale_price();
+            
+            $variations_data[] = array(
+                'id' => $variation_id,
+                'name' => $variation_name,
+                'attributes' => $variation_attributes,
+                'attributes_formatted' => $variation_attributes, // За използване в JavaScript
+                'price' => $price,
+                'regular_price' => $regular_price,
+                'sale_price' => $sale_price,
+                'in_stock' => $variation->is_in_stock(),
+                'stock_status' => $variation->get_stock_status(),
+                'sku' => $variation->get_sku(),
+            );
+        }
+        
+        if ( empty( $variations_data ) ) {
+            return;
+        }
+        
+        // Филтрираме вариациите според настройките
+        $hide_out_of_stock = get_option( 'flexmior_price_variation_hide_out_of_stock', 0 );
+        if ( $hide_out_of_stock ) {
+            $variations_data = array_filter( $variations_data, function( $variation ) {
+                return $variation['in_stock'];
+            } );
+        }
+        
+        if ( empty( $variations_data ) ) {
+            return;
+        }
+        
+        // Вземаме избрания темплейт
+        $template = get_option( 'flexmior_price_variation_template', 'table' );
+        
+        // Вземаме настройките за показване
+        $show_stock = get_option( 'flexmior_price_variation_show_stock', 1 );
+        $show_sale_badge = get_option( 'flexmior_price_variation_show_sale_badge', 1 );
+        $show_sku = get_option( 'flexmior_price_variation_show_sku', 0 );
+        
+        // Показваме съответния темплейт
+        switch ( $template ) {
+            case 'cards':
+                $this->render_price_variation_cards( $variations_data, $attributes, $show_stock, $show_sale_badge, $show_sku );
+                break;
+            case 'compact':
+                $this->render_price_variation_compact( $variations_data, $attributes, $show_stock, $show_sale_badge, $show_sku );
+                break;
+            case 'grid':
+                $this->render_price_variation_grid( $variations_data, $attributes, $show_stock, $show_sale_badge, $show_sku );
+                break;
+            case 'table':
+            default:
+                $this->render_price_variation_table( $variations_data, $attributes, $show_stock, $show_sale_badge, $show_sku );
+                break;
+        }
+    }
+    
+    /**
+     * Рендира табличен темплейт
+     */
+    private function render_price_variation_table( $variations_data, $attributes, $show_stock = true, $show_sale_badge = true, $show_sku = false ) {
+        // Debug информация
+        $debug_info = array(
+            'template' => 'table',
+            'variations_count' => count( $variations_data ),
+            'attributes_count' => count( $attributes ),
+            'show_stock' => $show_stock,
+            'show_sale_badge' => $show_sale_badge,
+            'show_sku' => $show_sku,
+        );
+        ?>
+        <!-- DEBUG: Price Variation Table Template -->
+        <!-- <?php echo esc_html( wp_json_encode( $debug_info ) ); ?> -->
+        <div class="flexmior-price-variation-wrapper flexmior-template-table" data-debug-template="table">
+            <div class="flexmior-price-variation-header">
+                <h3 class="flexmior-price-variation-title"><?php esc_html_e( 'Available Options & Prices', 'flexible-minimum-order' ); ?></h3>
+                <span class="flexmior-variation-hint"><?php esc_html_e( 'Click on a row to select variation', 'flexible-minimum-order' ); ?></span>
+            </div>
+            <div class="flexmior-price-variation-table-container">
+                <table class="flexmior-price-variation-table" style="display: table; width: 100%; border-collapse: collapse;">
+                    <thead>
+                        <tr>
+                            <?php foreach ( $attributes as $attribute_name => $options ) : ?>
+                                <th><?php echo esc_html( wc_attribute_label( $attribute_name ) ); ?></th>
+                            <?php endforeach; ?>
+                            <th class="flexmior-price-column"><?php esc_html_e( 'Price', 'flexible-minimum-order' ); ?></th>
+                            <?php if ( $show_stock ) : ?>
+                            <th class="flexmior-stock-column"><?php esc_html_e( 'Stock', 'flexible-minimum-order' ); ?></th>
+                            <?php endif; ?>
+                            <?php if ( $show_sku ) : ?>
+                            <th class="flexmior-sku-column"><?php esc_html_e( 'SKU', 'flexible-minimum-order' ); ?></th>
+                            <?php endif; ?>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ( $variations_data as $variation_item ) : ?>
+                            <tr class="flexmior-variation-row <?php echo $variation_item['in_stock'] ? 'in-stock' : 'out-of-stock'; ?>" 
+                                data-variation-id="<?php echo esc_attr( $variation_item['id'] ); ?>"
+                                data-variation-attributes="<?php echo esc_attr( wp_json_encode( $variation_item['attributes'] ) ); ?>"
+                                <?php if ( ! $variation_item['in_stock'] ) : ?>style="cursor: not-allowed;"<?php else : ?>style="cursor: pointer;"<?php endif; ?>>
+                                <?php foreach ( $attributes as $attribute_name => $options ) : ?>
+                                    <td>
+                                        <?php
+                                        $attr_key = 'attribute_' . sanitize_title( $attribute_name );
+                                        if ( isset( $variation_item['attributes'][ $attr_key ] ) ) {
+                                            $term_slug = $variation_item['attributes'][ $attr_key ];
+                                            $term = get_term_by( 'slug', $term_slug, $attribute_name );
+                                            if ( $term ) {
+                                                echo esc_html( $term->name );
+                                            } else {
+                                                echo esc_html( $term_slug );
+                                            }
+                                        } else {
+                                            echo '—';
+                                        }
+                                        ?>
+                                    </td>
+                                <?php endforeach; ?>
+                                <td class="flexmior-price-cell">
+                                    <?php
+                                    if ( $variation_item['sale_price'] && $variation_item['sale_price'] < $variation_item['regular_price'] ) {
+                                        echo '<span class="flexmior-price-regular">' . wp_kses_post( wc_price( $variation_item['regular_price'] ) ) . '</span> ';
+                                        echo '<span class="flexmior-price-sale">' . wp_kses_post( wc_price( $variation_item['sale_price'] ) ) . '</span>';
+                                        if ( $show_sale_badge ) {
+                                            echo ' <span class="flexmior-sale-badge">' . esc_html__( 'SALE', 'flexible-minimum-order' ) . '</span>';
+                                        }
+                                    } else {
+                                        echo '<span class="flexmior-price">' . wp_kses_post( wc_price( $variation_item['price'] ) ) . '</span>';
+                                    }
+                                    ?>
+                                </td>
+                                <?php if ( $show_stock ) : ?>
+                                <td class="flexmior-stock-cell">
+                                    <?php
+                                    if ( $variation_item['in_stock'] ) {
+                                        echo '<span class="flexmior-stock-badge in-stock">' . esc_html__( 'In Stock', 'flexible-minimum-order' ) . '</span>';
+                                    } else {
+                                        echo '<span class="flexmior-stock-badge out-of-stock">' . esc_html__( 'Out of Stock', 'flexible-minimum-order' ) . '</span>';
+                                    }
+                                    ?>
+                                </td>
+                                <?php endif; ?>
+                                <?php if ( $show_sku ) : ?>
+                                <td class="flexmior-sku-cell">
+                                    <?php echo $variation_item['sku'] ? esc_html( $variation_item['sku'] ) : '—'; ?>
+                                </td>
+                                <?php endif; ?>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <?php
+    }
+    
+    /**
+     * Рендира cards темплейт
+     */
+    private function render_price_variation_cards( $variations_data, $attributes, $show_stock = true, $show_sale_badge = true, $show_sku = false ) {
+        ?>
+        <div class="flexmior-price-variation-wrapper flexmior-template-cards">
+            <div class="flexmior-price-variation-header">
+                <h3 class="flexmior-price-variation-title"><?php esc_html_e( 'Available Options & Prices', 'flexible-minimum-order' ); ?></h3>
+                <span class="flexmior-variation-hint"><?php esc_html_e( 'Click on a card to select variation', 'flexible-minimum-order' ); ?></span>
+            </div>
+            <div class="flexmior-price-variation-cards">
+                <?php foreach ( $variations_data as $variation_item ) : ?>
+                    <div class="flexmior-variation-card <?php echo $variation_item['in_stock'] ? 'in-stock' : 'out-of-stock'; ?>" 
+                         data-variation-id="<?php echo esc_attr( $variation_item['id'] ); ?>"
+                         data-variation-attributes="<?php echo esc_attr( wp_json_encode( $variation_item['attributes'] ) ); ?>"
+                         <?php if ( ! $variation_item['in_stock'] ) : ?>style="cursor: not-allowed; opacity: 0.6;"<?php else : ?>style="cursor: pointer;"<?php endif; ?>>
+                        <div class="flexmior-card-header">
+                            <?php
+                            $attr_labels = array();
+                            foreach ( $attributes as $attribute_name => $options ) {
+                                $attr_key = 'attribute_' . sanitize_title( $attribute_name );
+                                if ( isset( $variation_item['attributes'][ $attr_key ] ) ) {
+                                    $term_slug = $variation_item['attributes'][ $attr_key ];
+                                    $term = get_term_by( 'slug', $term_slug, $attribute_name );
+                                    if ( $term ) {
+                                        $attr_labels[] = '<span class="flexmior-card-attr">' . esc_html( $term->name ) . '</span>';
+                                    } else {
+                                        $attr_labels[] = '<span class="flexmior-card-attr">' . esc_html( $term_slug ) . '</span>';
+                                    }
+                                }
+                            }
+                            echo implode( ' / ', $attr_labels );
+                            ?>
+                        </div>
+                        <div class="flexmior-card-body">
+                            <div class="flexmior-card-price">
+                                <?php
+                                if ( $variation_item['sale_price'] && $variation_item['sale_price'] < $variation_item['regular_price'] ) {
+                                    echo '<span class="flexmior-price-regular">' . wp_kses_post( wc_price( $variation_item['regular_price'] ) ) . '</span> ';
+                                    echo '<span class="flexmior-price-sale">' . wp_kses_post( wc_price( $variation_item['sale_price'] ) ) . '</span>';
+                                    if ( $show_sale_badge ) {
+                                        echo ' <span class="flexmior-sale-badge">' . esc_html__( 'SALE', 'flexible-minimum-order' ) . '</span>';
+                                    }
+                                } else {
+                                    echo '<span class="flexmior-price">' . wp_kses_post( wc_price( $variation_item['price'] ) ) . '</span>';
+                                }
+                                ?>
+                            </div>
+                            <?php if ( $show_stock ) : ?>
+                            <div class="flexmior-card-stock">
+                                <?php
+                                if ( $variation_item['in_stock'] ) {
+                                    echo '<span class="flexmior-stock-badge in-stock">' . esc_html__( 'In Stock', 'flexible-minimum-order' ) . '</span>';
+                                } else {
+                                    echo '<span class="flexmior-stock-badge out-of-stock">' . esc_html__( 'Out of Stock', 'flexible-minimum-order' ) . '</span>';
+                                }
+                                ?>
+                            </div>
+                            <?php endif; ?>
+                            <?php if ( $show_sku && $variation_item['sku'] ) : ?>
+                            <div class="flexmior-card-sku" style="margin-top: 8px; font-size: 12px; color: #646970;">
+                                <?php esc_html_e( 'SKU:', 'flexible-minimum-order' ); ?> <?php echo esc_html( $variation_item['sku'] ); ?>
+                            </div>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
+        <?php
+    }
+    
+    /**
+     * Рендира compact темплейт
+     */
+    private function render_price_variation_compact( $variations_data, $attributes, $show_stock = true, $show_sale_badge = true, $show_sku = false ) {
+        ?>
+        <div class="flexmior-price-variation-wrapper flexmior-template-compact">
+            <div class="flexmior-price-variation-header">
+                <h3 class="flexmior-price-variation-title"><?php esc_html_e( 'Available Options & Prices', 'flexible-minimum-order' ); ?></h3>
+            </div>
+            <div class="flexmior-price-variation-compact-list">
+                <?php foreach ( $variations_data as $variation_item ) : ?>
+                    <div class="flexmior-variation-compact-item <?php echo $variation_item['in_stock'] ? 'in-stock' : 'out-of-stock'; ?>" 
+                         data-variation-id="<?php echo esc_attr( $variation_item['id'] ); ?>"
+                         data-variation-attributes="<?php echo esc_attr( wp_json_encode( $variation_item['attributes'] ) ); ?>"
+                         <?php if ( ! $variation_item['in_stock'] ) : ?>style="cursor: not-allowed; opacity: 0.6;"<?php else : ?>style="cursor: pointer;"<?php endif; ?>>
+                        <div class="flexmior-compact-info">
+                            <?php
+                            $attr_labels = array();
+                            foreach ( $attributes as $attribute_name => $options ) {
+                                $attr_key = 'attribute_' . sanitize_title( $attribute_name );
+                                if ( isset( $variation_item['attributes'][ $attr_key ] ) ) {
+                                    $term_slug = $variation_item['attributes'][ $attr_key ];
+                                    $term = get_term_by( 'slug', $term_slug, $attribute_name );
+                                    if ( $term ) {
+                                        $attr_labels[] = esc_html( $term->name );
+                                    } else {
+                                        $attr_labels[] = esc_html( $term_slug );
+                                    }
+                                }
+                            }
+                            echo '<span class="flexmior-compact-attributes">' . implode( ' / ', $attr_labels ) . '</span>';
+                            ?>
+                        </div>
+                        <div class="flexmior-compact-price">
+                            <?php
+                            if ( $variation_item['sale_price'] && $variation_item['sale_price'] < $variation_item['regular_price'] ) {
+                                echo '<span class="flexmior-price-regular">' . wp_kses_post( wc_price( $variation_item['regular_price'] ) ) . '</span> ';
+                                echo '<span class="flexmior-price-sale">' . wp_kses_post( wc_price( $variation_item['sale_price'] ) ) . '</span>';
+                                if ( $show_sale_badge ) {
+                                    echo ' <span class="flexmior-sale-badge">' . esc_html__( 'SALE', 'flexible-minimum-order' ) . '</span>';
+                                }
+                            } else {
+                                echo '<span class="flexmior-price">' . wp_kses_post( wc_price( $variation_item['price'] ) ) . '</span>';
+                            }
+                            ?>
+                            <?php if ( $show_sku && $variation_item['sku'] ) : ?>
+                            <span style="margin-left: 12px; font-size: 11px; color: #8c8f94;">SKU: <?php echo esc_html( $variation_item['sku'] ); ?></span>
+                            <?php endif; ?>
+                        </div>
+                        <?php if ( $show_stock ) : ?>
+                        <div class="flexmior-compact-stock">
+                            <?php
+                            if ( $variation_item['in_stock'] ) {
+                                echo '<span class="flexmior-stock-dot in-stock"></span>';
+                            } else {
+                                echo '<span class="flexmior-stock-dot out-of-stock"></span>';
+                            }
+                            ?>
+                        </div>
+                        <?php endif; ?>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
+        <?php
+    }
+    
+    /**
+     * Рендира grid темплейт
+     */
+    private function render_price_variation_grid( $variations_data, $attributes, $show_stock = true, $show_sale_badge = true, $show_sku = false ) {
+        ?>
+        <div class="flexmior-price-variation-wrapper flexmior-template-grid">
+            <div class="flexmior-price-variation-header">
+                <h3 class="flexmior-price-variation-title"><?php esc_html_e( 'Available Options & Prices', 'flexible-minimum-order' ); ?></h3>
+                <span class="flexmior-variation-hint"><?php esc_html_e( 'Select your preferred option', 'flexible-minimum-order' ); ?></span>
+            </div>
+            <div class="flexmior-price-variation-grid">
+                <?php foreach ( $variations_data as $variation_item ) : ?>
+                    <div class="flexmior-variation-grid-item <?php echo $variation_item['in_stock'] ? 'in-stock' : 'out-of-stock'; ?>" 
+                         data-variation-id="<?php echo esc_attr( $variation_item['id'] ); ?>"
+                         data-variation-attributes="<?php echo esc_attr( wp_json_encode( $variation_item['attributes'] ) ); ?>"
+                         <?php if ( ! $variation_item['in_stock'] ) : ?>style="cursor: not-allowed; opacity: 0.6;"<?php else : ?>style="cursor: pointer;"<?php endif; ?>>
+                        <div class="flexmior-grid-top">
+                            <?php
+                            $attr_labels = array();
+                            foreach ( $attributes as $attribute_name => $options ) {
+                                $attr_key = 'attribute_' . sanitize_title( $attribute_name );
+                                if ( isset( $variation_item['attributes'][ $attr_key ] ) ) {
+                                    $term_slug = $variation_item['attributes'][ $attr_key ];
+                                    $term = get_term_by( 'slug', $term_slug, $attribute_name );
+                                    if ( $term ) {
+                                        $attr_labels[] = esc_html( $term->name );
+                                    } else {
+                                        $attr_labels[] = esc_html( $term_slug );
+                                    }
+                                }
+                            }
+                            echo '<div class="flexmior-grid-label">' . implode( ' / ', $attr_labels ) . '</div>';
+                            ?>
+                            <?php if ( $show_stock ) : ?>
+                                <?php if ( $variation_item['in_stock'] ) : ?>
+                                    <div class="flexmior-grid-badge in-stock"><?php esc_html_e( 'Available', 'flexible-minimum-order' ); ?></div>
+                                <?php else : ?>
+                                    <div class="flexmior-grid-badge out-of-stock"><?php esc_html_e( 'Unavailable', 'flexible-minimum-order' ); ?></div>
+                                <?php endif; ?>
+                            <?php endif; ?>
+                        </div>
+                        <div class="flexmior-grid-price">
+                            <?php
+                            if ( $variation_item['sale_price'] && $variation_item['sale_price'] < $variation_item['regular_price'] ) {
+                                echo '<div class="flexmior-grid-price-wrapper">';
+                                echo '<span class="flexmior-price-regular">' . wp_kses_post( wc_price( $variation_item['regular_price'] ) ) . '</span>';
+                                echo '<span class="flexmior-price-sale">' . wp_kses_post( wc_price( $variation_item['sale_price'] ) ) . '</span>';
+                                if ( $show_sale_badge ) {
+                                    echo ' <span class="flexmior-sale-badge" style="display: inline-block; margin-left: 8px; padding: 2px 8px; background: #dc2626; color: #fff; border-radius: 3px; font-size: 11px; font-weight: 600;">' . esc_html__( 'SALE', 'flexible-minimum-order' ) . '</span>';
+                                }
+                                echo '</div>';
+                            } else {
+                                echo '<span class="flexmior-price">' . wp_kses_post( wc_price( $variation_item['price'] ) ) . '</span>';
+                            }
+                            ?>
+                            <?php if ( $show_sku && $variation_item['sku'] ) : ?>
+                            <div style="margin-top: 8px; font-size: 12px; color: #646970;">
+                                <?php esc_html_e( 'SKU:', 'flexible-minimum-order' ); ?> <?php echo esc_html( $variation_item['sku'] ); ?>
+                            </div>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
+        <?php
+    }
+
+    /**
+     * Зарежда CSS стилове за price variation table
+     */
+    public function enqueue_price_variation_styles() {
+        if ( ! is_product() ) {
+            return;
+        }
+        
+        // Вземаме продукта правилно - винаги използваме wc_get_product()
+        $product_id = get_the_ID();
+        if ( ! $product_id ) {
+            return;
+        }
+        
+        $product = wc_get_product( $product_id );
+        
+        if ( ! $product || ! is_a( $product, 'WC_Product' ) || ! $product->is_type( 'variable' ) ) {
+            return;
+        }
+        
+        // Вземаме настройките за цветове и размери - Table
+        $table_border_color = get_option( 'flexmior_price_variation_table_border_color', '#d1d5db' );
+        $table_header_bg = get_option( 'flexmior_price_variation_table_header_bg', '#f9fafb' );
+        $table_header_text = get_option( 'flexmior_price_variation_table_header_text', '#1d2327' );
+        $table_row_border = get_option( 'flexmior_price_variation_table_row_border', '#e5e7eb' );
+        $table_hover_bg = get_option( 'flexmior_price_variation_table_hover_bg', '#f0f9f4' );
+        $table_selected_bg = get_option( 'flexmior_price_variation_table_selected_bg', '#e3f2fd' );
+        $table_font_size = get_option( 'flexmior_price_variation_table_font_size', 14 );
+        $table_padding = get_option( 'flexmior_price_variation_table_padding', 12 );
+        $table_header_font_size = get_option( 'flexmior_price_variation_table_header_font_size', 13 );
+        
+        // Badge and Element Colors
+        $stock_badge_bg = get_option( 'flexmior_price_variation_stock_badge_bg', '#d4edda' );
+        $stock_badge_text = get_option( 'flexmior_price_variation_stock_badge_text', '#155724' );
+        $out_of_stock_badge_bg = get_option( 'flexmior_price_variation_out_of_stock_badge_bg', '#f8d7da' );
+        $out_of_stock_badge_text = get_option( 'flexmior_price_variation_out_of_stock_badge_text', '#721c24' );
+        $sale_badge_bg = get_option( 'flexmior_price_variation_sale_badge_bg', '#dc2626' );
+        $sale_badge_text = get_option( 'flexmior_price_variation_sale_badge_text', '#ffffff' );
+        $price_color = get_option( 'flexmior_price_variation_price_color', '#2271b1' );
+        $sale_price_color = get_option( 'flexmior_price_variation_sale_price_color', '#dc2626' );
+        $regular_price_color = get_option( 'flexmior_price_variation_regular_price_color', '#8c8f94' );
+        $wrapper_bg = get_option( 'flexmior_price_variation_wrapper_bg', '#ffffff' );
+        $wrapper_border = get_option( 'flexmior_price_variation_wrapper_border', '#e5e7eb' );
+        $text_color = get_option( 'flexmior_price_variation_text_color', '#374151' );
+        
+        $css = "
+        /* Общи стилове за всички темплейти */
+        /* Custom Colors and Sizes */
+        .flexmior-price-variation-wrapper {
+            margin: 30px 0;
+            padding: 24px;
+            background: #fff;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+        .flexmior-price-variation-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid #2271b1;
+        }
+        .flexmior-price-variation-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: #1d2327;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .flexmior-variation-hint {
+            font-size: 13px;
+            color: #646970;
+            font-style: italic;
+        }
+        .flexmior-price {
+            color: " . esc_attr( $price_color ) . ";
+            font-size: 18px;
+            font-weight: 600;
+        }
+        .flexmior-price-regular {
+            color: " . esc_attr( $regular_price_color ) . ";
+            text-decoration: line-through;
+            font-size: 14px;
+            margin-right: 8px;
+        }
+        .flexmior-price-sale {
+            color: " . esc_attr( $sale_price_color ) . ";
+            font-size: 18px;
+            font-weight: 700;
+        }
+        .flexmior-stock-badge {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+        .flexmior-stock-badge.in-stock {
+            background: " . esc_attr( $stock_badge_bg ) . ";
+            color: " . esc_attr( $stock_badge_text ) . ";
+        }
+        .flexmior-stock-badge.out-of-stock {
+            background: " . esc_attr( $out_of_stock_badge_bg ) . ";
+            color: " . esc_attr( $out_of_stock_badge_text ) . ";
+        }
+        .flexmior-sale-badge {
+            display: inline-block;
+            margin-left: 8px;
+            padding: 2px 8px;
+            background: " . esc_attr( $sale_badge_bg ) . ";
+            color: " . esc_attr( $sale_badge_text ) . ";
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        .flexmior-template-compact .flexmior-sale-badge {
+            margin-left: 6px;
+            padding: 1px 6px;
+            font-size: 10px;
+        }
+        .flexmior-price-variation-wrapper {
+            color: " . esc_attr( $text_color ) . ";
+        }
+        .flexmior-price-variation-wrapper .flexmior-price {
+            color: " . esc_attr( $price_color ) . " !important;
+        }
+        .flexmior-price-variation-wrapper .flexmior-price-sale {
+            color: " . esc_attr( $sale_price_color ) . " !important;
+        }
+        .flexmior-price-variation-wrapper .flexmior-price-regular {
+            color: " . esc_attr( $regular_price_color ) . " !important;
+        }
+        
+        /* Table Template - Подобрен */
+        .flexmior-template-table .flexmior-price-variation-table-container {
+            overflow-x: auto;
+            width: 100%;
+        }
+        .flexmior-template-table .flexmior-price-variation-table {
+            width: 100% !important;
+            border-collapse: collapse !important;
+            border-spacing: 0 !important;
+            font-size: " . absint( $table_font_size ) . "px;
+            display: table !important;
+            table-layout: auto;
+            margin: 0;
+            background: #fff;
+            border: 1px solid " . esc_attr( $table_border_color ) . ";
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .flexmior-template-table .flexmior-price-variation-table thead {
+            display: table-header-group !important;
+            background: " . esc_attr( $table_header_bg ) . ";
+        }
+        .flexmior-template-table .flexmior-price-variation-table tbody {
+            display: table-row-group !important;
+        }
+        .flexmior-template-table .flexmior-price-variation-table tr {
+            display: table-row !important;
+        }
+        .flexmior-template-table .flexmior-price-variation-table th,
+        .flexmior-template-table .flexmior-price-variation-table td {
+            display: table-cell !important;
+            vertical-align: middle;
+            border: 1px solid " . esc_attr( $table_row_border ) . ";
+        }
+        .flexmior-template-table .flexmior-price-variation-table th {
+            padding: " . absint( $table_padding ) . "px 16px;
+            text-align: left;
+            font-weight: 600;
+            color: " . esc_attr( $table_header_text ) . ";
+            font-size: " . absint( $table_header_font_size ) . "px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            background: " . esc_attr( $table_header_bg ) . ";
+            border-bottom: 2px solid " . esc_attr( $table_border_color ) . ";
+            border-right: 1px solid " . esc_attr( $table_row_border ) . ";
+        }
+        .flexmior-template-table .flexmior-price-variation-table th:last-child {
+            border-right: none;
+        }
+        .flexmior-template-table .flexmior-price-variation-table th.flexmior-price-column,
+        .flexmior-template-table .flexmior-price-variation-table th.flexmior-stock-column,
+        .flexmior-template-table .flexmior-price-variation-table th.flexmior-sku-column {
+            text-align: center;
+        }
+        .flexmior-template-table .flexmior-price-variation-table tbody tr {
+            border-bottom: 1px solid #e5e7eb;
+            transition: all 0.25s ease;
+            background: #fff;
+        }
+        .flexmior-template-table .flexmior-price-variation-table tbody tr:last-child {
+            border-bottom: none;
+        }
+        .flexmior-template-table .flexmior-price-variation-table tbody tr.in-stock:hover {
+            background: " . esc_attr( $table_hover_bg ) . ";
+            box-shadow: inset 4px 0 0 #46b450;
+            transform: translateX(2px);
+        }
+        .flexmior-template-table .flexmior-price-variation-table tbody tr.out-of-stock {
+            opacity: 0.6;
+        }
+        .flexmior-template-table .flexmior-price-variation-table tbody tr.flexmior-variation-row.selected {
+            background: " . esc_attr( $table_selected_bg ) . ";
+            box-shadow: inset 4px 0 0 #2271b1;
+        }
+        .flexmior-template-table .flexmior-price-variation-table td {
+            padding: " . absint( $table_padding ) . "px 16px;
+            color: #374151;
+            border-right: 1px solid " . esc_attr( $table_row_border ) . ";
+            border-bottom: 1px solid " . esc_attr( $table_row_border ) . ";
+        }
+        .flexmior-template-table .flexmior-price-variation-table td:last-child {
+            border-right: none;
+        }
+        .flexmior-template-table .flexmior-price-variation-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+        .flexmior-template-table .flexmior-price-variation-table .flexmior-price-cell {
+            text-align: center;
+            font-weight: 600;
+        }
+        .flexmior-template-table .flexmior-price-variation-table .flexmior-stock-cell {
+            text-align: center;
+        }
+        .flexmior-template-table .flexmior-price-variation-table .flexmior-sku-cell {
+            text-align: center;
+            font-size: 13px;
+            color: #646970;
+        }
+        
+        /* Cards Template */
+        .flexmior-template-cards .flexmior-price-variation-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 16px;
+            margin-top: 0;
+        }
+        .flexmior-template-cards .flexmior-variation-card {
+            background: #f8f9fa;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 18px;
+            transition: all 0.25s ease;
+            display: flex;
+            flex-direction: column;
+            min-height: 120px;
+        }
+        .flexmior-template-cards .flexmior-variation-card.in-stock:hover {
+            border-color: #2271b1;
+            box-shadow: 0 4px 12px rgba(34, 113, 177, 0.15);
+            transform: translateY(-2px);
+        }
+        .flexmior-template-cards .flexmior-variation-card.selected {
+            border-color: #2271b1;
+            background: #e3f2fd;
+            box-shadow: 0 4px 12px rgba(34, 113, 177, 0.2);
+        }
+        .flexmior-template-cards .flexmior-card-header {
+            font-weight: 600;
+            color: #1d2327;
+            margin-bottom: 12px;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        .flexmior-template-cards .flexmior-card-attr {
+            color: #2271b1;
+        }
+        .flexmior-template-cards .flexmior-card-body {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            flex: 1;
+        }
+        .flexmior-template-cards .flexmior-card-price {
+            font-size: 20px;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+        .flexmior-template-cards .flexmior-card-stock {
+            margin-top: auto;
+        }
+        .flexmior-template-cards .flexmior-card-sku {
+            margin-top: 8px;
+            font-size: 12px;
+            color: #646970;
+        }
+        
+        /* Compact Template */
+        .flexmior-template-compact .flexmior-price-variation-compact-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 0;
+        }
+        .flexmior-template-compact .flexmior-variation-compact-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            background: #f8f9fa;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            transition: all 0.2s ease;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .flexmior-template-compact .flexmior-variation-compact-item.in-stock:hover {
+            background: #f0f9f4;
+            border-color: #46b450;
+            transform: translateX(4px);
+        }
+        .flexmior-template-compact .flexmior-variation-compact-item.selected {
+            background: #e3f2fd;
+            border-color: #2271b1;
+        }
+        .flexmior-template-compact .flexmior-compact-info {
+            flex: 1;
+            font-size: 14px;
+            color: #1d2327;
+            min-width: 0;
+        }
+        .flexmior-template-compact .flexmior-compact-attributes {
+            font-weight: 500;
+            word-break: break-word;
+        }
+        .flexmior-template-compact .flexmior-compact-price {
+            font-weight: 600;
+            margin-right: 16px;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .flexmior-template-compact .flexmior-compact-stock {
+            width: 12px;
+            height: 12px;
+            flex-shrink: 0;
+        }
+        .flexmior-template-compact .flexmior-stock-dot {
+            display: block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+        .flexmior-template-compact .flexmior-stock-dot.in-stock {
+            background: #46b450;
+        }
+        .flexmior-template-compact .flexmior-stock-dot.out-of-stock {
+            background: #dc2626;
+        }
+        
+        /* Grid Template */
+        .flexmior-template-grid .flexmior-price-variation-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 14px;
+            margin-top: 0;
+        }
+        .flexmior-template-grid .flexmior-variation-grid-item {
+            background: #fff;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 16px;
+            transition: all 0.25s ease;
+            display: flex;
+            flex-direction: column;
+            min-height: 140px;
+        }
+        .flexmior-template-grid .flexmior-variation-grid-item.in-stock:hover {
+            border-color: #2271b1;
+            box-shadow: 0 4px 12px rgba(34, 113, 177, 0.15);
+            transform: translateY(-2px);
+        }
+        .flexmior-template-grid .flexmior-variation-grid-item.selected {
+            border-color: #2271b1;
+            background: #e3f2fd;
+            box-shadow: 0 4px 12px rgba(34, 113, 177, 0.2);
+        }
+        .flexmior-template-grid .flexmior-grid-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 12px;
+            gap: 10px;
+        }
+        .flexmior-template-grid .flexmior-grid-label {
+            font-weight: 600;
+            color: #1d2327;
+            font-size: 14px;
+            flex: 1;
+            line-height: 1.4;
+            word-break: break-word;
+        }
+        .flexmior-template-grid .flexmior-grid-badge {
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .flexmior-template-grid .flexmior-grid-badge.in-stock {
+            background: #d4edda;
+            color: #155724;
+        }
+        .flexmior-template-grid .flexmior-grid-badge.out-of-stock {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .flexmior-template-grid .flexmior-grid-price {
+            margin-top: auto;
+            padding-top: 12px;
+            border-top: 1px solid #e5e7eb;
+        }
+        .flexmior-template-grid .flexmior-grid-price-wrapper {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .flexmior-template-grid .flexmior-grid-price .flexmior-price {
+            font-size: 20px;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+        .flexmior-template-grid .flexmior-sale-badge {
+            display: inline-block;
+            margin-left: 8px;
+            padding: 2px 8px;
+            background: #dc2626;
+            color: #fff;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        
+        /* Sale Badge Styles */
+        .flexmior-sale-badge {
+            display: inline-block;
+            margin-left: 8px;
+            padding: 2px 8px;
+            background: #dc2626;
+            color: #fff;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .flexmior-price-variation-wrapper {
+                padding: 16px;
+                margin: 20px 0;
+            }
+            .flexmior-price-variation-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 8px;
+            }
+            .flexmior-price-variation-title {
+                font-size: 18px;
+            }
+            .flexmior-template-table .flexmior-price-variation-table {
+                font-size: 12px;
+            }
+            .flexmior-template-table .flexmior-price-variation-table th,
+            .flexmior-template-table .flexmior-price-variation-table td {
+                padding: 10px 12px;
+            }
+            .flexmior-template-cards .flexmior-price-variation-cards {
+                grid-template-columns: 1fr;
+                gap: 12px;
+            }
+            .flexmior-template-grid .flexmior-price-variation-grid {
+                grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+                gap: 12px;
+            }
+            .flexmior-template-compact .flexmior-variation-compact-item {
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+            .flexmior-template-compact .flexmior-compact-price {
+                margin-right: 0;
+                width: 100%;
+            }
+        }
+        ";
+        
+        // Добавяме CSS за Checkbox темплейта
+        $checkbox_size = get_option( 'flexmior_price_variation_checkbox_size', 24 );
+        $checkbox_bg = get_option( 'flexmior_price_variation_checkbox_bg', '#ffffff' );
+        $checkbox_border = get_option( 'flexmior_price_variation_checkbox_border', '#2271b1' );
+        $checkbox_selected_bg = get_option( 'flexmior_price_variation_checkbox_selected_bg', '#2271b1' );
+        $checkbox_selected_check = get_option( 'flexmior_price_variation_checkbox_selected_check', '#ffffff' );
+        
+        $css .= "
+        /* Checkbox Template Styles */
+        .flexmior-template-checkbox .flexmior-price-variation-checkbox-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .flexmior-template-checkbox .flexmior-variation-checkbox-item {
+            display: flex;
+            align-items: center;
+            padding: 15px;
+            border: 2px solid " . esc_attr( $checkbox_border ) . ";
+            border-radius: 8px;
+            margin-bottom: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: " . esc_attr( $checkbox_bg ) . ";
+        }
+        .flexmior-template-checkbox .flexmior-variation-checkbox-item:hover {
+            border-color: " . esc_attr( $checkbox_selected_bg ) . ";
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .flexmior-template-checkbox .flexmior-variation-checkbox-item.selected {
+            border-color: " . esc_attr( $checkbox_selected_bg ) . ";
+            background: " . esc_attr( $checkbox_bg ) . ";
+            box-shadow: 0 2px 12px rgba(34, 113, 177, 0.2);
+        }
+        .flexmior-template-checkbox .flexmior-variation-checkbox-item.out-of-stock {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        .flexmior-template-checkbox .flexmior-checkbox-wrapper {
+            width: " . absint( $checkbox_size ) . "px;
+            height: " . absint( $checkbox_size ) . "px;
+            min-width: " . absint( $checkbox_size ) . "px;
+            margin-right: 15px;
+            border: 2px solid " . esc_attr( $checkbox_border ) . ";
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: " . esc_attr( $checkbox_bg ) . ";
+            transition: all 0.2s;
+        }
+        .flexmior-template-checkbox .flexmior-variation-checkbox-item.selected .flexmior-checkbox-wrapper {
+            background: " . esc_attr( $checkbox_selected_bg ) . ";
+            border-color: " . esc_attr( $checkbox_selected_bg ) . ";
+        }
+        .flexmior-template-checkbox .flexmior-checkbox-check {
+            color: " . esc_attr( $checkbox_selected_check ) . ";
+            font-size: " . absint( $checkbox_size * 0.6 ) . "px;
+            font-weight: bold;
+        }
+        .flexmior-template-checkbox .flexmior-variation-checkbox-item.selected .flexmior-checkbox-check {
+            display: block !important;
+        }
+        ";
+        
+        wp_add_inline_style( 'woocommerce-general', $css );
+        
+        // Добавяме JavaScript за избор на вариация при кликване
+        $js = "
+        (function($) {
+            $(document).ready(function() {
+                // Обработваме кликване за всички темплейти
+                function handleVariationClick(element) {
+                    var variationId = $(element).data('variation-id');
+                    
+                    if (!variationId) return;
+                    
+                    // Премахваме предишния избор
+                    $('.flexmior-variation-row, .flexmior-variation-card, .flexmior-variation-compact-item, .flexmior-variation-grid-item, .flexmior-variation-checkbox-item').removeClass('selected');
+                    // Маркираме текущия елемент
+                    $(element).addClass('selected');
+                    
+                    // Обновяваме скритото поле за variation_id
+                    $('#flexmior-selected-variation-id').val(variationId);
+                    
+                    // Опитваме се да изберем вариацията в формата
+                    if ($('.variations_form').length) {
+                        // Парсваме JSON атрибутите ако е необходимо
+                        if (typeof variationAttributes === 'string') {
+                            try {
+                                variationAttributes = JSON.parse(variationAttributes);
+                            } catch(e) {
+                                console.error('Error parsing variation attributes:', e);
+                                return;
+                            }
+                        }
+                        
+                        // Използваме данните от data-variation-attributes
+                        $.each(variationAttributes, function(attrName, attrValue) {
+                            if (attrValue) {
+                                // Търсим select за този атрибут - използваме по-безопасен начин
+                                var selectElements = $('.variations_form select');
+                                var foundSelect = null;
+                                selectElements.each(function() {
+                                    if ($(this).attr('name') === attrName) {
+                                        foundSelect = $(this);
+                                        return false;
+                                    }
+                                });
+                                
+                                if (foundSelect && foundSelect.length) {
+                                    // Търсим опцията която съответства на стойността
+                                    foundSelect.find('option').each(function() {
+                                        var optionValue = $(this).val();
+                                        if (optionValue === attrValue) {
+                                            foundSelect.val(optionValue).trigger('change');
+                                            return false;
+                                        }
+                                    });
+                                }
+                            }
+                        });
+                    }
+                }
+                
+                // Функция за обновяване на визуалния вид на checkbox
+                function updateCheckboxVisual(element) {
+                    var checkboxBg = '" . esc_js( $checkbox_bg ) . "';
+                    var checkboxSelectedBg = '" . esc_js( $checkbox_selected_bg ) . "';
+                    
+                    // Премахваме визуалния избор от всички checkbox-ове
+                    $('.flexmior-variation-checkbox-item').each(function() {
+                        $(this).find('.flexmior-checkbox-check').hide();
+                        $(this).find('.flexmior-checkbox-wrapper').css('background', checkboxBg);
+                    });
+                    
+                    // Показваме визуалния избор на избрания
+                    if ($(element).hasClass('selected')) {
+                        $(element).find('.flexmior-checkbox-check').show();
+                        $(element).find('.flexmior-checkbox-wrapper').css('background', checkboxSelectedBg);
+                    }
+                }
+                
+                // Функция за обновяване на Add to Cart бутона
+                function updateAddToCartButton() {
+                    var selectedVariationId = $('.flexmior-variation-row.selected, .flexmior-variation-card.selected, .flexmior-variation-compact-item.selected, .flexmior-variation-grid-item.selected, .flexmior-variation-checkbox-item.selected').attr('data-variation-id');
+                    if (selectedVariationId) {
+                        $('#flexmior-selected-variation-id').val(selectedVariationId);
+                        $('.flexmior-custom-add-to-cart button.single_add_to_cart_button').prop('disabled', false).removeClass('disabled');
+                    } else {
+                        $('#flexmior-selected-variation-id').val('');
+                        $('.flexmior-custom-add-to-cart button.single_add_to_cart_button').prop('disabled', true).addClass('disabled');
+                    }
+                }
+                
+                // Table template
+                $(document).on('click', '.flexmior-variation-row.in-stock', function() {
+                    handleVariationClick(this);
+                    updateAddToCartButton();
+                });
+                
+                // Cards template
+                $(document).on('click', '.flexmior-variation-card.in-stock', function() {
+                    handleVariationClick(this);
+                    updateAddToCartButton();
+                });
+                
+                // Compact template
+                $(document).on('click', '.flexmior-variation-compact-item.in-stock', function() {
+                    handleVariationClick(this);
+                    updateAddToCartButton();
+                });
+                
+                // Grid template
+                $(document).on('click', '.flexmior-variation-grid-item.in-stock', function() {
+                    handleVariationClick(this);
+                    updateAddToCartButton();
+                });
+                
+                // Checkbox template
+                $(document).on('click', '.flexmior-variation-checkbox-item.in-stock', function(e) {
+                    e.preventDefault();
+                    handleVariationClick(this);
+                    updateAddToCartButton();
+                    updateCheckboxVisual(this);
+                });
+                
+                // Инициализираме бутона при зареждане
+                updateAddToCartButton();
+                
+                // Обновяваме визуалния вид на checkbox-овете
+                $('.flexmior-variation-checkbox-item.selected').each(function() {
+                    updateCheckboxVisual(this);
+                });
+            });
+        })(jQuery);
+        ";
+        
+        wp_add_inline_script( 'jquery', $js );
+    }
+    
+    /**
+     * Size Chart Shortcode
+     */
+    public function size_chart_shortcode( $atts ) {
+        $atts = shortcode_atts( array(
+            'id' => 0,
+        ), $atts, 'flexmior_size_chart' );
+        
+        $chart_id = absint( $atts['id'] );
+        if ( $chart_id <= 0 ) {
+            return '';
+        }
+        
+        global $wpdb;
+        $table_name = $wpdb->prefix . 'flexmior_size_charts';
+        $chart = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table_name} WHERE id = %d", $chart_id ) );
+        
+        if ( ! $chart ) {
+            return '';
+        }
+        
+        ob_start();
+        ?>
+        <div class="flexmior-size-chart-wrapper">
+            <?php if ( $chart->title ) : ?>
+                <h3 class="flexmior-size-chart-title"><?php echo esc_html( $chart->title ); ?></h3>
+            <?php endif; ?>
+            
+            <?php if ( $chart->image_id ) : ?>
+                <div class="flexmior-size-chart-image">
+                    <?php echo wp_get_attachment_image( $chart->image_id, 'large' ); ?>
+                </div>
+            <?php endif; ?>
+            
+            <?php if ( $chart->content ) : ?>
+                <div class="flexmior-size-chart-content">
+                    <?php echo wp_kses_post( $chart->content ); ?>
+                </div>
+            <?php endif; ?>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    /**
+     * Добавя Size Chart таб в продуктовата страница
+     */
+    public function add_size_chart_tab( $tabs ) {
+        global $product;
+        
+        if ( ! $product ) {
+            return $tabs;
+        }
+        
+        // Вземаме size chart с display_type = 'tab' който отговаря на продукта/категорията
+        $chart = $this->get_size_chart_for_product( $product, 'tab' );
+        
+        if ( $chart ) {
+            $tabs['flexmior_size_chart'] = array(
+                'title'    => esc_html( $chart->title ?: __( 'Size Chart', 'flexible-minimum-order' ) ),
+                'priority' => 25,
+                'callback' => array( $this, 'size_chart_tab_content' ),
+            );
+        }
+        
+        return $tabs;
+    }
+    
+    /**
+     * Връща size chart за конкретен продукт
+     */
+    private function get_size_chart_for_product( $product, $display_type = 'tab' ) {
+        if ( ! $product || ! is_a( $product, 'WC_Product' ) ) {
+            return null;
+        }
+        
+        global $wpdb;
+        $table_name = $wpdb->prefix . 'flexmior_size_charts';
+        $product_id = $product->get_id();
+        
+        // Вземаме всички charts с правилния display_type
+        $charts = $wpdb->get_results( $wpdb->prepare(
+            "SELECT * FROM {$table_name} WHERE display_type = %s ORDER BY id DESC",
+            $display_type
+        ) );
+        
+        if ( empty( $charts ) ) {
+            return null;
+        }
+        
+        // Проверяваме всеки chart дали отговаря на продукта
+        foreach ( $charts as $chart ) {
+            $matches = false;
+            
+            // Проверка за конкретни продукти (приоритет)
+            if ( ! empty( $chart->product_ids ) ) {
+                $product_ids = json_decode( $chart->product_ids, true );
+                if ( is_array( $product_ids ) && in_array( $product_id, $product_ids, true ) ) {
+                    $matches = true;
+                }
+            }
+            
+            // Проверка за категории (ако няма конкретни продукти или не са намерени)
+            if ( ! $matches && ! empty( $chart->category_ids ) ) {
+                $category_ids = json_decode( $chart->category_ids, true );
+                if ( is_array( $category_ids ) && ! empty( $category_ids ) ) {
+                    $product_categories = wp_get_post_terms( $product_id, 'product_cat', array( 'fields' => 'ids' ) );
+                    if ( ! empty( array_intersect( $category_ids, $product_categories ) ) ) {
+                        $matches = true;
+                    }
+                }
+            }
+            
+            // Ако няма нито категории, нито продукти - показва се на всички
+            if ( empty( $chart->category_ids ) && empty( $chart->product_ids ) ) {
+                $matches = true;
+            }
+            
+            if ( $matches ) {
+                return $chart;
+            }
+        }
+        
+        return null;
+    }
+    
+    /**
+     * Съдържание на Size Chart таб
+     */
+    public function size_chart_tab_content() {
+        global $product;
+        
+        if ( ! $product ) {
+            return;
+        }
+        
+        $chart = $this->get_size_chart_for_product( $product, 'tab' );
+        
+        if ( ! $chart ) {
+            return;
+        }
+        
+        ?>
+        <div class="flexmior-size-chart-wrapper">
+            <?php if ( $chart->image_id ) : ?>
+                <div class="flexmior-size-chart-image" style="margin-bottom: 20px;">
+                    <?php echo wp_get_attachment_image( $chart->image_id, 'large' ); ?>
+                </div>
+            <?php endif; ?>
+            
+            <?php if ( $chart->content ) : ?>
+                <div class="flexmior-size-chart-content">
+                    <?php echo wp_kses_post( $chart->content ); ?>
+                </div>
+            <?php endif; ?>
+        </div>
+        <?php
+    }
+    
+    /**
+     * Добавя popup HTML за size charts
+     */
+    public function size_chart_popup_html() {
+        if ( ! is_product() ) {
+            return;
+        }
+        
+        global $product;
+        
+        if ( ! $product ) {
+            return;
+        }
+        
+        $chart = $this->get_size_chart_for_product( $product, 'popup' );
+        
+        if ( ! $chart ) {
+            return;
+        }
+        
+        ?>
+        <div id="flexmior-size-chart-popup" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 999999; align-items: center; justify-content: center;">
+            <div style="background: #fff; max-width: 800px; max-height: 90vh; overflow-y: auto; padding: 30px; border-radius: 8px; position: relative; margin: 20px;">
+                <button id="flexmior-size-chart-close" style="position: absolute; top: 10px; right: 10px; background: #f0f0f0; border: none; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; font-size: 20px; line-height: 1;">&times;</button>
+                
+                <?php if ( $chart->title ) : ?>
+                    <h2 style="margin-top: 0;"><?php echo esc_html( $chart->title ); ?></h2>
+                <?php endif; ?>
+                
+                <?php if ( $chart->image_id ) : ?>
+                    <div class="flexmior-size-chart-image" style="margin-bottom: 20px;">
+                        <?php echo wp_get_attachment_image( $chart->image_id, 'large' ); ?>
+                    </div>
+                <?php endif; ?>
+                
+                <?php if ( $chart->content ) : ?>
+                    <div class="flexmior-size-chart-content">
+                        <?php echo wp_kses_post( $chart->content ); ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+        
+        <style>
+        .flexmior-size-chart-popup-trigger {
+            display: inline-block;
+            padding: 10px 20px;
+            background: #2271b1;
+            color: #fff;
+            text-decoration: none;
+            border-radius: 4px;
+            margin: 20px 0;
+        }
+        .flexmior-size-chart-popup-trigger:hover {
+            background: #135e96;
+            color: #fff;
+        }
+        </style>
+        
+        <script>
+        jQuery(document).ready(function($) {
+            // Добавяме бутон за отваряне на popup
+            $('.product_meta, .woocommerce-product-details__short-description').after('<a href="#" class="flexmior-size-chart-popup-trigger"><?php echo esc_js( __( 'View Size Chart', 'flexible-minimum-order' ) ); ?></a>');
+            
+            // Отваряне на popup
+            $('.flexmior-size-chart-popup-trigger').on('click', function(e) {
+                e.preventDefault();
+                $('#flexmior-size-chart-popup').fadeIn(300);
+            });
+            
+            // Затваряне на popup
+            $('#flexmior-size-chart-close, #flexmior-size-chart-popup').on('click', function(e) {
+                if (e.target === this || $(e.target).attr('id') === 'flexmior-size-chart-close') {
+                    $('#flexmior-size-chart-popup').fadeOut(300);
+                }
+            });
+        });
+        </script>
+        <?php
+    }
 }
 
 /**
@@ -2396,6 +4129,10 @@ function flexmior_activate() {
     
     // Създаваме таблица за checkout полета
     flexmior_create_checkout_fields_table();
+    
+    // Създаваме/обновяваме таблица за size charts
+    flexmior_create_size_charts_table();
+    flexmior_migrate_size_charts_table();
 }
 
 /**
@@ -2434,6 +4171,57 @@ function flexmior_create_redirects_table() {
 }
 
 /**
+ * Създава таблица за size charts
+ */
+function flexmior_create_size_charts_table() {
+    global $wpdb;
+    
+    $table_name = $wpdb->prefix . 'flexmior_size_charts';
+    $charset_collate = $wpdb->get_charset_collate();
+    
+    $sql = "CREATE TABLE IF NOT EXISTS $table_name (
+        id bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+        title varchar(255) NOT NULL,
+        content longtext,
+        image_id bigint(20) UNSIGNED DEFAULT NULL,
+        display_type varchar(20) NOT NULL DEFAULT 'tab',
+        category_ids text DEFAULT NULL,
+        product_ids text DEFAULT NULL,
+        created_at datetime DEFAULT CURRENT_TIMESTAMP,
+        updated_at datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY  (id)
+    ) $charset_collate;";
+    
+    require_once( ABSPATH . 'wp-admin/includes/upgrade.php' );
+    dbDelta( $sql );
+}
+
+/**
+ * Мигрира съществуващата таблица за size charts (добавя нови колони)
+ */
+function flexmior_migrate_size_charts_table() {
+    global $wpdb;
+    
+    $table_name = $wpdb->prefix . 'flexmior_size_charts';
+    
+    // Проверяваме дали таблицата съществува
+    if ( $wpdb->get_var( "SHOW TABLES LIKE '{$table_name}'" ) !== $table_name ) {
+        return;
+    }
+    
+    // Проверяваме дали колоните съществуват
+    $columns = $wpdb->get_col( "DESCRIBE {$table_name}" );
+    
+    if ( ! in_array( 'category_ids', $columns, true ) ) {
+        $wpdb->query( "ALTER TABLE {$table_name} ADD COLUMN category_ids text DEFAULT NULL" );
+    }
+    
+    if ( ! in_array( 'product_ids', $columns, true ) ) {
+        $wpdb->query( "ALTER TABLE {$table_name} ADD COLUMN product_ids text DEFAULT NULL" );
+    }
+}
+
+/**
  * Създава таблица за checkout полета
  */
 function flexmior_create_checkout_fields_table() {
@@ -2442,6 +4230,11 @@ function flexmior_create_checkout_fields_table() {
     $table_name = $wpdb->prefix . 'flexmior_checkout_fields';
     $charset_collate = $wpdb->get_charset_collate();
     
+    // Създаваме таблица за size charts
+    flexmior_create_size_charts_table();
+    flexmior_migrate_size_charts_table();
+    
+    $table_name = $wpdb->prefix . 'flexmior_checkout_fields';
     $sql = "CREATE TABLE IF NOT EXISTS $table_name (
         id bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
         field_key varchar(100) NOT NULL,

@@ -59,6 +59,7 @@ class FLEXMIOR_Settings_Page {
         add_action( 'wp_ajax_flexmior_toggle_default_field', array( $this, 'ajax_toggle_default_field' ) );
         add_action( 'wp_ajax_flexmior_toggle_default_field_required', array( $this, 'ajax_toggle_default_field_required' ) );
         add_action( 'wp_ajax_flexmior_reorder_default_fields', array( $this, 'ajax_reorder_default_fields' ) );
+        add_action( 'wp_ajax_flexmior_update_default_field', array( $this, 'ajax_update_default_field' ) );
     }
 
     /**
@@ -177,6 +178,42 @@ class FLEXMIOR_Settings_Page {
                 array( $this, 'checkout_field_editor_page_html' )
             );
         }
+
+        // Добавяме подменю "Price Variation" - само ако е активирано
+        if ( $this->is_feature_enabled( 'price_variation' ) ) {
+            add_submenu_page(
+                'flexible-minimum-order-settings',
+                esc_html__( 'Price Variation', 'flexible-minimum-order' ),
+                esc_html__( 'Price Variation', 'flexible-minimum-order' ),
+                'manage_options',
+                'flexmior-price-variation',
+                array( $this, 'price_variation_page_html' )
+            );
+        }
+        
+        // Добавяме подменю "Size Chart" - само ако е активирано
+        if ( $this->is_feature_enabled( 'size_chart' ) ) {
+            add_submenu_page(
+                'flexible-minimum-order-settings',
+                esc_html__( 'Size Chart', 'flexible-minimum-order' ),
+                esc_html__( 'Size Chart', 'flexible-minimum-order' ),
+                'manage_options',
+                'flexible-minimum-order-size-chart',
+                array( $this, 'size_chart_page_html' )
+            );
+        }
+        
+        // Добавяме подменю "Product Generator" - само ако е активирано
+        if ( $this->is_feature_enabled( 'product_generator' ) ) {
+            add_submenu_page(
+                'flexible-minimum-order-settings',
+                esc_html__( 'Product Generator', 'flexible-minimum-order' ),
+                esc_html__( 'Product Generator', 'flexible-minimum-order' ),
+                'manage_options',
+                'flexible-minimum-order-product-generator',
+                array( $this, 'product_generator_page_html' )
+            );
+        }
         
         // Добавяме подменю "About" (винаги видимо)
         add_submenu_page(
@@ -207,6 +244,12 @@ class FLEXMIOR_Settings_Page {
                 return (bool) get_option( 'flexmior_feature_redirect_enabled', 0 );
             case 'checkout_field_editor':
                 return (bool) get_option( 'flexmior_feature_checkout_field_editor_enabled', 0 );
+            case 'price_variation':
+                return (bool) get_option( 'flexmior_feature_price_variation_enabled', 0 );
+            case 'size_chart':
+                return (bool) get_option( 'flexmior_feature_size_chart_enabled', 0 );
+            case 'product_generator':
+                return (bool) get_option( 'flexmior_feature_product_generator_enabled', 0 );
             default:
                 return false;
         }
@@ -358,6 +401,9 @@ class FLEXMIOR_Settings_Page {
                 $url_transliteration_enabled = isset( $_POST['flexmior_feature_url_transliteration_enabled'] ) && $_POST['flexmior_feature_url_transliteration_enabled'] === '1' ? 1 : 0;
                 $redirect_enabled = isset( $_POST['flexmior_feature_redirect_enabled'] ) && $_POST['flexmior_feature_redirect_enabled'] === '1' ? 1 : 0;
                 $checkout_field_editor_enabled = isset( $_POST['flexmior_feature_checkout_field_editor_enabled'] ) && $_POST['flexmior_feature_checkout_field_editor_enabled'] === '1' ? 1 : 0;
+                $price_variation_enabled = isset( $_POST['flexmior_feature_price_variation_enabled'] ) && $_POST['flexmior_feature_price_variation_enabled'] === '1' ? 1 : 0;
+                $size_chart_enabled = isset( $_POST['flexmior_feature_size_chart_enabled'] ) && $_POST['flexmior_feature_size_chart_enabled'] === '1' ? 1 : 0;
+                $product_generator_enabled = isset( $_POST['flexmior_feature_product_generator_enabled'] ) && $_POST['flexmior_feature_product_generator_enabled'] === '1' ? 1 : 0;
                 
                 update_option( 'flexmior_feature_minimum_order_enabled', $minimum_order_enabled );
                 update_option( 'flexmior_feature_product_links_enabled', $product_links_enabled );
@@ -365,6 +411,9 @@ class FLEXMIOR_Settings_Page {
                 update_option( 'flexmior_feature_url_transliteration_enabled', $url_transliteration_enabled );
                 update_option( 'flexmior_feature_redirect_enabled', $redirect_enabled );
                 update_option( 'flexmior_feature_checkout_field_editor_enabled', $checkout_field_editor_enabled );
+                update_option( 'flexmior_feature_price_variation_enabled', $price_variation_enabled );
+                update_option( 'flexmior_feature_size_chart_enabled', $size_chart_enabled );
+                update_option( 'flexmior_feature_product_generator_enabled', $product_generator_enabled );
                 
                 echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Settings saved successfully! Please refresh the page to see the updated menu.', 'flexible-minimum-order' ) . '</p></div>';
                 
@@ -380,6 +429,9 @@ class FLEXMIOR_Settings_Page {
         $url_transliteration_enabled = get_option( 'flexmior_feature_url_transliteration_enabled', 0 );
         $redirect_enabled = get_option( 'flexmior_feature_redirect_enabled', 0 );
         $checkout_field_editor_enabled = get_option( 'flexmior_feature_checkout_field_editor_enabled', 0 );
+        $price_variation_enabled = get_option( 'flexmior_feature_price_variation_enabled', 0 );
+        $size_chart_enabled = get_option( 'flexmior_feature_size_chart_enabled', 0 );
+        $product_generator_enabled = get_option( 'flexmior_feature_product_generator_enabled', 0 );
         ?>
         <style>
         .fmo-feature-grid {
@@ -505,19 +557,22 @@ class FLEXMIOR_Settings_Page {
             box-shadow: 0 0 1px #46b450;
         }
         .fmo-status-badge {
-            padding: 4px 12px;
-            border-radius: 12px;
+            padding: 3px 8px;
+            border-radius: 3px;
             font-size: 11px;
-            font-weight: 600;
+            font-weight: 500;
             text-transform: uppercase;
+            letter-spacing: 0.3px;
         }
         .fmo-status-badge.enabled {
             background: #d4edda;
             color: #155724;
+            border: 1px solid #c3e6cb;
         }
         .fmo-status-badge.disabled {
             background: #f8d7da;
             color: #721c24;
+            border: 1px solid #f5c6cb;
         }
         .fmo-feature-card-square.coming-soon {
             opacity: 0.7;
@@ -537,6 +592,55 @@ class FLEXMIOR_Settings_Page {
         .fmo-coming-soon-icon {
             font-size: 24px;
             margin-bottom: 8px;
+        }
+        .fmo-field-card {
+            transition: all 0.2s ease;
+        }
+        .fmo-field-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(34, 113, 177, 0.15) !important;
+            border-color: #2271b1 !important;
+        }
+        .fmo-field-card:hover .dashicons-move {
+            opacity: 1 !important;
+            color: #2271b1 !important;
+        }
+        .fmo-field-card.ui-sortable-helper {
+            box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+            transform: rotate(2deg);
+            z-index: 1000;
+        }
+        .fmo-field-card.ui-sortable-placeholder {
+            background: #f0f9f4;
+            border: 2px dashed #46b450;
+            opacity: 0.5;
+            visibility: visible !important;
+        }
+        .toggle-default-field:hover,
+        .toggle-default-required:hover {
+            opacity: 0.9;
+            transform: translateY(-1px);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        }
+        .toggle-default-field:active,
+        .toggle-default-required:active {
+            transform: translateY(0);
+            opacity: 1;
+        }
+        @media (max-width: 768px) {
+            #default-fields-sortable {
+                grid-template-columns: 1fr !important;
+            }
+        }
+        @media (min-width: 769px) and (max-width: 1200px) {
+            #default-fields-sortable {
+                grid-template-columns: repeat(2, 1fr) !important;
+            }
+        }
+        @media (min-width: 1400px) {
+            #default-fields-sortable {
+                grid-template-columns: repeat(4, 1fr) !important;
+            }
         }
         .fmo-admin {
             width: 100% !important;
@@ -580,6 +684,8 @@ class FLEXMIOR_Settings_Page {
                         <p class="fmo-section-subtitle"><?php esc_html_e( 'Toggle features on or off. Disabled features will be hidden from the menu.', 'flexible-minimum-order' ); ?></p>
                         
                         <div class="fmo-feature-grid">
+                            <!-- Available Functions (with toggle) -->
+                            
                             <!-- Minimum Order Function -->
                             <div class="fmo-feature-card-square <?php echo $minimum_order_enabled ? 'active' : ''; ?>">
                                 <div class="fmo-feature-header">
@@ -694,6 +800,65 @@ class FLEXMIOR_Settings_Page {
                                 </div>
                             </div>
                             
+                            <!-- Price Variation -->
+                            <div class="fmo-feature-card-square <?php echo $price_variation_enabled ? 'active' : ''; ?>">
+                                <div class="fmo-feature-header">
+                                    <div class="fmo-feature-content">
+                                        <h3 class="fmo-feature-title"><?php esc_html_e( 'Price Variation', 'flexible-minimum-order' ); ?></h3>
+                                        <p class="fmo-feature-description"><?php esc_html_e( 'Display price variations for variable products in a clean, organized way. Show all available options with their prices in a single view to help customers choose.', 'flexible-minimum-order' ); ?></p>
+                                    </div>
+                                    <div class="fmo-feature-status">
+                                        <span class="fmo-status-badge <?php echo $price_variation_enabled ? 'enabled' : 'disabled'; ?>">
+                                            <?php echo $price_variation_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
+                                        </span>
+                                        <label class="fmo-toggle-switch">
+                                            <input type="checkbox" name="flexmior_feature_price_variation_enabled" value="1" <?php checked( $price_variation_enabled, 1 ); ?>>
+                                            <span class="fmo-toggle-slider"></span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Size Chart -->
+                            <div class="fmo-feature-card-square <?php echo $size_chart_enabled ? 'active' : ''; ?>">
+                                <div class="fmo-feature-header">
+                                    <div class="fmo-feature-content">
+                                        <h3 class="fmo-feature-title"><?php esc_html_e( 'Size Chart', 'flexible-minimum-order' ); ?></h3>
+                                        <p class="fmo-feature-description"><?php esc_html_e( 'Display size guide tables for products. Show size charts in product tabs, via shortcode, or as popup. Perfect for clothing, shoes, and accessories.', 'flexible-minimum-order' ); ?></p>
+                                    </div>
+                                    <div class="fmo-feature-status">
+                                        <span class="fmo-status-badge <?php echo $size_chart_enabled ? 'enabled' : 'disabled'; ?>">
+                                            <?php echo $size_chart_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
+                                        </span>
+                                        <label class="fmo-toggle-switch">
+                                            <input type="checkbox" name="flexmior_feature_size_chart_enabled" value="1" <?php checked( $size_chart_enabled, 1 ); ?>>
+                                            <span class="fmo-toggle-slider"></span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Product Generator -->
+                            <div class="fmo-feature-card-square <?php echo $product_generator_enabled ? 'active' : ''; ?>">
+                                <div class="fmo-feature-header">
+                                    <div class="fmo-feature-content">
+                                        <h3 class="fmo-feature-title"><?php esc_html_e( 'Product Generator', 'flexible-minimum-order' ); ?></h3>
+                                        <p class="fmo-feature-description"><?php esc_html_e( 'Generate test products for your store. Create multiple products with categories, tags, prices, and descriptions. Perfect for testing and development.', 'flexible-minimum-order' ); ?></p>
+                                    </div>
+                                    <div class="fmo-feature-status">
+                                        <span class="fmo-status-badge <?php echo $product_generator_enabled ? 'enabled' : 'disabled'; ?>">
+                                            <?php echo $product_generator_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
+                                        </span>
+                                        <label class="fmo-toggle-switch">
+                                            <input type="checkbox" name="flexmior_feature_product_generator_enabled" value="1" <?php checked( $product_generator_enabled, 1 ); ?>>
+                                            <span class="fmo-toggle-slider"></span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Coming Soon Functions -->
+                            
                             <!-- Advent Calendar - Coming Soon -->
                             <div class="fmo-feature-card-square coming-soon">
                                 <div class="fmo-feature-header">
@@ -748,22 +913,6 @@ class FLEXMIOR_Settings_Page {
                                     <div class="fmo-feature-content">
                                         <h3 class="fmo-feature-title"><?php esc_html_e( 'Abandoned Cart', 'flexible-minimum-order' ); ?></h3>
                                         <p class="fmo-feature-description"><?php esc_html_e( 'Recover abandoned carts with automated email reminders. Track cart abandonment rates and send personalized recovery emails to increase conversions.', 'flexible-minimum-order' ); ?></p>
-                                    </div>
-                                    <div class="fmo-feature-status">
-                                        <div class="fmo-coming-soon-icon">🚧</div>
-                                        <span class="fmo-status-badge coming-soon">
-                                            <?php esc_html_e( 'Coming Soon', 'flexible-minimum-order' ); ?>
-                                        </span>
-                                    </div>
-                                </div>
-                            </div>
-                            
-                            <!-- Price Variation - Coming Soon -->
-                            <div class="fmo-feature-card-square coming-soon">
-                                <div class="fmo-feature-header">
-                                    <div class="fmo-feature-content">
-                                        <h3 class="fmo-feature-title"><?php esc_html_e( 'Price Variation', 'flexible-minimum-order' ); ?></h3>
-                                        <p class="fmo-feature-description"><?php esc_html_e( 'Display price variations for variable products in a clean, organized way. Show all available options with their prices in a single view to help customers choose.', 'flexible-minimum-order' ); ?></p>
                                     </div>
                                     <div class="fmo-feature-status">
                                         <div class="fmo-coming-soon-icon">🚧</div>
@@ -1592,13 +1741,23 @@ class FLEXMIOR_Settings_Page {
                     $unslashed_products = wp_unslash( $_POST['flexmior_auto_add_products'] );
                     foreach ( $unslashed_products as $product_data ) {
                         $product_id = isset( $product_data['product_id'] ) ? intval( $product_data['product_id'] ) : 0;
-                        if ( $product_id <= 0 ) {
-                            continue;
-                        }
-
+                        
+                        // Ако product_id е 0 или -1, това е "Discount Only" (без продукт)
+                        // Ако product_id > 0, това е нормален продукт
+                        // Пропускаме само ако няма threshold или discount_value
                         $threshold = isset( $product_data['threshold'] ) && $product_data['threshold'] !== '' ? (float) sanitize_text_field( $product_data['threshold'] ) : 0;
                         $discount_type = isset( $product_data['discount_type'] ) ? sanitize_text_field( $product_data['discount_type'] ) : 'percent';
                         $discount_value = isset( $product_data['discount_value'] ) && $product_data['discount_value'] !== '' ? (float) sanitize_text_field( $product_data['discount_value'] ) : 0;
+
+                        // За "Discount Only" (product_id = 0), трябва да има threshold и discount_value
+                        if ( $product_id === 0 && ( $threshold <= 0 || $discount_value <= 0 ) ) {
+                            continue;
+                        }
+                        
+                        // За нормални продукти, трябва да има product_id и threshold
+                        if ( $product_id > 0 && $threshold <= 0 ) {
+                            continue;
+                        }
 
                         // Валидираме discount_type
                         if ( ! in_array( $discount_type, array( 'percent', 'fixed', 'price' ), true ) ) {
@@ -1606,7 +1765,7 @@ class FLEXMIOR_Settings_Page {
                         }
 
                         $auto_add_products[] = array(
-                            'product_id'    => $product_id,
+                            'product_id'    => $product_id, // 0 = Discount Only, >0 = Product ID
                             'threshold'     => $threshold,
                             'discount_type' => $discount_type,
                             'discount_value' => $discount_value,
@@ -1731,7 +1890,7 @@ class FLEXMIOR_Settings_Page {
                                                 <tr class="fmo-product-row" data-index="<?php echo esc_attr( $index ); ?>">
                                                     <td>
                                                         <select name="flexmior_auto_add_products[<?php echo esc_attr( $index ); ?>][product_id]" class="fmo-select fmo-product-select" required>
-                                                            <option value="0"><?php esc_html_e( '-- Select Product --', 'flexible-minimum-order' ); ?></option>
+                                                            <option value="0" <?php selected( $product_data['product_id'], 0 ); ?>><?php esc_html_e( '-- Discount Only (No Product) --', 'flexible-minimum-order' ); ?></option>
                                                             <?php
                                                             foreach ( $products as $product ) {
                                                                 // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- selected() already returns escaped HTML
@@ -1764,7 +1923,7 @@ class FLEXMIOR_Settings_Page {
                                             <tr class="fmo-product-row" data-index="0">
                                                 <td>
                                                     <select name="flexmior_auto_add_products[0][product_id]" class="fmo-select fmo-product-select" required>
-                                                        <option value="0"><?php esc_html_e( '-- Select Product --', 'flexible-minimum-order' ); ?></option>
+                                                        <option value="0"><?php esc_html_e( '-- Discount Only (No Product) --', 'flexible-minimum-order' ); ?></option>
                                                         <?php
                                                         foreach ( $products as $product ) {
                                                             echo '<option value="' . esc_attr( $product->get_id() ) . '">' . esc_html( $product->get_name() ) . ' (ID: ' . esc_html( $product->get_id() ) . ')</option>';
@@ -1794,11 +1953,15 @@ class FLEXMIOR_Settings_Page {
                                 </table>
                                 <button type="button" id="fmo-add-product-row" class="button button-secondary" style="margin-top: 10px;"><?php esc_html_e( '+ Add Product', 'flexible-minimum-order' ); ?></button>
                                 <p class="fmo-field-description" style="margin-top: 10px;">
-                                    <?php esc_html_e( 'Configure multiple products to be automatically added at different cart amounts. Each product can have its own threshold and discount settings.', 'flexible-minimum-order' ); ?><br>
+                                    <?php esc_html_e( 'Configure multiple products to be automatically added at different cart amounts, or apply discounts only without adding products. Each row can have its own threshold and discount settings.', 'flexible-minimum-order' ); ?><br>
+                                    <strong><?php esc_html_e( 'Product Options:', 'flexible-minimum-order' ); ?></strong><br>
+                                    • <?php esc_html_e( 'Discount Only (No Product): Apply a discount to the entire cart when threshold is reached, without adding any product.', 'flexible-minimum-order' ); ?><br>
+                                    • <?php esc_html_e( 'Select Product: Automatically add a specific product to cart when threshold is reached.', 'flexible-minimum-order' ); ?><br>
                                     <strong><?php esc_html_e( 'Discount Types:', 'flexible-minimum-order' ); ?></strong><br>
                                     • <?php esc_html_e( 'Percentage: Apply a percentage discount (e.g., 10 for 10%)', 'flexible-minimum-order' ); ?><br>
                                     • <?php esc_html_e( 'Fixed Amount: Apply a fixed discount amount (e.g., 5.00)', 'flexible-minimum-order' ); ?><br>
-                                    • <?php esc_html_e( 'Set Price: Set a specific price for the product (e.g., 20.00)', 'flexible-minimum-order' ); ?>
+                                    • <?php esc_html_e( 'Set Price: Set a specific price for the product (e.g., 20.00) - Only for products, not for Discount Only', 'flexible-minimum-order' ); ?><br>
+                                    <strong><?php esc_html_e( 'Note:', 'flexible-minimum-order' ); ?></strong> <?php esc_html_e( 'You can remove all rows if you want to disable automatic additions temporarily while keeping the feature enabled.', 'flexible-minimum-order' ); ?>
                                 </p>
                             </div>
                         </div>
@@ -2925,12 +3088,19 @@ class FLEXMIOR_Settings_Page {
             $default_fields_priority = array();
         }
         
+        // Вземаме настройките за custom label, placeholder, description на стандартните полета
+        $default_fields_custom = get_option( 'flexmior_default_fields_custom', array() );
+        if ( ! is_array( $default_fields_custom ) ) {
+            $default_fields_custom = array();
+        }
+        
         wp_send_json_success( array( 
             'fields' => $custom_fields,
             'default_fields' => $default_fields,
             'hidden_default_fields' => array_values( $hidden_default_fields ), // Уверяваме се, че е индексиран масив
             'default_fields_required' => $default_fields_required,
-            'default_fields_priority' => $default_fields_priority
+            'default_fields_priority' => $default_fields_priority,
+            'default_fields_custom' => $default_fields_custom
         ) );
     }
 
@@ -3102,6 +3272,58 @@ class FLEXMIOR_Settings_Page {
         update_option( 'flexmior_default_fields_priority', $priorities );
         
         wp_send_json_success( array( 'message' => __( 'Fields reordered successfully.', 'flexible-minimum-order' ) ) );
+    }
+
+    /**
+     * AJAX: Обновява default поле (label, placeholder, description)
+     */
+    public function ajax_update_default_field() {
+        check_ajax_referer( 'flexmior_checkout_fields_nonce', 'nonce' );
+        
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( array( 'message' => __( 'Insufficient permissions.', 'flexible-minimum-order' ) ) );
+        }
+
+        $field_key = isset( $_POST['field_key'] ) ? sanitize_text_field( wp_unslash( $_POST['field_key'] ) ) : '';
+        
+        if ( empty( $field_key ) ) {
+            wp_send_json_error( array( 'message' => __( 'Invalid field key.', 'flexible-minimum-order' ) ) );
+        }
+
+        $field_label = isset( $_POST['field_label'] ) ? sanitize_text_field( wp_unslash( $_POST['field_label'] ) ) : '';
+        $field_placeholder = isset( $_POST['field_placeholder'] ) ? sanitize_text_field( wp_unslash( $_POST['field_placeholder'] ) ) : '';
+        $field_description = isset( $_POST['field_description'] ) ? sanitize_textarea_field( wp_unslash( $_POST['field_description'] ) ) : '';
+
+        // Вземаме съществуващите настройки
+        $default_fields_custom = get_option( 'flexmior_default_fields_custom', array() );
+        
+        if ( ! is_array( $default_fields_custom ) ) {
+            $default_fields_custom = array();
+        }
+
+        // Обновяваме настройките за полето
+        if ( ! isset( $default_fields_custom[ $field_key ] ) ) {
+            $default_fields_custom[ $field_key ] = array();
+        }
+
+        if ( ! empty( $field_label ) ) {
+            $default_fields_custom[ $field_key ]['label'] = $field_label;
+        }
+        
+        if ( isset( $_POST['field_placeholder'] ) ) {
+            $default_fields_custom[ $field_key ]['placeholder'] = $field_placeholder;
+        }
+        
+        if ( isset( $_POST['field_description'] ) ) {
+            $default_fields_custom[ $field_key ]['description'] = $field_description;
+        }
+
+        update_option( 'flexmior_default_fields_custom', $default_fields_custom );
+        
+        wp_send_json_success( array( 
+            'message' => __( 'Field updated successfully.', 'flexible-minimum-order' ),
+            'field_key' => $field_key
+        ) );
     }
 
     /**
@@ -3988,7 +4210,8 @@ class FLEXMIOR_Settings_Page {
                                 response.data.default_fields || [],
                                 response.data.hidden_default_fields || [],
                                 response.data.default_fields_required || {},
-                                response.data.default_fields_priority || {}
+                                response.data.default_fields_priority || {},
+                                response.data.default_fields_custom || {}
                             );
                         } else {
                             $('#flexmior-fields-list').html('<div style="text-align: center; padding: 40px; color: #999;"><p><?php echo esc_js( __( 'No fields found.', 'flexible-minimum-order' ) ); ?></p></div>');
@@ -4001,8 +4224,9 @@ class FLEXMIOR_Settings_Page {
             }
             
             // Показване на полета
-            function displayFields(customFields, defaultFields, hiddenDefaultFields, defaultFieldsRequired, defaultFieldsPriority) {
+            function displayFields(customFields, defaultFields, hiddenDefaultFields, defaultFieldsRequired, defaultFieldsPriority, defaultFieldsCustom) {
                 var html = '';
+                defaultFieldsCustom = defaultFieldsCustom || {};
                 
                 // Показваме стандартните полета
                 if (defaultFields && defaultFields.length > 0) {
@@ -4013,45 +4237,166 @@ class FLEXMIOR_Settings_Page {
                         return priorityA - priorityB;
                     });
                     
-                    html += '<div style="margin-bottom: 30px;">';
-                    html += '<h3 style="font-size: 18px; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 2px solid #e5e7eb;"><?php echo esc_js( __( 'Default WooCommerce Fields', 'flexible-minimum-order' ) ); ?></h3>';
-                    html += '<table class="wp-list-table widefat fixed striped" id="default-fields-sortable" style="margin-top: 0;"><thead><tr>';
-                    html += '<th style="width: 30px;"><?php echo esc_js( __( 'Order', 'flexible-minimum-order' ) ); ?></th>';
-                    html += '<th style="width: 20%;"><?php echo esc_js( __( 'Label', 'flexible-minimum-order' ) ); ?></th>';
-                    html += '<th style="width: 15%;"><?php echo esc_js( __( 'Key', 'flexible-minimum-order' ) ); ?></th>';
-                    html += '<th style="width: 8%;"><?php echo esc_js( __( 'Type', 'flexible-minimum-order' ) ); ?></th>';
-                    html += '<th style="width: 8%;"><?php echo esc_js( __( 'Position', 'flexible-minimum-order' ) ); ?></th>';
-                    html += '<th style="width: 8%;"><?php echo esc_js( __( 'Required', 'flexible-minimum-order' ) ); ?></th>';
-                    html += '<th style="width: 8%;"><?php echo esc_js( __( 'Status', 'flexible-minimum-order' ) ); ?></th>';
-                    html += '<th style="width: 23%;"><?php echo esc_js( __( 'Actions', 'flexible-minimum-order' ) ); ?></th>';
-                    html += '</tr></thead><tbody>';
+                    // Групираме полетата по позиция
+                    var fieldsByPosition = {
+                        'billing': [],
+                        'shipping': [],
+                        'order': []
+                    };
                     
                     defaultFields.forEach(function(field) {
+                        if (fieldsByPosition[field.field_position]) {
+                            fieldsByPosition[field.field_position].push(field);
+                        }
+                    });
+                    
+                    html += '<div class="fmo-card" style="margin-bottom: 20px; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">';
+                    html += '<div style="background: #2271b1; padding: 14px 20px; border-bottom: 1px solid #e5e7eb;">';
+                    html += '<div style="display: flex; align-items: center; justify-content: space-between;">';
+                    html += '<h3 style="margin: 0; font-size: 15px; font-weight: 600; color: #fff; display: flex; align-items: center; gap: 10px;">';
+                    html += '<span class="dashicons dashicons-admin-settings" style="font-size: 18px; width: 18px; height: 18px;"></span>';
+                    html += '<?php echo esc_js( __( 'Default WooCommerce Fields', 'flexible-minimum-order' ) ); ?>';
+                    html += '</h3>';
+                    html += '<span style="font-size: 13px; font-weight: 500; color: rgba(255,255,255,0.9); background: rgba(255,255,255,0.15); padding: 4px 10px; border-radius: 12px;">' + defaultFields.length + ' <?php echo esc_js( __( 'fields', 'flexible-minimum-order' ) ); ?></span>';
+                    html += '</div>';
+                    html += '</div>';
+                    
+                    // Показваме всяка позиция отделно
+                    var positionLabels = {
+                        'billing': { label: '<?php echo esc_js( __( 'Billing Fields', 'flexible-minimum-order' ) ); ?>', icon: 'dashicons-admin-users', color: '#1976d2', bg: '#e3f2fd' },
+                        'shipping': { label: '<?php echo esc_js( __( 'Shipping Fields', 'flexible-minimum-order' ) ); ?>', icon: 'dashicons-cart', color: '#388e3c', bg: '#e8f5e9' },
+                        'order': { label: '<?php echo esc_js( __( 'Order Fields', 'flexible-minimum-order' ) ); ?>', icon: 'dashicons-clipboard', color: '#f57c00', bg: '#fff3e0' }
+                    };
+                    
+                    Object.keys(fieldsByPosition).forEach(function(position) {
+                        var positionFields = fieldsByPosition[position];
+                        if (positionFields.length === 0) return;
+                        
+                        var posInfo = positionLabels[position] || { label: position, icon: 'dashicons-admin-generic', color: '#757575', bg: '#f5f5f5' };
+                        
+                        html += '<div style="margin-bottom: 30px; padding: 0 20px 20px 20px;">';
+                        html += '<div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 2px solid ' + posInfo.color + ';">';
+                        html += '<span class="dashicons ' + posInfo.icon + '" style="font-size: 20px; width: 20px; height: 20px; color: ' + posInfo.color + ';"></span>';
+                        html += '<h4 style="margin: 0; font-size: 14px; font-weight: 600; color: #1d2327;">' + posInfo.label + '</h4>';
+                        html += '<span style="margin-left: auto; font-size: 12px; color: #646970; background: ' + posInfo.bg + '; padding: 2px 8px; border-radius: 10px;">' + positionFields.length + '</span>';
+                        html += '</div>';
+                        html += '<div class="fmo-fields-group fmo-fields-group-' + position + '" data-position="' + position + '" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px;">';
+                        
+                        positionFields.forEach(function(field, index) {
                         var isHidden = hiddenDefaultFields.indexOf(field.field_key) !== -1;
                         var statusClass = isHidden ? 'disabled' : 'enabled';
                         var statusText = isHidden ? '<?php echo esc_js( __( 'Hidden', 'flexible-minimum-order' ) ); ?>' : '<?php echo esc_js( __( 'Visible', 'flexible-minimum-order' ) ); ?>';
                         
                         // Проверяваме required статуса (ако е променен, използваме новата стойност)
                         var isRequired = defaultFieldsRequired[field.field_key] !== undefined ? defaultFieldsRequired[field.field_key] == 1 : field.field_required == 1;
-                        var requiredText = isRequired ? '<?php echo esc_js( __( 'Yes', 'flexible-minimum-order' ) ); ?>' : '<?php echo esc_js( __( 'No', 'flexible-minimum-order' ) ); ?>';
-                        var requiredBadge = isRequired ? '<span style="color: #dc3545; margin-left: 5px;">*</span>' : '';
                         
-                        html += '<tr data-field-key="' + escapeHtml(field.field_key) + '" style="' + (isHidden ? 'opacity: 0.6;' : '') + '">';
-                        html += '<td style="cursor: move; user-select: none;"><span class="dashicons dashicons-move"></span></td>';
-                        html += '<td><strong>' + escapeHtml(field.field_label) + requiredBadge + '</strong></td>';
-                        html += '<td><code>' + escapeHtml(field.field_key) + '</code></td>';
-                        html += '<td>' + escapeHtml(field.field_type) + '</td>';
-                        html += '<td>' + escapeHtml(field.field_position) + '</td>';
-                        html += '<td>' + requiredText + '</td>';
-                        html += '<td><span class="fmo-status-badge ' + statusClass + '">' + statusText + '</span></td>';
-                        html += '<td style="white-space: nowrap;">';
-                        html += '<button type="button" class="button button-small toggle-default-field" data-field-key="' + escapeHtml(field.field_key) + '" data-hidden="' + (isHidden ? '1' : '0') + '" style="margin-right: 5px; margin-bottom: 5px;">' + (isHidden ? '<?php echo esc_js( __( 'Show', 'flexible-minimum-order' ) ); ?>' : '<?php echo esc_js( __( 'Hide', 'flexible-minimum-order' ) ); ?>') + '</button>';
-                        html += '<button type="button" class="button button-small toggle-default-required" data-field-key="' + escapeHtml(field.field_key) + '" data-required="' + (isRequired ? '1' : '0') + '" style="margin-right: 5px; margin-bottom: 5px;">' + (isRequired ? '<?php echo esc_js( __( 'Not Required', 'flexible-minimum-order' ) ); ?>' : '<?php echo esc_js( __( 'Required', 'flexible-minimum-order' ) ); ?>') + '</button>';
-                        html += '</td>';
-                        html += '</tr>';
+                        // Икони за различните типове
+                        var typeIcons = {
+                            'text': 'dashicons-editor-textcolor',
+                            'email': 'dashicons-email',
+                            'tel': 'dashicons-phone',
+                            'textarea': 'dashicons-editor-paragraph',
+                            'select': 'dashicons-arrow-down-alt2',
+                            'radio': 'dashicons-marker',
+                            'checkbox': 'dashicons-yes-alt',
+                            'country': 'dashicons-admin-site',
+                            'state': 'dashicons-location',
+                            'date': 'dashicons-calendar-alt'
+                        };
+                        var typeIcon = typeIcons[field.field_type] || 'dashicons-admin-generic';
+                        
+                        // Цветове за позициите
+                        var positionColors = {
+                            'billing': { bg: '#e3f2fd', color: '#1976d2', icon: 'dashicons-admin-users' },
+                            'shipping': { bg: '#e8f5e9', color: '#388e3c', icon: 'dashicons-cart' },
+                            'order': { bg: '#fff3e0', color: '#f57c00', icon: 'dashicons-clipboard' }
+                        };
+                        var posColor = positionColors[field.field_position] || { bg: '#f5f5f5', color: '#757575', icon: 'dashicons-admin-generic' };
+                        
+                        var cardOpacity = isHidden ? '0.7' : '1';
+                        var cardBorder = isHidden ? '1px dashed #e5e7eb' : '1px solid #e5e7eb';
+                        var cardBg = isHidden ? '#fafafa' : '#fff';
+                        
+                        html += '<div data-field-key="' + escapeHtml(field.field_key) + '" class="fmo-field-card" style="background: ' + cardBg + '; border: ' + cardBorder + '; border-radius: 8px; padding: 16px; transition: all 0.2s ease; cursor: move; position: relative; opacity: ' + cardOpacity + '; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">';
+                        
+                        // Hidden badge
+                        if (isHidden) {
+                            html += '<div style="position: absolute; top: -8px; right: 12px; background: #646970; color: #fff; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;"><?php echo esc_js( __( 'Hidden', 'flexible-minimum-order' ) ); ?></div>';
+                        }
+                        
+                        // Drag handle
+                        html += '<div style="position: absolute; top: 12px; right: 12px; cursor: move; color: #646970; opacity: 0.5; transition: opacity 0.2s;">';
+                        html += '<span class="dashicons dashicons-move" style="font-size: 18px; width: 18px; height: 18px;"></span>';
+                        html += '</div>';
+                        
+                        // Header с label и required badge
+                        var displayLabel = (defaultFieldsCustom[field.field_key] && defaultFieldsCustom[field.field_key].label) ? defaultFieldsCustom[field.field_key].label : field.field_label;
+                        html += '<div style="display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; padding-right: 30px;">';
+                        html += '<div style="flex: 1;">';
+                        html += '<div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">';
+                        html += '<span class="dashicons ' + typeIcon + '" style="font-size: 20px; width: 20px; height: 20px; color: #2271b1;"></span>';
+                        html += '<h4 style="margin: 0; font-size: 14px; font-weight: 600; color: #1d2327; line-height: 1.4;">' + escapeHtml(displayLabel) + '</h4>';
+                        if (isRequired) {
+                            html += '<span style="display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; background: #f8d7da; color: #721c24; border-radius: 50%; font-size: 11px; font-weight: 700; flex-shrink: 0;">*</span>';
+                        }
+                        html += '</div>';
+                        html += '<code style="display: block; background: #f8f9fa; padding: 4px 8px; border-radius: 4px; font-size: 11px; color: #646970; font-family: \'Monaco\', \'Menlo\', monospace; border: 1px solid #e5e7eb; margin-top: 6px; word-break: break-all;">' + escapeHtml(field.field_key) + '</code>';
+                        html += '</div>';
+                        html += '</div>';
+                        
+                        // Meta информация в grid
+                        html += '<div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px;">';
+                        
+                        // Type
+                        html += '<div style="display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: #f8f9fa; border-radius: 4px; border: 1px solid #e5e7eb;">';
+                        html += '<span style="font-size: 11px; color: #646970; font-weight: 500; text-transform: uppercase; letter-spacing: 0.3px;"><?php echo esc_js( __( 'Type', 'flexible-minimum-order' ) ); ?>:</span>';
+                        html += '<span style="font-size: 12px; color: #1d2327; font-weight: 600; margin-left: auto; text-transform: capitalize;">' + escapeHtml(field.field_type) + '</span>';
+                        html += '</div>';
+                        
+                        // Position
+                        html += '<div style="display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: ' + posColor.bg + '; border-radius: 4px; border: 1px solid ' + posColor.color + ';">';
+                        html += '<span class="dashicons ' + posColor.icon + '" style="font-size: 14px; width: 14px; height: 14px; color: ' + posColor.color + ';"></span>';
+                        html += '<span style="font-size: 12px; color: ' + posColor.color + '; font-weight: 600; text-transform: capitalize;">' + escapeHtml(field.field_position) + '</span>';
+                        html += '</div>';
+                        
+                        html += '</div>';
+                        
+                        // Status и Required в един ред
+                        html += '<div style="display: flex; gap: 8px; margin-bottom: 14px;">';
+                        html += '<div style="flex: 1; display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: #f8f9fa; border-radius: 4px; border: 1px solid #e5e7eb;">';
+                        html += '<span style="width: 8px; height: 8px; border-radius: 50%; background: ' + (isRequired ? '#46b450' : '#e5e7eb') + ';"></span>';
+                        html += '<span style="font-size: 11px; color: #646970; font-weight: 500;"><?php echo esc_js( __( 'Required', 'flexible-minimum-order' ) ); ?>:</span>';
+                        html += '<span style="font-size: 12px; color: #1d2327; font-weight: 600; margin-left: auto;">' + (isRequired ? '<?php echo esc_js( __( 'Yes', 'flexible-minimum-order' ) ); ?>' : '<?php echo esc_js( __( 'No', 'flexible-minimum-order' ) ); ?>') + '</span>';
+                        html += '</div>';
+                        html += '<div style="flex: 1;">';
+                        html += '<span class="fmo-status-badge ' + statusClass + '" style="display: inline-block; width: 100%; text-align: center;">' + statusText + '</span>';
+                        html += '</div>';
+                        html += '</div>';
+                        
+                        // Action buttons
+                        var customLabel = (defaultFieldsCustom[field.field_key] && defaultFieldsCustom[field.field_key].label) ? defaultFieldsCustom[field.field_key].label : field.field_label;
+                        html += '<div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;">';
+                        html += '<button type="button" class="button button-small edit-default-field" data-field-key="' + escapeHtml(field.field_key) + '" data-field-label="' + escapeHtml(customLabel) + '" data-field-placeholder="' + escapeHtml((defaultFieldsCustom[field.field_key] && defaultFieldsCustom[field.field_key].placeholder) || field.field_placeholder || '') + '" data-field-description="' + escapeHtml((defaultFieldsCustom[field.field_key] && defaultFieldsCustom[field.field_key].description) || field.field_description || '') + '" style="padding: 6px 10px; height: auto; line-height: 1.3; font-size: 11px; border-radius: 4px; border: 1px solid #646970; background: #fff; color: #646970; transition: all 0.2s; font-weight: 500; cursor: pointer;">';
+                        html += '<span class="dashicons dashicons-edit" style="font-size: 13px; width: 13px; height: 13px; vertical-align: middle; margin-right: 3px;"></span>';
+                        html += '<?php echo esc_js( __( 'Edit', 'flexible-minimum-order' ) ); ?>';
+                        html += '</button>';
+                        html += '<button type="button" class="button button-small toggle-default-field" data-field-key="' + escapeHtml(field.field_key) + '" data-hidden="' + (isHidden ? '1' : '0') + '" style="padding: 6px 10px; height: auto; line-height: 1.3; font-size: 11px; border-radius: 4px; border: 1px solid ' + (isHidden ? '#46b450' : '#2271b1') + '; background: ' + (isHidden ? '#46b450' : '#fff') + '; color: ' + (isHidden ? '#fff' : '#2271b1') + '; transition: all 0.2s; font-weight: 500; cursor: pointer;">';
+                        html += '<span class="dashicons ' + (isHidden ? 'dashicons-visibility' : 'dashicons-hidden') + '" style="font-size: 13px; width: 13px; height: 13px; vertical-align: middle; margin-right: 3px;"></span>';
+                        html += (isHidden ? '<?php echo esc_js( __( 'Show', 'flexible-minimum-order' ) ); ?>' : '<?php echo esc_js( __( 'Hide', 'flexible-minimum-order' ) ); ?>');
+                        html += '</button>';
+                        html += '<button type="button" class="button button-small toggle-default-required" data-field-key="' + escapeHtml(field.field_key) + '" data-required="' + (isRequired ? '1' : '0') + '" style="padding: 6px 10px; height: auto; line-height: 1.3; font-size: 11px; border-radius: 4px; border: 1px solid ' + (isRequired ? '#2271b1' : '#46b450') + '; background: ' + (isRequired ? '#fff' : '#46b450') + '; color: ' + (isRequired ? '#2271b1' : '#fff') + '; transition: all 0.2s; font-weight: 500; cursor: pointer;">';
+                        html += '<span class="dashicons ' + (isRequired ? 'dashicons-dismiss' : 'dashicons-yes-alt') + '" style="font-size: 13px; width: 13px; height: 13px; vertical-align: middle; margin-right: 3px;"></span>';
+                        html += (isRequired ? '<?php echo esc_js( __( 'Not Req', 'flexible-minimum-order' ) ); ?>' : '<?php echo esc_js( __( 'Required', 'flexible-minimum-order' ) ); ?>');
+                        html += '</button>';
+                        html += '</div>';
+                        
+                        html += '</div>';
+                        });
+                        
+                        html += '</div>';
+                        html += '</div>';
                     });
                     
-                    html += '</tbody></table>';
                     html += '</div>';
                 }
                 
@@ -4112,40 +4457,46 @@ class FLEXMIOR_Settings_Page {
                         }
                     }
                     
-                    // Инициализиране на sortable за стандартните полета (СЛЕД като HTML-ът е вмъкнат)
-                    var $defaultTable = $('#default-fields-sortable');
-                    if ($defaultTable.length && $.fn.sortable) {
-                        var $defaultTbody = $defaultTable.find('tbody');
+                    // Инициализиране на sortable за стандартните полета (групи)
+                    $('.fmo-fields-group').each(function() {
+                        var $group = $(this);
+                        var position = $group.data('position');
                         
                         // Премахваме старата инициализация ако съществува
-                        if ($defaultTbody.hasClass('ui-sortable')) {
-                            $defaultTbody.sortable('destroy');
+                        if ($group.hasClass('ui-sortable')) {
+                            $group.sortable('destroy');
                         }
                         
-                        $defaultTbody.sortable({
-                            handle: 'td:first-child',
-                            axis: 'y',
+                        $group.sortable({
+                            items: '.fmo-field-card',
+                            handle: '.fmo-field-card',
                             cursor: 'move',
-                            opacity: 0.6,
+                            opacity: 0.7,
                             tolerance: 'pointer',
                             helper: 'clone',
+                            placeholder: 'fmo-field-card ui-sortable-placeholder',
+                            forcePlaceholderSize: true,
+                            connectWith: '.fmo-fields-group',
                             update: function(event, ui) {
-                                var fieldKeys = [];
-                                $defaultTbody.find('tr').each(function() {
-                                    var fieldKey = $(this).data('field-key');
-                                    if (fieldKey) {
-                                        fieldKeys.push(fieldKey);
-                                    }
+                                // Събираме всички field keys от всички групи
+                                var allFieldKeys = [];
+                                $('.fmo-fields-group').each(function() {
+                                    $(this).find('.fmo-field-card').each(function() {
+                                        var fieldKey = $(this).data('field-key');
+                                        if (fieldKey) {
+                                            allFieldKeys.push(fieldKey);
+                                        }
+                                    });
                                 });
                                 
-                                if (fieldKeys.length > 0) {
+                                if (allFieldKeys.length > 0) {
                                     $.ajax({
                                         url: ajaxurl,
                                         type: 'POST',
                                         data: {
                                             action: 'flexmior_reorder_default_fields',
                                             nonce: fieldsNonce,
-                                            fields: fieldKeys
+                                            fields: allFieldKeys
                                         },
                                         success: function(response) {
                                             if (response.success) {
@@ -4160,14 +4511,9 @@ class FLEXMIOR_Settings_Page {
                                 }
                             }
                         });
-                        
-                        console.log('Sortable инициализиран за стандартни полета');
-                    } else {
-                        console.log('Не може да се инициализира sortable за стандартни полета:', {
-                            tableExists: $defaultTable.length > 0,
-                            sortableAvailable: typeof $.fn.sortable !== 'undefined'
-                        });
-                    }
+                    });
+                    
+                    console.log('Sortable инициализиран за стандартни полета (групи)');
                     
                     // Инициализиране на sortable за custom полета
                     var $customTable = $('#fields-sortable');
@@ -4505,11 +4851,1554 @@ class FLEXMIOR_Settings_Page {
                 });
             });
             
+            // Редактиране на default поле
+            $(document).off('click', '.edit-default-field').on('click', '.edit-default-field', function(e) {
+                e.preventDefault();
+                var fieldKey = $(this).data('field-key');
+                var fieldLabel = $(this).data('field-label') || '';
+                var fieldPlaceholder = $(this).data('field-placeholder') || '';
+                var fieldDescription = $(this).data('field-description') || '';
+                
+                $('#default-field-modal-title').text('<?php echo esc_js( __( 'Edit Field', 'flexible-minimum-order' ) ); ?>');
+                $('#default-field-key').val(fieldKey);
+                $('#default-field-label').val(fieldLabel);
+                $('#default-field-placeholder').val(fieldPlaceholder);
+                $('#default-field-description').val(fieldDescription);
+                $('#flexmior-default-field-modal').css('display', 'flex');
+            });
+            
+            // Затваряне на модала за default поле
+            $(document).on('click', '#flexmior-close-default-field-modal, #flexmior-default-field-modal', function(e) {
+                if (e.target === this) {
+                    $('#flexmior-default-field-modal').css('display', 'none');
+                }
+            });
+            
+            // Запазване на default поле
+            $(document).on('submit', '#flexmior-default-field-form', function(e) {
+                e.preventDefault();
+                
+                var fieldKey = $('#default-field-key').val();
+                var fieldLabel = $('#default-field-label').val();
+                var fieldPlaceholder = $('#default-field-placeholder').val();
+                var fieldDescription = $('#default-field-description').val();
+                
+                if (!fieldKey || !fieldLabel) {
+                    alert('<?php echo esc_js( __( 'Field key and label are required.', 'flexible-minimum-order' ) ); ?>');
+                    return;
+                }
+                
+                $.ajax({
+                    url: ajaxurl,
+                    type: 'POST',
+                    data: {
+                        action: 'flexmior_update_default_field',
+                        nonce: fieldsNonce,
+                        field_key: fieldKey,
+                        field_label: fieldLabel,
+                        field_placeholder: fieldPlaceholder,
+                        field_description: fieldDescription
+                    },
+                    success: function(response) {
+                        if (response.success) {
+                            $('#flexmior-default-field-modal').css('display', 'none');
+                            loadFields();
+                            alert(response.data.message || '<?php echo esc_js( __( 'Field updated successfully.', 'flexible-minimum-order' ) ); ?>');
+                        } else {
+                            alert(response.data.message || '<?php echo esc_js( __( 'Error updating field.', 'flexible-minimum-order' ) ); ?>');
+                        }
+                    },
+                    error: function() {
+                        alert('<?php echo esc_js( __( 'Error updating field.', 'flexible-minimum-order' ) ); ?>');
+                    }
+                });
+            });
+            
             // Зареждане на полета при зареждане на страницата
             loadFields();
         });
         </script>
+        
+        <!-- Modal за редактиране на default поле -->
+        <div id="flexmior-default-field-modal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 100000; align-items: center; justify-content: center; overflow-y: auto; padding: 20px;">
+            <div style="background: #fff; padding: 30px; border-radius: 8px; max-width: 600px; width: 100%; max-height: 90vh; margin: 0 auto; box-shadow: 0 4px 20px rgba(0,0,0,0.15); position: relative; overflow-y: auto;">
+                <button type="button" id="flexmior-close-default-field-modal" style="position: absolute; top: 15px; right: 15px; background: none; border: none; font-size: 28px; color: #666; cursor: pointer; padding: 0; width: 30px; height: 30px; line-height: 28px; text-align: center; border-radius: 50%; transition: all 0.2s;">&times;</button>
+                <h2 id="default-field-modal-title" style="margin: 0 0 25px 0; font-size: 22px; color: #333; font-weight: 600;"><?php esc_html_e( 'Edit Field', 'flexible-minimum-order' ); ?></h2>
+                
+                <form id="flexmior-default-field-form" style="margin: 0;">
+                    <input type="hidden" id="default-field-key" name="field_key" value="">
+                    
+                    <div style="margin-bottom: 20px;">
+                        <label for="default-field-label" style="display: block; margin-bottom: 6px; font-weight: 500; color: #555;">
+                            <?php esc_html_e( 'Field Label', 'flexible-minimum-order' ); ?> <span style="color: #dc3545;">*</span>
+                        </label>
+                        <input type="text" id="default-field-label" name="field_label" required style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;">
+                    </div>
+                    
+                    <div style="margin-bottom: 20px;">
+                        <label for="default-field-placeholder" style="display: block; margin-bottom: 6px; font-weight: 500; color: #555;">
+                            <?php esc_html_e( 'Placeholder Text', 'flexible-minimum-order' ); ?>
+                        </label>
+                        <input type="text" id="default-field-placeholder" name="field_placeholder" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;">
+                    </div>
+                    
+                    <div style="margin-bottom: 20px;">
+                        <label for="default-field-description" style="display: block; margin-bottom: 6px; font-weight: 500; color: #555;">
+                            <?php esc_html_e( 'Help Text / Description', 'flexible-minimum-order' ); ?>
+                        </label>
+                        <textarea id="default-field-description" name="field_description" rows="3" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; resize: vertical;"></textarea>
+                    </div>
+                    
+                    <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 25px;">
+                        <button type="button" id="flexmior-close-default-field-modal" class="button" style="padding: 10px 20px;"><?php esc_html_e( 'Cancel', 'flexible-minimum-order' ); ?></button>
+                        <button type="submit" class="button button-primary" style="padding: 10px 20px;"><?php esc_html_e( 'Save Changes', 'flexible-minimum-order' ); ?></button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
         <?php
+    }
+
+    /**
+     * HTML за страницата Price Variation Settings
+     */
+    public function price_variation_page_html() {
+        // Проверяваме дали потребителят има права
+        if ( ! current_user_can( 'manage_options' ) ) {
+            return;
+        }
+
+        // Обработваме запазването на настройките
+        if ( isset( $_POST['flexmior_save_price_variation'] ) ) {
+            if ( isset( $_POST['flexmior_price_variation_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['flexmior_price_variation_nonce'] ) ), 'flexmior_save_price_variation' ) ) {
+                $template = isset( $_POST['flexmior_price_variation_template'] ) ? sanitize_text_field( $_POST['flexmior_price_variation_template'] ) : 'table';
+                $show_stock = isset( $_POST['flexmior_price_variation_show_stock'] ) && $_POST['flexmior_price_variation_show_stock'] === '1' ? 1 : 0;
+                $show_sale_badge = isset( $_POST['flexmior_price_variation_show_sale_badge'] ) && $_POST['flexmior_price_variation_show_sale_badge'] === '1' ? 1 : 0;
+                $show_sku = isset( $_POST['flexmior_price_variation_show_sku'] ) && $_POST['flexmior_price_variation_show_sku'] === '1' ? 1 : 0;
+                $highlight_selected = isset( $_POST['flexmior_price_variation_highlight_selected'] ) && $_POST['flexmior_price_variation_highlight_selected'] === '1' ? 1 : 0;
+                $position = isset( $_POST['flexmior_price_variation_position'] ) ? sanitize_text_field( $_POST['flexmior_price_variation_position'] ) : 'after';
+                $hide_out_of_stock = isset( $_POST['flexmior_price_variation_hide_out_of_stock'] ) && $_POST['flexmior_price_variation_hide_out_of_stock'] === '1' ? 1 : 0;
+                $hide_original_variations = isset( $_POST['flexmior_price_variation_hide_original_variations'] ) && $_POST['flexmior_price_variation_hide_original_variations'] === '1' ? 1 : 0;
+                
+                // Color settings - Table
+                $table_border_color = isset( $_POST['flexmior_price_variation_table_border_color'] ) ? sanitize_hex_color( $_POST['flexmior_price_variation_table_border_color'] ) : '#d1d5db';
+                $table_header_bg = isset( $_POST['flexmior_price_variation_table_header_bg'] ) ? sanitize_hex_color( $_POST['flexmior_price_variation_table_header_bg'] ) : '#f9fafb';
+                $table_header_text = isset( $_POST['flexmior_price_variation_table_header_text'] ) ? sanitize_hex_color( $_POST['flexmior_price_variation_table_header_text'] ) : '#1d2327';
+                $table_row_border = isset( $_POST['flexmior_price_variation_table_row_border'] ) ? sanitize_hex_color( $_POST['flexmior_price_variation_table_row_border'] ) : '#e5e7eb';
+                $table_hover_bg = isset( $_POST['flexmior_price_variation_table_hover_bg'] ) ? sanitize_hex_color( $_POST['flexmior_price_variation_table_hover_bg'] ) : '#f0f9f4';
+                $table_selected_bg = isset( $_POST['flexmior_price_variation_table_selected_bg'] ) ? sanitize_hex_color( $_POST['flexmior_price_variation_table_selected_bg'] ) : '#e3f2fd';
+                
+                // Color settings - Badges and Elements
+                $stock_badge_bg = isset( $_POST['flexmior_price_variation_stock_badge_bg'] ) ? sanitize_hex_color( $_POST['flexmior_price_variation_stock_badge_bg'] ) : '#d4edda';
+                $stock_badge_text = isset( $_POST['flexmior_price_variation_stock_badge_text'] ) ? sanitize_hex_color( $_POST['flexmior_price_variation_stock_badge_text'] ) : '#155724';
+                $out_of_stock_badge_bg = isset( $_POST['flexmior_price_variation_out_of_stock_badge_bg'] ) ? sanitize_hex_color( $_POST['flexmior_price_variation_out_of_stock_badge_bg'] ) : '#f8d7da';
+                $out_of_stock_badge_text = isset( $_POST['flexmior_price_variation_out_of_stock_badge_text'] ) ? sanitize_hex_color( $_POST['flexmior_price_variation_out_of_stock_badge_text'] ) : '#721c24';
+                $sale_badge_bg = isset( $_POST['flexmior_price_variation_sale_badge_bg'] ) ? sanitize_hex_color( $_POST['flexmior_price_variation_sale_badge_bg'] ) : '#dc2626';
+                $sale_badge_text = isset( $_POST['flexmior_price_variation_sale_badge_text'] ) ? sanitize_hex_color( $_POST['flexmior_price_variation_sale_badge_text'] ) : '#ffffff';
+                $price_color = isset( $_POST['flexmior_price_variation_price_color'] ) ? sanitize_hex_color( $_POST['flexmior_price_variation_price_color'] ) : '#2271b1';
+                $sale_price_color = isset( $_POST['flexmior_price_variation_sale_price_color'] ) ? sanitize_hex_color( $_POST['flexmior_price_variation_sale_price_color'] ) : '#dc2626';
+                $regular_price_color = isset( $_POST['flexmior_price_variation_regular_price_color'] ) ? sanitize_hex_color( $_POST['flexmior_price_variation_regular_price_color'] ) : '#8c8f94';
+                $wrapper_bg = isset( $_POST['flexmior_price_variation_wrapper_bg'] ) ? sanitize_hex_color( $_POST['flexmior_price_variation_wrapper_bg'] ) : '#ffffff';
+                $wrapper_border = isset( $_POST['flexmior_price_variation_wrapper_border'] ) ? sanitize_hex_color( $_POST['flexmior_price_variation_wrapper_border'] ) : '#e5e7eb';
+                $text_color = isset( $_POST['flexmior_price_variation_text_color'] ) ? sanitize_hex_color( $_POST['flexmior_price_variation_text_color'] ) : '#374151';
+                
+                // Size settings
+                $table_font_size = isset( $_POST['flexmior_price_variation_table_font_size'] ) ? absint( $_POST['flexmior_price_variation_table_font_size'] ) : 14;
+                $table_padding = isset( $_POST['flexmior_price_variation_table_padding'] ) ? absint( $_POST['flexmior_price_variation_table_padding'] ) : 12;
+                $table_header_font_size = isset( $_POST['flexmior_price_variation_table_header_font_size'] ) ? absint( $_POST['flexmior_price_variation_table_header_font_size'] ) : 13;
+                
+                // Checkbox template settings
+                $checkbox_size = isset( $_POST['flexmior_price_variation_checkbox_size'] ) ? absint( $_POST['flexmior_price_variation_checkbox_size'] ) : 24;
+                $checkbox_bg = isset( $_POST['flexmior_price_variation_checkbox_bg'] ) ? sanitize_hex_color( $_POST['flexmior_price_variation_checkbox_bg'] ) : '#ffffff';
+                $checkbox_border = isset( $_POST['flexmior_price_variation_checkbox_border'] ) ? sanitize_hex_color( $_POST['flexmior_price_variation_checkbox_border'] ) : '#2271b1';
+                $checkbox_selected_bg = isset( $_POST['flexmior_price_variation_checkbox_selected_bg'] ) ? sanitize_hex_color( $_POST['flexmior_price_variation_checkbox_selected_bg'] ) : '#2271b1';
+                $checkbox_selected_check = isset( $_POST['flexmior_price_variation_checkbox_selected_check'] ) ? sanitize_hex_color( $_POST['flexmior_price_variation_checkbox_selected_check'] ) : '#ffffff';
+                
+                update_option( 'flexmior_price_variation_template', $template );
+                update_option( 'flexmior_price_variation_show_stock', $show_stock );
+                update_option( 'flexmior_price_variation_show_sale_badge', $show_sale_badge );
+                update_option( 'flexmior_price_variation_show_sku', $show_sku );
+                update_option( 'flexmior_price_variation_highlight_selected', $highlight_selected );
+                update_option( 'flexmior_price_variation_position', $position );
+                update_option( 'flexmior_price_variation_hide_out_of_stock', $hide_out_of_stock );
+                update_option( 'flexmior_price_variation_hide_original_variations', $hide_original_variations );
+                
+                // Color options
+                update_option( 'flexmior_price_variation_table_border_color', $table_border_color );
+                update_option( 'flexmior_price_variation_table_header_bg', $table_header_bg );
+                update_option( 'flexmior_price_variation_table_header_text', $table_header_text );
+                update_option( 'flexmior_price_variation_table_row_border', $table_row_border );
+                update_option( 'flexmior_price_variation_table_hover_bg', $table_hover_bg );
+                update_option( 'flexmior_price_variation_table_selected_bg', $table_selected_bg );
+                
+                // Size options
+                update_option( 'flexmior_price_variation_table_font_size', $table_font_size );
+                update_option( 'flexmior_price_variation_table_padding', $table_padding );
+                update_option( 'flexmior_price_variation_table_header_font_size', $table_header_font_size );
+                
+                // Checkbox template options
+                update_option( 'flexmior_price_variation_checkbox_size', $checkbox_size );
+                update_option( 'flexmior_price_variation_checkbox_bg', $checkbox_bg );
+                update_option( 'flexmior_price_variation_checkbox_border', $checkbox_border );
+                update_option( 'flexmior_price_variation_checkbox_selected_bg', $checkbox_selected_bg );
+                update_option( 'flexmior_price_variation_checkbox_selected_check', $checkbox_selected_check );
+                
+                // Badge and Element Colors
+                update_option( 'flexmior_price_variation_stock_badge_bg', $stock_badge_bg );
+                update_option( 'flexmior_price_variation_stock_badge_text', $stock_badge_text );
+                update_option( 'flexmior_price_variation_out_of_stock_badge_bg', $out_of_stock_badge_bg );
+                update_option( 'flexmior_price_variation_out_of_stock_badge_text', $out_of_stock_badge_text );
+                update_option( 'flexmior_price_variation_sale_badge_bg', $sale_badge_bg );
+                update_option( 'flexmior_price_variation_sale_badge_text', $sale_badge_text );
+                update_option( 'flexmior_price_variation_price_color', $price_color );
+                update_option( 'flexmior_price_variation_sale_price_color', $sale_price_color );
+                update_option( 'flexmior_price_variation_regular_price_color', $regular_price_color );
+                update_option( 'flexmior_price_variation_wrapper_bg', $wrapper_bg );
+                update_option( 'flexmior_price_variation_wrapper_border', $wrapper_border );
+                update_option( 'flexmior_price_variation_text_color', $text_color );
+                
+                echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Settings saved successfully!', 'flexible-minimum-order' ) . '</p></div>';
+            }
+        }
+
+        // Вземаме текущите настройки
+        $template = get_option( 'flexmior_price_variation_template', 'table' );
+        $show_stock = get_option( 'flexmior_price_variation_show_stock', 1 );
+        $show_sale_badge = get_option( 'flexmior_price_variation_show_sale_badge', 1 );
+        $show_sku = get_option( 'flexmior_price_variation_show_sku', 0 );
+        $highlight_selected = get_option( 'flexmior_price_variation_highlight_selected', 1 );
+        $position = get_option( 'flexmior_price_variation_position', 'after' );
+        $hide_out_of_stock = get_option( 'flexmior_price_variation_hide_out_of_stock', 0 );
+        $hide_original_variations = get_option( 'flexmior_price_variation_hide_original_variations', 0 );
+        
+        // Color settings
+        $table_border_color = get_option( 'flexmior_price_variation_table_border_color', '#d1d5db' );
+        $table_header_bg = get_option( 'flexmior_price_variation_table_header_bg', '#f9fafb' );
+        $table_header_text = get_option( 'flexmior_price_variation_table_header_text', '#1d2327' );
+        $table_row_border = get_option( 'flexmior_price_variation_table_row_border', '#e5e7eb' );
+        $table_hover_bg = get_option( 'flexmior_price_variation_table_hover_bg', '#f0f9f4' );
+        $table_selected_bg = get_option( 'flexmior_price_variation_table_selected_bg', '#e3f2fd' );
+        
+        // Size settings
+        $table_font_size = get_option( 'flexmior_price_variation_table_font_size', 14 );
+        $table_padding = get_option( 'flexmior_price_variation_table_padding', 12 );
+        $table_header_font_size = get_option( 'flexmior_price_variation_table_header_font_size', 13 );
+        
+        // Checkbox template settings
+        $checkbox_size = get_option( 'flexmior_price_variation_checkbox_size', 24 );
+        $checkbox_bg = get_option( 'flexmior_price_variation_checkbox_bg', '#ffffff' );
+        $checkbox_border = get_option( 'flexmior_price_variation_checkbox_border', '#2271b1' );
+        $checkbox_selected_bg = get_option( 'flexmior_price_variation_checkbox_selected_bg', '#2271b1' );
+        $checkbox_selected_check = get_option( 'flexmior_price_variation_checkbox_selected_check', '#ffffff' );
+        
+        // Badge and Element Colors
+        $stock_badge_bg = get_option( 'flexmior_price_variation_stock_badge_bg', '#d4edda' );
+        $stock_badge_text = get_option( 'flexmior_price_variation_stock_badge_text', '#155724' );
+        $out_of_stock_badge_bg = get_option( 'flexmior_price_variation_out_of_stock_badge_bg', '#f8d7da' );
+        $out_of_stock_badge_text = get_option( 'flexmior_price_variation_out_of_stock_badge_text', '#721c24' );
+        $sale_badge_bg = get_option( 'flexmior_price_variation_sale_badge_bg', '#dc2626' );
+        $sale_badge_text = get_option( 'flexmior_price_variation_sale_badge_text', '#ffffff' );
+        $price_color = get_option( 'flexmior_price_variation_price_color', '#2271b1' );
+        $sale_price_color = get_option( 'flexmior_price_variation_sale_price_color', '#dc2626' );
+        $regular_price_color = get_option( 'flexmior_price_variation_regular_price_color', '#8c8f94' );
+        $wrapper_bg = get_option( 'flexmior_price_variation_wrapper_bg', '#ffffff' );
+        $wrapper_border = get_option( 'flexmior_price_variation_wrapper_border', '#e5e7eb' );
+        $text_color = get_option( 'flexmior_price_variation_text_color', '#374151' );
+        ?>
+        <div class="wrap fmo-admin">
+            <div class="fmo-header">
+                <h1 class="fmo-title"><?php esc_html_e( 'Price Variation Settings', 'flexible-minimum-order' ); ?></h1>
+                <p class="fmo-subtitle"><?php esc_html_e( 'Configure how price variations are displayed for variable products.', 'flexible-minimum-order' ); ?></p>
+            </div>
+            
+            <form method="post" action="">
+                <?php wp_nonce_field( 'flexmior_save_price_variation', 'flexmior_price_variation_nonce' ); ?>
+                
+                <div class="fmo-settings-container">
+                    <!-- Template Selection -->
+                    <div class="fmo-card" style="margin-bottom: 30px;">
+                        <h2 class="fmo-card-title"><?php esc_html_e( 'Display Template', 'flexible-minimum-order' ); ?></h2>
+                        <p class="fmo-card-description" style="color: #646970; margin-bottom: 20px;">
+                            <?php esc_html_e( 'Choose how price variations are displayed on product pages.', 'flexible-minimum-order' ); ?>
+                        </p>
+                        
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 20px;">
+                            <label style="display: flex; align-items: center; padding: 15px; border: 2px solid <?php echo $template === 'table' ? '#2271b1' : '#e5e7eb'; ?>; border-radius: 8px; cursor: pointer; transition: all 0.2s; background: <?php echo $template === 'table' ? '#e3f2fd' : '#fff'; ?>;">
+                                <input type="radio" name="flexmior_price_variation_template" value="table" <?php checked( $template, 'table' ); ?> style="margin-right: 10px;">
+                                <div>
+                                    <strong><?php esc_html_e( 'Table - Classic', 'flexible-minimum-order' ); ?></strong>
+                                    <p style="margin: 5px 0 0 0; font-size: 12px; color: #646970;"><?php esc_html_e( 'Traditional table layout', 'flexible-minimum-order' ); ?></p>
+                                </div>
+                            </label>
+                            
+                            <label style="display: flex; align-items: center; padding: 15px; border: 2px solid <?php echo $template === 'cards' ? '#2271b1' : '#e5e7eb'; ?>; border-radius: 8px; cursor: pointer; transition: all 0.2s; background: <?php echo $template === 'cards' ? '#e3f2fd' : '#fff'; ?>;">
+                                <input type="radio" name="flexmior_price_variation_template" value="cards" <?php checked( $template, 'cards' ); ?> style="margin-right: 10px;">
+                                <div>
+                                    <strong><?php esc_html_e( 'Cards - Modern', 'flexible-minimum-order' ); ?></strong>
+                                    <p style="margin: 5px 0 0 0; font-size: 12px; color: #646970;"><?php esc_html_e( 'Modern card-based layout', 'flexible-minimum-order' ); ?></p>
+                                </div>
+                            </label>
+                            
+                            <label style="display: flex; align-items: center; padding: 15px; border: 2px solid <?php echo $template === 'compact' ? '#2271b1' : '#e5e7eb'; ?>; border-radius: 8px; cursor: pointer; transition: all 0.2s; background: <?php echo $template === 'compact' ? '#e3f2fd' : '#fff'; ?>;">
+                                <input type="radio" name="flexmior_price_variation_template" value="compact" <?php checked( $template, 'compact' ); ?> style="margin-right: 10px;">
+                                <div>
+                                    <strong><?php esc_html_e( 'Compact - Minimal', 'flexible-minimum-order' ); ?></strong>
+                                    <p style="margin: 5px 0 0 0; font-size: 12px; color: #646970;"><?php esc_html_e( 'Minimalist list layout', 'flexible-minimum-order' ); ?></p>
+                                </div>
+                            </label>
+                            
+                            <label style="display: flex; align-items: center; padding: 15px; border: 2px solid <?php echo $template === 'grid' ? '#2271b1' : '#e5e7eb'; ?>; border-radius: 8px; cursor: pointer; transition: all 0.2s; background: <?php echo $template === 'grid' ? '#e3f2fd' : '#fff'; ?>;">
+                                <input type="radio" name="flexmior_price_variation_template" value="grid" <?php checked( $template, 'grid' ); ?> style="margin-right: 10px;">
+                                <div>
+                                    <strong><?php esc_html_e( 'Grid - Business', 'flexible-minimum-order' ); ?></strong>
+                                    <p style="margin: 5px 0 0 0; font-size: 12px; color: #646970;"><?php esc_html_e( 'Professional grid layout', 'flexible-minimum-order' ); ?></p>
+                                </div>
+                            </label>
+                            
+                            <label style="display: flex; align-items: center; padding: 15px; border: 2px solid <?php echo $template === 'checkbox' ? '#2271b1' : '#e5e7eb'; ?>; border-radius: 8px; cursor: pointer; transition: all 0.2s; background: <?php echo $template === 'checkbox' ? '#e3f2fd' : '#fff'; ?>;">
+                                <input type="radio" name="flexmior_price_variation_template" value="checkbox" <?php checked( $template, 'checkbox' ); ?> style="margin-right: 10px;">
+                                <div>
+                                    <strong><?php esc_html_e( 'Checkbox - Square', 'flexible-minimum-order' ); ?></strong>
+                                    <p style="margin: 5px 0 0 0; font-size: 12px; color: #646970;"><?php esc_html_e( 'Square checkbox selection layout', 'flexible-minimum-order' ); ?></p>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Display Options -->
+                    <div class="fmo-card" style="margin-bottom: 30px;">
+                        <h2 class="fmo-card-title"><?php esc_html_e( 'Display Options', 'flexible-minimum-order' ); ?></h2>
+                        <p class="fmo-card-description" style="color: #646970; margin-bottom: 20px;">
+                            <?php esc_html_e( 'Customize what information is shown in the price variation table.', 'flexible-minimum-order' ); ?>
+                        </p>
+                        
+                        <div style="display: grid; gap: 15px; margin-top: 20px;">
+                            <label style="display: flex; align-items: center; padding: 15px; border: 1px solid #e5e7eb; border-radius: 6px; background: #fff;">
+                                <input type="checkbox" name="flexmior_price_variation_show_stock" value="1" <?php checked( $show_stock, 1 ); ?> style="margin-right: 12px; width: 18px; height: 18px;">
+                                <div>
+                                    <strong><?php esc_html_e( 'Show Stock Status', 'flexible-minimum-order' ); ?></strong>
+                                    <p style="margin: 5px 0 0 0; font-size: 13px; color: #646970;"><?php esc_html_e( 'Display stock availability for each variation (In Stock / Out of Stock)', 'flexible-minimum-order' ); ?></p>
+                                </div>
+                            </label>
+                            
+                            <label style="display: flex; align-items: center; padding: 15px; border: 1px solid #e5e7eb; border-radius: 6px; background: #fff;">
+                                <input type="checkbox" name="flexmior_price_variation_show_sale_badge" value="1" <?php checked( $show_sale_badge, 1 ); ?> style="margin-right: 12px; width: 18px; height: 18px;">
+                                <div>
+                                    <strong><?php esc_html_e( 'Show Sale Badge', 'flexible-minimum-order' ); ?></strong>
+                                    <p style="margin: 5px 0 0 0; font-size: 13px; color: #646970;"><?php esc_html_e( 'Highlight variations that are on sale with a special badge', 'flexible-minimum-order' ); ?></p>
+                                </div>
+                            </label>
+                            
+                            <label style="display: flex; align-items: center; padding: 15px; border: 1px solid #e5e7eb; border-radius: 6px; background: #fff;">
+                                <input type="checkbox" name="flexmior_price_variation_show_sku" value="1" <?php checked( $show_sku, 1 ); ?> style="margin-right: 12px; width: 18px; height: 18px;">
+                                <div>
+                                    <strong><?php esc_html_e( 'Show SKU', 'flexible-minimum-order' ); ?></strong>
+                                    <p style="margin: 5px 0 0 0; font-size: 13px; color: #646970;"><?php esc_html_e( 'Display product SKU for each variation', 'flexible-minimum-order' ); ?></p>
+                                </div>
+                            </label>
+                            
+                            <label style="display: flex; align-items: center; padding: 15px; border: 1px solid #e5e7eb; border-radius: 6px; background: #fff;">
+                                <input type="checkbox" name="flexmior_price_variation_highlight_selected" value="1" <?php checked( $highlight_selected, 1 ); ?> style="margin-right: 12px; width: 18px; height: 18px;">
+                                <div>
+                                    <strong><?php esc_html_e( 'Highlight Selected Variation', 'flexible-minimum-order' ); ?></strong>
+                                    <p style="margin: 5px 0 0 0; font-size: 13px; color: #646970;"><?php esc_html_e( 'Visually highlight the variation when customer clicks on it', 'flexible-minimum-order' ); ?></p>
+                                </div>
+                            </label>
+                            
+                            <label style="display: flex; align-items: center; padding: 15px; border: 1px solid #e5e7eb; border-radius: 6px; background: #fff;">
+                                <input type="checkbox" name="flexmior_price_variation_hide_out_of_stock" value="1" <?php checked( $hide_out_of_stock, 1 ); ?> style="margin-right: 12px; width: 18px; height: 18px;">
+                                <div>
+                                    <strong><?php esc_html_e( 'Hide Out of Stock Variations', 'flexible-minimum-order' ); ?></strong>
+                                    <p style="margin: 5px 0 0 0; font-size: 13px; color: #646970;"><?php esc_html_e( 'Hide variations that are out of stock from the display', 'flexible-minimum-order' ); ?></p>
+                                </div>
+                            </label>
+                            
+                            <label style="display: flex; align-items: center; padding: 15px; border: 1px solid #e5e7eb; border-radius: 6px; background: #fff;">
+                                <input type="checkbox" name="flexmior_price_variation_hide_original_variations" value="1" <?php checked( $hide_original_variations, 1 ); ?> style="margin-right: 12px; width: 18px; height: 18px;">
+                                <div>
+                                    <strong><?php esc_html_e( 'Hide Original WooCommerce Variations Form', 'flexible-minimum-order' ); ?></strong>
+                                    <p style="margin: 5px 0 0 0; font-size: 13px; color: #646970;"><?php esc_html_e( 'Replace the default WooCommerce variation dropdowns with our custom table/cards view. The original form will be hidden and replaced with our custom variation selector.', 'flexible-minimum-order' ); ?></p>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Position Settings -->
+                    <div class="fmo-card" style="margin-bottom: 30px;">
+                        <h2 class="fmo-card-title"><?php esc_html_e( 'Position', 'flexible-minimum-order' ); ?></h2>
+                        <p class="fmo-card-description" style="color: #646970; margin-bottom: 20px;">
+                            <?php esc_html_e( 'Choose where the price variation table appears on the product page.', 'flexible-minimum-order' ); ?>
+                        </p>
+                        
+                        <div style="margin-top: 20px;">
+                            <label style="display: block; margin-bottom: 10px; font-weight: 500;">
+                                <input type="radio" name="flexmior_price_variation_position" value="before" <?php checked( $position, 'before' ); ?> style="margin-right: 8px;">
+                                <?php esc_html_e( 'Before Variations Form', 'flexible-minimum-order' ); ?>
+                            </label>
+                            <label style="display: block; margin-bottom: 10px; font-weight: 500;">
+                                <input type="radio" name="flexmior_price_variation_position" value="after" <?php checked( $position, 'after' ); ?> style="margin-right: 8px;">
+                                <?php esc_html_e( 'After Variations Form (Default)', 'flexible-minimum-order' ); ?>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Color Customization -->
+                    <div class="fmo-card" style="margin-bottom: 30px;">
+                        <h2 class="fmo-card-title"><?php esc_html_e( 'Color Customization', 'flexible-minimum-order' ); ?></h2>
+                        <p class="fmo-card-description" style="color: #646970; margin-bottom: 20px;">
+                            <?php esc_html_e( 'Customize the colors of the price variation table.', 'flexible-minimum-order' ); ?>
+                        </p>
+                        
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin-top: 20px;">
+                            <div>
+                                <label for="flexmior_price_variation_table_border_color" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                    <?php esc_html_e( 'Table Border Color', 'flexible-minimum-order' ); ?>
+                                </label>
+                                <input type="color" name="flexmior_price_variation_table_border_color" id="flexmior_price_variation_table_border_color" value="<?php echo esc_attr( $table_border_color ); ?>" style="width: 100%; height: 40px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer;">
+                            </div>
+                            
+                            <div>
+                                <label for="flexmior_price_variation_table_header_bg" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                    <?php esc_html_e( 'Header Background Color', 'flexible-minimum-order' ); ?>
+                                </label>
+                                <input type="color" name="flexmior_price_variation_table_header_bg" id="flexmior_price_variation_table_header_bg" value="<?php echo esc_attr( $table_header_bg ); ?>" style="width: 100%; height: 40px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer;">
+                            </div>
+                            
+                            <div>
+                                <label for="flexmior_price_variation_table_header_text" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                    <?php esc_html_e( 'Header Text Color', 'flexible-minimum-order' ); ?>
+                                </label>
+                                <input type="color" name="flexmior_price_variation_table_header_text" id="flexmior_price_variation_table_header_text" value="<?php echo esc_attr( $table_header_text ); ?>" style="width: 100%; height: 40px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer;">
+                            </div>
+                            
+                            <div>
+                                <label for="flexmior_price_variation_table_row_border" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                    <?php esc_html_e( 'Row Border Color', 'flexible-minimum-order' ); ?>
+                                </label>
+                                <input type="color" name="flexmior_price_variation_table_row_border" id="flexmior_price_variation_table_row_border" value="<?php echo esc_attr( $table_row_border ); ?>" style="width: 100%; height: 40px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer;">
+                            </div>
+                            
+                            <div>
+                                <label for="flexmior_price_variation_table_hover_bg" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                    <?php esc_html_e( 'Hover Background Color', 'flexible-minimum-order' ); ?>
+                                </label>
+                                <input type="color" name="flexmior_price_variation_table_hover_bg" id="flexmior_price_variation_table_hover_bg" value="<?php echo esc_attr( $table_hover_bg ); ?>" style="width: 100%; height: 40px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer;">
+                            </div>
+                            
+                            <div>
+                                <label for="flexmior_price_variation_table_selected_bg" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                    <?php esc_html_e( 'Selected Row Background', 'flexible-minimum-order' ); ?>
+                                </label>
+                                <input type="color" name="flexmior_price_variation_table_selected_bg" id="flexmior_price_variation_table_selected_bg" value="<?php echo esc_attr( $table_selected_bg ); ?>" style="width: 100%; height: 40px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer;">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Color Customization - Badges and Elements -->
+                    <div class="fmo-card" style="margin-bottom: 30px;">
+                        <h2 class="fmo-card-title"><?php esc_html_e( 'Badges and Elements Colors', 'flexible-minimum-order' ); ?></h2>
+                        <p class="fmo-card-description" style="color: #646970; margin-bottom: 20px;">
+                            <?php esc_html_e( 'Customize the colors of badges, prices, and other elements.', 'flexible-minimum-order' ); ?>
+                        </p>
+                        
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin-top: 20px;">
+                            <div>
+                                <label for="flexmior_price_variation_stock_badge_bg" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                    <?php esc_html_e( 'In Stock Badge Background', 'flexible-minimum-order' ); ?>
+                                </label>
+                                <input type="color" name="flexmior_price_variation_stock_badge_bg" id="flexmior_price_variation_stock_badge_bg" value="<?php echo esc_attr( $stock_badge_bg ); ?>" style="width: 100%; height: 40px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer;">
+                            </div>
+                            
+                            <div>
+                                <label for="flexmior_price_variation_stock_badge_text" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                    <?php esc_html_e( 'In Stock Badge Text', 'flexible-minimum-order' ); ?>
+                                </label>
+                                <input type="color" name="flexmior_price_variation_stock_badge_text" id="flexmior_price_variation_stock_badge_text" value="<?php echo esc_attr( $stock_badge_text ); ?>" style="width: 100%; height: 40px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer;">
+                            </div>
+                            
+                            <div>
+                                <label for="flexmior_price_variation_out_of_stock_badge_bg" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                    <?php esc_html_e( 'Out of Stock Badge Background', 'flexible-minimum-order' ); ?>
+                                </label>
+                                <input type="color" name="flexmior_price_variation_out_of_stock_badge_bg" id="flexmior_price_variation_out_of_stock_badge_bg" value="<?php echo esc_attr( $out_of_stock_badge_bg ); ?>" style="width: 100%; height: 40px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer;">
+                            </div>
+                            
+                            <div>
+                                <label for="flexmior_price_variation_out_of_stock_badge_text" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                    <?php esc_html_e( 'Out of Stock Badge Text', 'flexible-minimum-order' ); ?>
+                                </label>
+                                <input type="color" name="flexmior_price_variation_out_of_stock_badge_text" id="flexmior_price_variation_out_of_stock_badge_text" value="<?php echo esc_attr( $out_of_stock_badge_text ); ?>" style="width: 100%; height: 40px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer;">
+                            </div>
+                            
+                            <div>
+                                <label for="flexmior_price_variation_sale_badge_bg" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                    <?php esc_html_e( 'Sale Badge Background', 'flexible-minimum-order' ); ?>
+                                </label>
+                                <input type="color" name="flexmior_price_variation_sale_badge_bg" id="flexmior_price_variation_sale_badge_bg" value="<?php echo esc_attr( $sale_badge_bg ); ?>" style="width: 100%; height: 40px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer;">
+                            </div>
+                            
+                            <div>
+                                <label for="flexmior_price_variation_sale_badge_text" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                    <?php esc_html_e( 'Sale Badge Text', 'flexible-minimum-order' ); ?>
+                                </label>
+                                <input type="color" name="flexmior_price_variation_sale_badge_text" id="flexmior_price_variation_sale_badge_text" value="<?php echo esc_attr( $sale_badge_text ); ?>" style="width: 100%; height: 40px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer;">
+                            </div>
+                            
+                            <div>
+                                <label for="flexmior_price_variation_price_color" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                    <?php esc_html_e( 'Price Color', 'flexible-minimum-order' ); ?>
+                                </label>
+                                <input type="color" name="flexmior_price_variation_price_color" id="flexmior_price_variation_price_color" value="<?php echo esc_attr( $price_color ); ?>" style="width: 100%; height: 40px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer;">
+                            </div>
+                            
+                            <div>
+                                <label for="flexmior_price_variation_sale_price_color" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                    <?php esc_html_e( 'Sale Price Color', 'flexible-minimum-order' ); ?>
+                                </label>
+                                <input type="color" name="flexmior_price_variation_sale_price_color" id="flexmior_price_variation_sale_price_color" value="<?php echo esc_attr( $sale_price_color ); ?>" style="width: 100%; height: 40px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer;">
+                            </div>
+                            
+                            <div>
+                                <label for="flexmior_price_variation_regular_price_color" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                    <?php esc_html_e( 'Regular Price Color (Strikethrough)', 'flexible-minimum-order' ); ?>
+                                </label>
+                                <input type="color" name="flexmior_price_variation_regular_price_color" id="flexmior_price_variation_regular_price_color" value="<?php echo esc_attr( $regular_price_color ); ?>" style="width: 100%; height: 40px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer;">
+                            </div>
+                            
+                            <div>
+                                <label for="flexmior_price_variation_wrapper_bg" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                    <?php esc_html_e( 'Wrapper Background', 'flexible-minimum-order' ); ?>
+                                </label>
+                                <input type="color" name="flexmior_price_variation_wrapper_bg" id="flexmior_price_variation_wrapper_bg" value="<?php echo esc_attr( $wrapper_bg ); ?>" style="width: 100%; height: 40px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer;">
+                            </div>
+                            
+                            <div>
+                                <label for="flexmior_price_variation_wrapper_border" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                    <?php esc_html_e( 'Wrapper Border Color', 'flexible-minimum-order' ); ?>
+                                </label>
+                                <input type="color" name="flexmior_price_variation_wrapper_border" id="flexmior_price_variation_wrapper_border" value="<?php echo esc_attr( $wrapper_border ); ?>" style="width: 100%; height: 40px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer;">
+                            </div>
+                            
+                            <div>
+                                <label for="flexmior_price_variation_text_color" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                    <?php esc_html_e( 'Text Color', 'flexible-minimum-order' ); ?>
+                                </label>
+                                <input type="color" name="flexmior_price_variation_text_color" id="flexmior_price_variation_text_color" value="<?php echo esc_attr( $text_color ); ?>" style="width: 100%; height: 40px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer;">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Size Customization -->
+                    <div class="fmo-card" style="margin-bottom: 30px;">
+                        <h2 class="fmo-card-title"><?php esc_html_e( 'Size Customization', 'flexible-minimum-order' ); ?></h2>
+                        <p class="fmo-card-description" style="color: #646970; margin-bottom: 20px;">
+                            <?php esc_html_e( 'Customize the size and spacing of the price variation table.', 'flexible-minimum-order' ); ?>
+                        </p>
+                        
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin-top: 20px;">
+                            <div>
+                                <label for="flexmior_price_variation_table_font_size" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                    <?php esc_html_e( 'Table Font Size (px)', 'flexible-minimum-order' ); ?>
+                                </label>
+                                <input type="number" name="flexmior_price_variation_table_font_size" id="flexmior_price_variation_table_font_size" value="<?php echo esc_attr( $table_font_size ); ?>" min="10" max="20" style="width: 100%; padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px;">
+                            </div>
+                            
+                            <div>
+                                <label for="flexmior_price_variation_table_header_font_size" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                    <?php esc_html_e( 'Header Font Size (px)', 'flexible-minimum-order' ); ?>
+                                </label>
+                                <input type="number" name="flexmior_price_variation_table_header_font_size" id="flexmior_price_variation_table_header_font_size" value="<?php echo esc_attr( $table_header_font_size ); ?>" min="10" max="18" style="width: 100%; padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px;">
+                            </div>
+                            
+                            <div>
+                                <label for="flexmior_price_variation_table_padding" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                    <?php esc_html_e( 'Cell Padding (px)', 'flexible-minimum-order' ); ?>
+                                </label>
+                                <input type="number" name="flexmior_price_variation_table_padding" id="flexmior_price_variation_table_padding" value="<?php echo esc_attr( $table_padding ); ?>" min="8" max="20" style="width: 100%; padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px;">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Save Button -->
+                    <div style="margin-top: 30px;">
+                        <button type="submit" name="flexmior_save_price_variation" class="fmo-btn fmo-btn-primary" style="padding: 12px 30px; font-size: 16px;">
+                            <?php esc_html_e( 'Save Settings', 'flexible-minimum-order' ); ?>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+        <?php
+    }
+    
+    /**
+     * Size Chart Settings Page
+     */
+    public function size_chart_page_html() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            return;
+        }
+        
+        // Enqueue WordPress Media Library
+        wp_enqueue_media();
+        
+        // Обработваме запазването
+        if ( isset( $_POST['flexmior_save_size_chart'] ) ) {
+            // Debug: Log POST data
+            error_log( 'FLEXMIOR DEBUG: POST received' );
+            error_log( 'FLEXMIOR DEBUG: POST data: ' . print_r( $_POST, true ) );
+            
+            if ( isset( $_POST['flexmior_size_chart_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['flexmior_size_chart_nonce'] ) ), 'flexmior_save_size_chart' ) ) {
+                $chart_title = isset( $_POST['flexmior_size_chart_title'] ) ? sanitize_text_field( $_POST['flexmior_size_chart_title'] ) : '';
+                $chart_content = isset( $_POST['flexmior_size_chart_content'] ) ? wp_kses_post( $_POST['flexmior_size_chart_content'] ) : '';
+                $chart_image = isset( $_POST['flexmior_size_chart_image'] ) ? absint( $_POST['flexmior_size_chart_image'] ) : 0;
+                $display_type = isset( $_POST['flexmior_size_chart_display_type'] ) ? sanitize_text_field( $_POST['flexmior_size_chart_display_type'] ) : 'tab';
+                $chart_id = isset( $_POST['flexmior_size_chart_id'] ) ? absint( $_POST['flexmior_size_chart_id'] ) : 0;
+                
+                // Category IDs - array of category IDs
+                $category_ids = array();
+                if ( isset( $_POST['flexmior_size_chart_categories'] ) && is_array( $_POST['flexmior_size_chart_categories'] ) ) {
+                    $category_ids = array_map( 'absint', $_POST['flexmior_size_chart_categories'] );
+                    $category_ids = array_filter( $category_ids );
+                }
+                $category_ids_json = ! empty( $category_ids ) ? wp_json_encode( $category_ids ) : null;
+                
+                // Product IDs - comma-separated or array
+                $product_ids = array();
+                if ( isset( $_POST['flexmior_size_chart_products'] ) ) {
+                    if ( is_array( $_POST['flexmior_size_chart_products'] ) ) {
+                        $product_ids = array_map( 'absint', $_POST['flexmior_size_chart_products'] );
+                    } else {
+                        // Comma-separated string
+                        $product_ids_str = sanitize_text_field( $_POST['flexmior_size_chart_products'] );
+                        if ( ! empty( $product_ids_str ) ) {
+                            $product_ids = array_map( 'absint', explode( ',', $product_ids_str ) );
+                        }
+                    }
+                    $product_ids = array_filter( $product_ids );
+                }
+                $product_ids_json = ! empty( $product_ids ) ? wp_json_encode( $product_ids ) : null;
+                
+                // Debug: Log values
+                error_log( 'FLEXMIOR DEBUG: chart_title = ' . $chart_title );
+                error_log( 'FLEXMIOR DEBUG: chart_content length = ' . strlen( $chart_content ) );
+                error_log( 'FLEXMIOR DEBUG: chart_content = ' . substr( $chart_content, 0, 200 ) );
+                error_log( 'FLEXMIOR DEBUG: chart_image = ' . $chart_image );
+                error_log( 'FLEXMIOR DEBUG: display_type = ' . $display_type );
+                error_log( 'FLEXMIOR DEBUG: chart_id = ' . $chart_id );
+                
+                global $wpdb;
+                $table_name = $wpdb->prefix . 'flexmior_size_charts';
+                
+                if ( $chart_id > 0 ) {
+                    // Обновяване
+                    $wpdb->update(
+                        $table_name,
+                        array(
+                            'title' => $chart_title,
+                            'content' => $chart_content,
+                            'image_id' => $chart_image,
+                            'display_type' => $display_type,
+                            'category_ids' => $category_ids_json,
+                            'product_ids' => $product_ids_json,
+                            'updated_at' => current_time( 'mysql' )
+                        ),
+                        array( 'id' => $chart_id ),
+                        array( '%s', '%s', '%d', '%s', '%s', '%s', '%s' ),
+                        array( '%d' )
+                    );
+                    $message = __( 'Size chart updated successfully!', 'flexible-minimum-order' );
+                } else {
+                    // Създаване
+                    $wpdb->insert(
+                        $table_name,
+                        array(
+                            'title' => $chart_title,
+                            'content' => $chart_content,
+                            'image_id' => $chart_image,
+                            'display_type' => $display_type,
+                            'category_ids' => $category_ids_json,
+                            'product_ids' => $product_ids_json,
+                            'created_at' => current_time( 'mysql' ),
+                            'updated_at' => current_time( 'mysql' )
+                        ),
+                        array( '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s' )
+                    );
+                    $message = __( 'Size chart created successfully!', 'flexible-minimum-order' );
+                }
+                
+                echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( $message ) . '</p></div>';
+            }
+        }
+        
+        // Обработваме изтриването
+        if ( isset( $_GET['delete_chart'] ) && isset( $_GET['_wpnonce'] ) ) {
+            if ( wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'delete_size_chart_' . absint( $_GET['delete_chart'] ) ) ) {
+                global $wpdb;
+                $table_name = $wpdb->prefix . 'flexmior_size_charts';
+                $wpdb->delete( $table_name, array( 'id' => absint( $_GET['delete_chart'] ) ), array( '%d' ) );
+                echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Size chart deleted successfully!', 'flexible-minimum-order' ) . '</p></div>';
+            }
+        }
+        
+        // Вземаме всички size charts
+        global $wpdb;
+        $table_name = $wpdb->prefix . 'flexmior_size_charts';
+        $charts = $wpdb->get_results( "SELECT * FROM {$table_name} ORDER BY created_at DESC" );
+        
+        // Вземаме текущия chart за редактиране
+        $current_chart = null;
+        $chart_id = isset( $_GET['edit_chart'] ) ? absint( $_GET['edit_chart'] ) : 0;
+        if ( $chart_id > 0 ) {
+            $current_chart = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table_name} WHERE id = %d", $chart_id ) );
+        }
+        
+        $chart_title = $current_chart ? $current_chart->title : '';
+        $chart_content = $current_chart ? $current_chart->content : '';
+        $chart_image = $current_chart ? $current_chart->image_id : 0;
+        $display_type = $current_chart ? $current_chart->display_type : 'tab';
+        
+        // Parse category and product IDs
+        $chart_category_ids = array();
+        if ( $current_chart && ! empty( $current_chart->category_ids ) ) {
+            $decoded = json_decode( $current_chart->category_ids, true );
+            if ( is_array( $decoded ) ) {
+                $chart_category_ids = $decoded;
+            }
+        }
+        
+        $chart_product_ids = array();
+        if ( $current_chart && ! empty( $current_chart->product_ids ) ) {
+            $decoded = json_decode( $current_chart->product_ids, true );
+            if ( is_array( $decoded ) ) {
+                $chart_product_ids = $decoded;
+            }
+        }
+        
+        // Get all product categories for the select
+        $all_categories = get_terms( array(
+            'taxonomy' => 'product_cat',
+            'hide_empty' => false,
+        ) );
+        
+        // Get all products for the select (limited to 100 for performance)
+        $all_products = array();
+        if ( class_exists( 'WooCommerce' ) ) {
+            $products = wc_get_products( array(
+                'limit' => 100,
+                'status' => 'publish',
+                'orderby' => 'title',
+                'order' => 'ASC',
+            ) );
+            foreach ( $products as $product ) {
+                $all_products[] = array(
+                    'id' => $product->get_id(),
+                    'name' => $product->get_name(),
+                );
+            }
+        }
+        ?>
+        <div class="wrap fmo-admin">
+            <div class="fmo-header">
+                <h1 class="fmo-title"><?php esc_html_e( 'Size Chart Manager', 'flexible-minimum-order' ); ?></h1>
+                <p class="fmo-subtitle"><?php esc_html_e( 'Create and manage size guide tables for your products.', 'flexible-minimum-order' ); ?></p>
+            </div>
+            
+            <div class="fmo-settings-container" style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px;">
+                <!-- Create/Edit Form -->
+                <div class="fmo-card">
+                    <h2 class="fmo-card-title"><?php echo $current_chart ? esc_html__( 'Edit Size Chart', 'flexible-minimum-order' ) : esc_html__( 'Create New Size Chart', 'flexible-minimum-order' ); ?></h2>
+                    
+                    <form method="post" action="" id="flexmior-size-chart-form">
+                        <?php wp_nonce_field( 'flexmior_save_size_chart', 'flexmior_size_chart_nonce' ); ?>
+                        <?php if ( $chart_id > 0 ) : ?>
+                            <input type="hidden" name="flexmior_size_chart_id" value="<?php echo esc_attr( $chart_id ); ?>">
+                        <?php endif; ?>
+                        
+                        <div style="margin-bottom: 20px;">
+                            <label for="flexmior_size_chart_title" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                <?php esc_html_e( 'Chart Title', 'flexible-minimum-order' ); ?>
+                            </label>
+                            <input type="text" name="flexmior_size_chart_title" id="flexmior_size_chart_title" value="<?php echo esc_attr( $chart_title ); ?>" style="width: 100%; padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px;" required>
+                        </div>
+                        
+                        <div style="margin-bottom: 20px;">
+                            <label style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                <?php esc_html_e( 'Size Chart Table', 'flexible-minimum-order' ); ?>
+                            </label>
+                            <p style="font-size: 13px; color: #646970; margin-bottom: 15px;">
+                                <?php esc_html_e( 'Build your size chart table easily. Add rows and columns, then fill in the data.', 'flexible-minimum-order' ); ?>
+                            </p>
+                            
+                            <!-- Table Builder -->
+                            <div id="flexmior-size-chart-builder" style="border: 1px solid #ddd; border-radius: 6px; padding: 15px; background: #f9fafb;">
+                                <div style="display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap;">
+                                    <button type="button" id="flexmior-add-row" class="button" style="background: #2271b1; color: #fff; border: none;">
+                                        <?php esc_html_e( '+ Add Row', 'flexible-minimum-order' ); ?>
+                                    </button>
+                                    <button type="button" id="flexmior-add-column" class="button" style="background: #2271b1; color: #fff; border: none;">
+                                        <?php esc_html_e( '+ Add Column', 'flexible-minimum-order' ); ?>
+                                    </button>
+                                    <button type="button" id="flexmior-remove-row" class="button">
+                                        <?php esc_html_e( 'Remove Row', 'flexible-minimum-order' ); ?>
+                                    </button>
+                                    <button type="button" id="flexmior-remove-column" class="button">
+                                        <?php esc_html_e( 'Remove Column', 'flexible-minimum-order' ); ?>
+                                    </button>
+                                </div>
+                                
+                                <div id="flexmior-size-chart-table-container" style="overflow-x: auto; border: 1px solid #ddd; background: #fff; border-radius: 4px;">
+                                    <table id="flexmior-size-chart-table" style="width: 100%; border-collapse: collapse; min-width: 500px;">
+                                        <thead>
+                                            <tr id="flexmior-header-row">
+                                                <th style="padding: 12px; border: 1px solid #e5e7eb; background: #f9fafb; font-weight: 600; text-align: left; min-width: 120px;">
+                                                    <input type="text" class="flexmior-cell-input" placeholder="<?php esc_attr_e( 'Size', 'flexible-minimum-order' ); ?>" style="width: 100%; border: none; background: transparent; padding: 4px;">
+                                                </th>
+                                                <th style="padding: 12px; border: 1px solid #e5e7eb; background: #f9fafb; font-weight: 600; text-align: left; min-width: 120px;">
+                                                    <input type="text" class="flexmior-cell-input" placeholder="<?php esc_attr_e( 'EU', 'flexible-minimum-order' ); ?>" style="width: 100%; border: none; background: transparent; padding: 4px;">
+                                                </th>
+                                                <th style="padding: 12px; border: 1px solid #e5e7eb; background: #f9fafb; font-weight: 600; text-align: left; min-width: 120px;">
+                                                    <input type="text" class="flexmior-cell-input" placeholder="<?php esc_attr_e( 'US', 'flexible-minimum-order' ); ?>" style="width: 100%; border: none; background: transparent; padding: 4px;">
+                                                </th>
+                                                <th style="padding: 12px; border: 1px solid #e5e7eb; background: #f9fafb; font-weight: 600; text-align: left; min-width: 120px;">
+                                                    <input type="text" class="flexmior-cell-input" placeholder="<?php esc_attr_e( 'UK', 'flexible-minimum-order' ); ?>" style="width: 100%; border: none; background: transparent; padding: 4px;">
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="flexmior-table-body">
+                                            <tr>
+                                                <td style="padding: 12px; border: 1px solid #e5e7eb; background: #fff;">
+                                                    <input type="text" class="flexmior-cell-input" placeholder="<?php esc_attr_e( '38', 'flexible-minimum-order' ); ?>" style="width: 100%; border: 1px solid #ddd; padding: 8px; border-radius: 4px;">
+                                                </td>
+                                                <td style="padding: 12px; border: 1px solid #e5e7eb; background: #fff;">
+                                                    <input type="text" class="flexmior-cell-input" placeholder="<?php esc_attr_e( '38', 'flexible-minimum-order' ); ?>" style="width: 100%; border: 1px solid #ddd; padding: 8px; border-radius: 4px;">
+                                                </td>
+                                                <td style="padding: 12px; border: 1px solid #e5e7eb; background: #fff;">
+                                                    <input type="text" class="flexmior-cell-input" placeholder="<?php esc_attr_e( '6', 'flexible-minimum-order' ); ?>" style="width: 100%; border: 1px solid #ddd; padding: 8px; border-radius: 4px;">
+                                                </td>
+                                                <td style="padding: 12px; border: 1px solid #e5e7eb; background: #fff;">
+                                                    <input type="text" class="flexmior-cell-input" placeholder="<?php esc_attr_e( '5', 'flexible-minimum-order' ); ?>" style="width: 100%; border: 1px solid #ddd; padding: 8px; border-radius: 4px;">
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td style="padding: 12px; border: 1px solid #e5e7eb; background: #fff;">
+                                                    <input type="text" class="flexmior-cell-input" placeholder="<?php esc_attr_e( '39', 'flexible-minimum-order' ); ?>" style="width: 100%; border: 1px solid #ddd; padding: 8px; border-radius: 4px;">
+                                                </td>
+                                                <td style="padding: 12px; border: 1px solid #e5e7eb; background: #fff;">
+                                                    <input type="text" class="flexmior-cell-input" placeholder="<?php esc_attr_e( '39', 'flexible-minimum-order' ); ?>" style="width: 100%; border: 1px solid #ddd; padding: 8px; border-radius: 4px;">
+                                                </td>
+                                                <td style="padding: 12px; border: 1px solid #e5e7eb; background: #fff;">
+                                                    <input type="text" class="flexmior-cell-input" placeholder="<?php esc_attr_e( '7', 'flexible-minimum-order' ); ?>" style="width: 100%; border: 1px solid #ddd; padding: 8px; border-radius: 4px;">
+                                                </td>
+                                                <td style="padding: 12px; border: 1px solid #e5e7eb; background: #fff;">
+                                                    <input type="text" class="flexmior-cell-input" placeholder="<?php esc_attr_e( '6', 'flexible-minimum-order' ); ?>" style="width: 100%; border: 1px solid #ddd; padding: 8px; border-radius: 4px;">
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td style="padding: 12px; border: 1px solid #e5e7eb; background: #fff;">
+                                                    <input type="text" class="flexmior-cell-input" placeholder="<?php esc_attr_e( '40', 'flexible-minimum-order' ); ?>" style="width: 100%; border: 1px solid #ddd; padding: 8px; border-radius: 4px;">
+                                                </td>
+                                                <td style="padding: 12px; border: 1px solid #e5e7eb; background: #fff;">
+                                                    <input type="text" class="flexmior-cell-input" placeholder="<?php esc_attr_e( '40', 'flexible-minimum-order' ); ?>" style="width: 100%; border: 1px solid #ddd; padding: 8px; border-radius: 4px;">
+                                                </td>
+                                                <td style="padding: 12px; border: 1px solid #e5e7eb; background: #fff;">
+                                                    <input type="text" class="flexmior-cell-input" placeholder="<?php esc_attr_e( '8', 'flexible-minimum-order' ); ?>" style="width: 100%; border: 1px solid #ddd; padding: 8px; border-radius: 4px;">
+                                                </td>
+                                                <td style="padding: 12px; border: 1px solid #e5e7eb; background: #fff;">
+                                                    <input type="text" class="flexmior-cell-input" placeholder="<?php esc_attr_e( '7', 'flexible-minimum-order' ); ?>" style="width: 100%; border: 1px solid #ddd; padding: 8px; border-radius: 4px;">
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                
+                                <!-- Hidden field for HTML output -->
+                                <input type="hidden" name="flexmior_size_chart_content" id="flexmior_size_chart_content" value="">
+                                <?php if ( ! empty( $chart_content ) ) : ?>
+                                <script type="text/template" id="flexmior-existing-chart-content"><?php echo wp_kses_post( $chart_content ); ?></script>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                        
+                        <div style="margin-bottom: 20px; padding: 20px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px;">
+                            <label style="display: block; margin-bottom: 12px; font-weight: 600; font-size: 16px; color: #111827;">
+                                <?php esc_html_e( 'Display Settings', 'flexible-minimum-order' ); ?>
+                            </label>
+                            <p style="font-size: 13px; color: #6b7280; margin-bottom: 20px; line-height: 1.6;">
+                                <?php esc_html_e( 'Choose which categories or products should display this size chart. Leave empty to show on all products.', 'flexible-minimum-order' ); ?>
+                            </p>
+                            
+                            <div style="margin-bottom: 20px;">
+                                <label for="flexmior_size_chart_categories" style="display: block; margin-bottom: 10px; font-weight: 600; font-size: 14px; color: #374151;">
+                                    <?php esc_html_e( 'Product Categories', 'flexible-minimum-order' ); ?>
+                                </label>
+                                <div style="position: relative;">
+                                    <select name="flexmior_size_chart_categories[]" id="flexmior_size_chart_categories" multiple class="flexmior-multiselect" size="8" style="width: 100%; padding: 8px 12px; border: 2px solid #d1d5db; border-radius: 6px; background: #ffffff; font-size: 14px; color: #111827;">
+                                        <?php foreach ( $all_categories as $category ) : ?>
+                                            <option value="<?php echo esc_attr( $category->term_id ); ?>" <?php selected( in_array( $category->term_id, $chart_category_ids, true ) ); ?>>
+                                                <?php echo esc_html( $category->name ); ?> (<?php echo esc_html( $category->count ); ?>)
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <p style="font-size: 12px; color: #6b7280; margin-top: 8px; display: flex; align-items: center; gap: 6px;">
+                                    <span style="display: inline-block; width: 16px; height: 16px; background: #2271b1; color: #fff; border-radius: 3px; text-align: center; line-height: 16px; font-size: 10px; font-weight: bold;">i</span>
+                                    <?php esc_html_e( 'Hold Ctrl/Cmd to select multiple categories. Products in selected categories will show this size chart.', 'flexible-minimum-order' ); ?>
+                                </p>
+                            </div>
+                            
+                            <div style="margin-bottom: 0;">
+                                <label for="flexmior_size_chart_products" style="display: block; margin-bottom: 10px; font-weight: 600; font-size: 14px; color: #374151;">
+                                    <?php esc_html_e( 'Specific Products', 'flexible-minimum-order' ); ?>
+                                </label>
+                                <div style="position: relative;">
+                                    <select name="flexmior_size_chart_products[]" id="flexmior_size_chart_products" multiple class="flexmior-multiselect" size="8" style="width: 100%; padding: 8px 12px; border: 2px solid #d1d5db; border-radius: 6px; background: #ffffff; font-size: 14px; color: #111827;">
+                                        <?php foreach ( $all_products as $product ) : ?>
+                                            <option value="<?php echo esc_attr( $product['id'] ); ?>" <?php selected( in_array( $product['id'], $chart_product_ids, true ) ); ?>>
+                                                <?php echo esc_html( $product['name'] ); ?> (ID: <?php echo esc_html( $product['id'] ); ?>)
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <p style="font-size: 12px; color: #6b7280; margin-top: 8px; display: flex; align-items: center; gap: 6px;">
+                                    <span style="display: inline-block; width: 16px; height: 16px; background: #2271b1; color: #fff; border-radius: 3px; text-align: center; line-height: 16px; font-size: 10px; font-weight: bold;">i</span>
+                                    <?php esc_html_e( 'Hold Ctrl/Cmd to select multiple products. Selected products will show this size chart (overrides category selection).', 'flexible-minimum-order' ); ?>
+                                </p>
+                            </div>
+                        </div>
+                        
+                        <div style="margin-bottom: 20px;">
+                            <label for="flexmior_size_chart_image" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                <?php esc_html_e( 'Size Chart Image (Optional)', 'flexible-minimum-order' ); ?>
+                            </label>
+                            <p style="font-size: 13px; color: #646970; margin-bottom: 15px;">
+                                <?php esc_html_e( 'Upload an image showing size measurements. This will be displayed above or alongside the size chart table.', 'flexible-minimum-order' ); ?>
+                            </p>
+                            
+                            <div id="flexmior_size_chart_image_upload_area" style="border: 2px dashed #ddd; border-radius: 8px; padding: 30px; text-align: center; background: #fafafa; transition: all 0.3s;">
+                                <input type="hidden" name="flexmior_size_chart_image" id="flexmior_size_chart_image" value="<?php echo esc_attr( $chart_image ); ?>">
+                                
+                                <div id="flexmior_size_chart_image_preview" style="margin-bottom: 15px;">
+                                    <?php if ( $chart_image ) : ?>
+                                        <div style="position: relative; display: inline-block;">
+                                            <?php echo wp_get_attachment_image( $chart_image, 'medium', false, array( 'style' => 'max-width: 300px; height: auto; border-radius: 6px;' ) ); ?>
+                                            <button type="button" class="button" id="flexmior_remove_size_chart_image" style="position: absolute; top: -10px; right: -10px; background: #dc3232; color: #fff; border: none; border-radius: 50%; width: 30px; height: 30px; cursor: pointer; font-size: 18px; line-height: 1;">×</button>
+                                        </div>
+                                    <?php else : ?>
+                                        <div style="color: #646970;">
+                                            <svg style="width: 64px; height: 64px; margin: 0 auto 15px; opacity: 0.5;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                                            </svg>
+                                            <p style="margin: 0; font-size: 14px; color: #646970;">
+                                                <?php esc_html_e( 'Click the button below to upload size chart image', 'flexible-minimum-order' ); ?><br>
+                                                <span style="font-size: 12px;"><?php esc_html_e( 'or drag and drop', 'flexible-minimum-order' ); ?></span>
+                                            </p>
+                                        </div>
+                                    <?php endif; ?>
+                                </div>
+                                
+                                <button type="button" class="button button-primary" id="flexmior_upload_size_chart_image" style="<?php echo $chart_image ? 'display:none;' : ''; ?>">
+                                    <?php esc_html_e( 'Select Image', 'flexible-minimum-order' ); ?>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div style="margin-bottom: 20px;">
+                            <label for="flexmior_size_chart_display_type" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                <?php esc_html_e( 'Display Type', 'flexible-minimum-order' ); ?>
+                            </label>
+                            <select name="flexmior_size_chart_display_type" id="flexmior_size_chart_display_type" style="width: 100%; padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px;">
+                                <option value="tab" <?php selected( $display_type, 'tab' ); ?>><?php esc_html_e( 'Product Tab', 'flexible-minimum-order' ); ?></option>
+                                <option value="shortcode" <?php selected( $display_type, 'shortcode' ); ?>><?php esc_html_e( 'Shortcode', 'flexible-minimum-order' ); ?></option>
+                                <option value="popup" <?php selected( $display_type, 'popup' ); ?>><?php esc_html_e( 'Popup', 'flexible-minimum-order' ); ?></option>
+                            </select>
+                            <p style="font-size: 13px; color: #646970; margin-top: 5px;">
+                                <?php esc_html_e( 'Product Tab: Shows in product tabs | Shortcode: Use [flexmior_size_chart id="X"] | Popup: Shows as popup on product page', 'flexible-minimum-order' ); ?>
+                            </p>
+                        </div>
+                        
+                        <button type="submit" name="flexmior_save_size_chart" class="fmo-btn fmo-btn-primary" style="padding: 12px 30px; font-size: 16px;">
+                            <?php echo $current_chart ? esc_html__( 'Update Chart', 'flexible-minimum-order' ) : esc_html__( 'Create Chart', 'flexible-minimum-order' ); ?>
+                        </button>
+                        <?php if ( $current_chart ) : ?>
+                            <a href="<?php echo esc_url( admin_url( 'admin.php?page=flexible-minimum-order-size-chart' ) ); ?>" class="button" style="margin-left: 10px;"><?php esc_html_e( 'Cancel', 'flexible-minimum-order' ); ?></a>
+                        <?php endif; ?>
+                    </form>
+                </div>
+                
+                <!-- Charts List -->
+                <div class="fmo-card">
+                    <h2 class="fmo-card-title"><?php esc_html_e( 'Size Charts', 'flexible-minimum-order' ); ?></h2>
+                    
+                    <?php if ( empty( $charts ) ) : ?>
+                        <p style="color: #646970;"><?php esc_html_e( 'No size charts created yet.', 'flexible-minimum-order' ); ?></p>
+                    <?php else : ?>
+                        <div style="display: flex; flex-direction: column; gap: 15px;">
+                            <?php foreach ( $charts as $chart ) : ?>
+                                <div style="padding: 15px; border: 1px solid #e5e7eb; border-radius: 6px; background: #fff;">
+                                    <div style="display: flex; justify-content: space-between; align-items: start;">
+                                        <div style="flex: 1;">
+                                            <h3 style="margin: 0 0 5px 0; font-size: 16px;"><?php echo esc_html( $chart->title ); ?></h3>
+                                            <p style="margin: 0; font-size: 13px; color: #646970;">
+                                                <?php
+                                                $display_types = array(
+                                                    'tab' => __( 'Product Tab', 'flexible-minimum-order' ),
+                                                    'shortcode' => __( 'Shortcode', 'flexible-minimum-order' ),
+                                                    'popup' => __( 'Popup', 'flexible-minimum-order' )
+                                                );
+                                                echo esc_html( $display_types[ $chart->display_type ] ?? $chart->display_type );
+                                                ?>
+                                            </p>
+                                            <?php if ( $chart->display_type === 'shortcode' ) : ?>
+                                                <p style="margin: 5px 0 0 0; font-size: 12px; color: #2271b1; font-family: monospace;">
+                                                    [flexmior_size_chart id="<?php echo esc_attr( $chart->id ); ?>"]
+                                                </p>
+                                            <?php endif; ?>
+                                        </div>
+                                        <div style="display: flex; gap: 5px;">
+                                            <a href="<?php echo esc_url( admin_url( 'admin.php?page=flexible-minimum-order-size-chart&edit_chart=' . $chart->id ) ); ?>" class="button button-small"><?php esc_html_e( 'Edit', 'flexible-minimum-order' ); ?></a>
+                                            <a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=flexible-minimum-order-size-chart&delete_chart=' . $chart->id ), 'delete_size_chart_' . $chart->id ) ); ?>" class="button button-small" onclick="return confirm('<?php esc_attr_e( 'Are you sure you want to delete this size chart?', 'flexible-minimum-order' ); ?>');"><?php esc_html_e( 'Delete', 'flexible-minimum-order' ); ?></a>
+                                        </div>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Size Chart admin logic is handled in assets/admin.js (stable, no inline JS). -->
+        
+        <style>
+        #flexmior-size-chart-table-container {
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        #flexmior-table-body tr.selected {
+            background: #e3f2fd !important;
+        }
+        #flexmior-header-row th.selected {
+            background: #e3f2fd !important;
+        }
+        #flexmior_size_chart_image_upload_area:hover {
+            border-color: #2271b1;
+            background: #f0f9ff;
+        }
+        .flexmior-cell-input:focus {
+            outline: none;
+            border-color: #2271b1 !important;
+            box-shadow: 0 0 0 2px rgba(34, 113, 177, 0.1);
+        }
+        </style>
+        <?php
+    }
+    
+    /**
+     * Product Generator Settings Page
+     */
+    public function product_generator_page_html() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            return;
+        }
+        
+        // Обработваме генерирането
+        if ( isset( $_POST['flexmior_generate_products'] ) ) {
+            if ( isset( $_POST['flexmior_product_generator_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['flexmior_product_generator_nonce'] ) ), 'flexmior_generate_products' ) ) {
+                $product_count_simple = isset( $_POST['flexmior_product_count_simple'] ) ? absint( $_POST['flexmior_product_count_simple'] ) : 0;
+                $product_count_variable = isset( $_POST['flexmior_product_count_variable'] ) ? absint( $_POST['flexmior_product_count_variable'] ) : 0;
+                $product_count_grouped = isset( $_POST['flexmior_product_count_grouped'] ) ? absint( $_POST['flexmior_product_count_grouped'] ) : 0;
+                $category_ids = isset( $_POST['flexmior_product_categories'] ) ? array_map( 'absint', $_POST['flexmior_product_categories'] ) : array();
+                $tag_names = isset( $_POST['flexmior_product_tags'] ) ? sanitize_text_field( $_POST['flexmior_product_tags'] ) : '';
+                $min_price = isset( $_POST['flexmior_min_price'] ) ? floatval( $_POST['flexmior_min_price'] ) : 10;
+                $max_price = isset( $_POST['flexmior_max_price'] ) ? floatval( $_POST['flexmior_max_price'] ) : 100;
+                $generate_images = isset( $_POST['flexmior_generate_images'] ) && $_POST['flexmior_generate_images'] === '1' ? 1 : 0;
+                $generate_categories = isset( $_POST['flexmior_generate_categories'] ) && $_POST['flexmior_generate_categories'] === '1' ? 1 : 0;
+                
+                $total_count = $product_count_simple + $product_count_variable + $product_count_grouped;
+                
+                if ( $total_count === 0 ) {
+                    echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__( 'Please specify at least one product to generate.', 'flexible-minimum-order' ) . '</p></div>';
+                } else {
+                    // AJAX генериране с прогрес бар
+                    ?>
+                    <div id="flexmior-generation-progress" style="display: none; margin: 20px 0;">
+                        <div style="background: #f0f0f0; border-radius: 4px; padding: 3px; margin-bottom: 10px;">
+                            <div id="flexmior-progress-bar" style="background: #2271b1; height: 30px; border-radius: 4px; width: 0%; transition: width 0.3s; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: bold;">
+                                0%
+                            </div>
+                        </div>
+                        <p id="flexmior-progress-text" style="margin: 0; color: #646970;"><?php esc_html_e( 'Initializing...', 'flexible-minimum-order' ); ?></p>
+                    </div>
+                    <script>
+                    jQuery(document).ready(function($) {
+                        $('#flexmior-generation-progress').show();
+                        
+                        var data = {
+                            action: 'flexmior_generate_products_ajax',
+                            nonce: '<?php echo wp_create_nonce( 'flexmior_generate_products_ajax' ); ?>',
+                            simple_count: <?php echo $product_count_simple; ?>,
+                            variable_count: <?php echo $product_count_variable; ?>,
+                            grouped_count: <?php echo $product_count_grouped; ?>,
+                            category_ids: <?php echo json_encode( $category_ids ); ?>,
+                            tag_names: '<?php echo esc_js( $tag_names ); ?>',
+                            min_price: <?php echo $min_price; ?>,
+                            max_price: <?php echo $max_price; ?>,
+                            generate_images: <?php echo $generate_images ? 1 : 0; ?>,
+                            generate_categories: <?php echo $generate_categories ? 1 : 0; ?>
+                        };
+                        
+                        $.post(ajaxurl, data, function(response) {
+                            if (response.success) {
+                                $('#flexmior-progress-bar').css('width', '100%').text('100%');
+                                $('#flexmior-progress-text').html('<strong style="color: #46b450;">' + response.data.message + '</strong>');
+                                setTimeout(function() {
+                                    location.reload();
+                                }, 2000);
+                            } else {
+                                $('#flexmior-progress-bar').css('background', '#dc3232');
+                                $('#flexmior-progress-text').html('<strong style="color: #dc3232;">' + response.data.message + '</strong>');
+                            }
+                        }).fail(function() {
+                            $('#flexmior-progress-bar').css('background', '#dc3232');
+                            $('#flexmior-progress-text').html('<strong style="color: #dc3232;"><?php echo esc_js( __( 'Error generating products. Please try again.', 'flexible-minimum-order' ) ); ?></strong>');
+                        });
+                        
+                        // Симулация на прогрес (защото AJAX е синхронен)
+                        var progress = 0;
+                        var interval = setInterval(function() {
+                            progress += 5;
+                            if (progress <= 95) {
+                                $('#flexmior-progress-bar').css('width', progress + '%').text(progress + '%');
+                                $('#flexmior-progress-text').text('<?php echo esc_js( __( 'Generating products...', 'flexible-minimum-order' ) ); ?> ' + progress + '%');
+                            } else {
+                                clearInterval(interval);
+                            }
+                        }, 200);
+                    });
+                    </script>
+                    <?php
+                }
+            }
+        }
+        
+        // Вземаме категориите
+        $categories = get_terms( array(
+            'taxonomy' => 'product_cat',
+            'hide_empty' => false,
+        ) );
+        ?>
+        <div class="wrap fmo-admin">
+            <div class="fmo-header">
+                <h1 class="fmo-title"><?php esc_html_e( 'Product Generator', 'flexible-minimum-order' ); ?></h1>
+                <p class="fmo-subtitle"><?php esc_html_e( 'Generate test products for your WooCommerce store. Perfect for testing and development.', 'flexible-minimum-order' ); ?></p>
+            </div>
+            
+            <form method="post" action="">
+                <?php wp_nonce_field( 'flexmior_generate_products', 'flexmior_product_generator_nonce' ); ?>
+                
+                <div class="fmo-settings-container">
+                    <div class="fmo-card" style="margin-bottom: 30px;">
+                        <h2 class="fmo-card-title"><?php esc_html_e( 'Product Settings', 'flexible-minimum-order' ); ?></h2>
+                        
+                        <div style="display: grid; gap: 20px; margin-top: 20px;">
+                            <div>
+                                <label style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                    <?php esc_html_e( 'Product Types to Generate', 'flexible-minimum-order' ); ?>
+                                </label>
+                                <div style="display: grid; gap: 10px; margin-top: 10px;">
+                                    <div style="display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid #ddd; border-radius: 4px;">
+                                        <label style="display: flex; align-items: center; gap: 10px; flex: 1;">
+                                            <span style="min-width: 150px;"><?php esc_html_e( 'Simple Products:', 'flexible-minimum-order' ); ?></span>
+                                            <input type="number" name="flexmior_product_count_simple" id="flexmior_product_count_simple" value="10" min="0" max="100" style="width: 80px; padding: 6px; border: 1px solid #ddd; border-radius: 4px;">
+                                        </label>
+                                    </div>
+                                    <div style="display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid #ddd; border-radius: 4px;">
+                                        <label style="display: flex; align-items: center; gap: 10px; flex: 1;">
+                                            <span style="min-width: 150px;"><?php esc_html_e( 'Variable Products:', 'flexible-minimum-order' ); ?></span>
+                                            <input type="number" name="flexmior_product_count_variable" id="flexmior_product_count_variable" value="0" min="0" max="100" style="width: 80px; padding: 6px; border: 1px solid #ddd; border-radius: 4px;">
+                                        </label>
+                                    </div>
+                                    <div style="display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid #ddd; border-radius: 4px;">
+                                        <label style="display: flex; align-items: center; gap: 10px; flex: 1;">
+                                            <span style="min-width: 150px;"><?php esc_html_e( 'Grouped Products:', 'flexible-minimum-order' ); ?></span>
+                                            <input type="number" name="flexmior_product_count_grouped" id="flexmior_product_count_grouped" value="0" min="0" max="100" style="width: 80px; padding: 6px; border: 1px solid #ddd; border-radius: 4px;">
+                                        </label>
+                                    </div>
+                                </div>
+                                <p style="font-size: 13px; color: #646970; margin-top: 5px;"><?php esc_html_e( 'Set the number of products for each type. You can generate multiple types at once.', 'flexible-minimum-order' ); ?></p>
+                            </div>
+                            
+                            <div>
+                                <label style="display: flex; align-items: center; gap: 10px;">
+                                    <input type="checkbox" name="flexmior_generate_categories" value="1">
+                                    <span><?php esc_html_e( 'Auto-generate categories if needed', 'flexible-minimum-order' ); ?></span>
+                                </label>
+                                <p style="font-size: 13px; color: #646970; margin-top: 5px; margin-left: 28px;"><?php esc_html_e( 'If enabled, categories will be created based on product image names.', 'flexible-minimum-order' ); ?></p>
+                            </div>
+                            
+                            <div>
+                                <label style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                    <?php esc_html_e( 'Categories', 'flexible-minimum-order' ); ?>
+                                </label>
+                                <div style="max-height: 200px; overflow-y: auto; border: 1px solid #ddd; border-radius: 4px; padding: 10px;">
+                                    <?php if ( ! empty( $categories ) ) : ?>
+                                        <?php foreach ( $categories as $category ) : ?>
+                                            <label style="display: block; margin-bottom: 8px;">
+                                                <input type="checkbox" name="flexmior_product_categories[]" value="<?php echo esc_attr( $category->term_id ); ?>">
+                                                <?php echo esc_html( $category->name ); ?> (<?php echo esc_html( $category->count ); ?>)
+                                            </label>
+                                        <?php endforeach; ?>
+                                    <?php else : ?>
+                                        <p style="color: #646970; font-size: 13px;"><?php esc_html_e( 'No categories found. Products will be created without categories.', 'flexible-minimum-order' ); ?></p>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                            
+                            <div>
+                                <label for="flexmior_product_tags" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                    <?php esc_html_e( 'Tags (comma-separated)', 'flexible-minimum-order' ); ?>
+                                </label>
+                                <input type="text" name="flexmior_product_tags" id="flexmior_product_tags" placeholder="<?php esc_attr_e( 'test, sample, demo', 'flexible-minimum-order' ); ?>" style="width: 100%; padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px;">
+                                <p style="font-size: 13px; color: #646970; margin-top: 5px;"><?php esc_html_e( 'Enter tags separated by commas. If empty, random tags will be generated.', 'flexible-minimum-order' ); ?></p>
+                            </div>
+                            
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                                <div>
+                                    <label for="flexmior_min_price" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                        <?php esc_html_e( 'Min Price', 'flexible-minimum-order' ); ?>
+                                    </label>
+                                    <input type="number" name="flexmior_min_price" id="flexmior_min_price" value="10" min="0" step="0.01" style="width: 100%; padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px;">
+                                </div>
+                                
+                                <div>
+                                    <label for="flexmior_max_price" style="display: block; margin-bottom: 8px; font-weight: 500;">
+                                        <?php esc_html_e( 'Max Price', 'flexible-minimum-order' ); ?>
+                                    </label>
+                                    <input type="number" name="flexmior_max_price" id="flexmior_max_price" value="100" min="0" step="0.01" style="width: 100%; padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px;">
+                                </div>
+                            </div>
+                            
+                            <div>
+                                <label style="display: flex; align-items: center; gap: 10px;">
+                                    <input type="checkbox" name="flexmior_generate_images" value="1" checked>
+                                    <span><?php esc_html_e( 'Generate product images', 'flexible-minimum-order' ); ?></span>
+                                </label>
+                                <p style="font-size: 13px; color: #646970; margin-top: 5px; margin-left: 28px;">
+                                    <?php 
+                                    $images_dir = FLEXMIOR_PLUGIN_DIR . 'assets/product-images/';
+                                    $images_count = 0;
+                                    if ( is_dir( $images_dir ) ) {
+                                        $files = glob( $images_dir . '*.{jpg,jpeg,png,gif,webp}', GLOB_BRACE );
+                                        $images_count = $files ? count( $files ) : 0;
+                                    }
+                                    if ( $images_count > 0 ) {
+                                        echo sprintf( 
+                                            esc_html__( 'Found %d images in assets/product-images/ folder. These will be used randomly. If no images found, placeholder.com will be used.', 'flexible-minimum-order' ), 
+                                            $images_count 
+                                        );
+                                    } else {
+                                        echo esc_html__( 'No images found in assets/product-images/ folder. Placeholder.com will be used. To use your own images, upload them to: wp-content/plugins/flexible-minimum-order/assets/product-images/', 'flexible-minimum-order' );
+                                    }
+                                    ?>
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div style="margin-top: 30px;">
+                        <button type="submit" name="flexmior_generate_products" class="fmo-btn fmo-btn-primary" style="padding: 12px 30px; font-size: 16px;">
+                            <?php esc_html_e( 'Generate Products', 'flexible-minimum-order' ); ?>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+        <?php
+    }
+    
+    /**
+     * AJAX handler за генериране на продукти
+     */
+    public function ajax_generate_products() {
+        check_ajax_referer( 'flexmior_generate_products_ajax', 'nonce' );
+        
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( array( 'message' => __( 'You do not have permission to perform this action.', 'flexible-minimum-order' ) ) );
+        }
+        
+        $simple_count = isset( $_POST['simple_count'] ) ? absint( $_POST['simple_count'] ) : 0;
+        $variable_count = isset( $_POST['variable_count'] ) ? absint( $_POST['variable_count'] ) : 0;
+        $grouped_count = isset( $_POST['grouped_count'] ) ? absint( $_POST['grouped_count'] ) : 0;
+        $category_ids = isset( $_POST['category_ids'] ) ? array_map( 'absint', $_POST['category_ids'] ) : array();
+        $tag_names = isset( $_POST['tag_names'] ) ? sanitize_text_field( $_POST['tag_names'] ) : '';
+        $min_price = isset( $_POST['min_price'] ) ? floatval( $_POST['min_price'] ) : 10;
+        $max_price = isset( $_POST['max_price'] ) ? floatval( $_POST['max_price'] ) : 100;
+        $generate_images = isset( $_POST['generate_images'] ) && $_POST['generate_images'] === '1' ? 1 : 0;
+        $generate_categories = isset( $_POST['generate_categories'] ) && $_POST['generate_categories'] === '1' ? 1 : 0;
+        
+        $total_generated = 0;
+        $generated_simple = 0;
+        $generated_variable = 0;
+        $generated_grouped = 0;
+        
+        // Генерираме Simple продукти
+        if ( $simple_count > 0 ) {
+            $generated_simple = $this->generate_test_products( $simple_count, 'simple', $category_ids, $tag_names, $min_price, $max_price, $generate_images, $generate_categories );
+            $total_generated += $generated_simple;
+        }
+        
+        // Генерираме Variable продукти
+        if ( $variable_count > 0 ) {
+            $generated_variable = $this->generate_test_products( $variable_count, 'variable', $category_ids, $tag_names, $min_price, $max_price, $generate_images, $generate_categories );
+            $total_generated += $generated_variable;
+        }
+        
+        // Генерираме Grouped продукти
+        if ( $grouped_count > 0 ) {
+            $generated_grouped = $this->generate_test_products( $grouped_count, 'grouped', $category_ids, $tag_names, $min_price, $max_price, $generate_images, $generate_categories );
+            $total_generated += $generated_grouped;
+        }
+        
+        if ( $total_generated > 0 ) {
+            $message = sprintf( 
+                __( 'Successfully generated %d products! (Simple: %d, Variable: %d, Grouped: %d)', 'flexible-minimum-order' ),
+                $total_generated,
+                $generated_simple,
+                $generated_variable,
+                $generated_grouped
+            );
+            wp_send_json_success( array( 'message' => $message ) );
+        } else {
+            wp_send_json_error( array( 'message' => __( 'Error generating products. Please try again.', 'flexible-minimum-order' ) ) );
+        }
+    }
+    
+    /**
+     * Генерира тестови продукти
+     */
+    private function generate_test_products( $count, $type, $category_ids, $tag_names, $min_price, $max_price, $generate_images, $generate_categories = false ) {
+        // Вземаме всички налични изображения
+        $images_dir = FLEXMIOR_PLUGIN_DIR . 'assets/product-images/';
+        $image_files = array();
+        if ( is_dir( $images_dir ) ) {
+            $files = glob( $images_dir . '*.{jpg,jpeg,png,gif,webp}', GLOB_BRACE );
+            if ( $files ) {
+                $image_files = $files;
+            }
+        }
+        
+        $tags_array = ! empty( $tag_names ) ? array_map( 'trim', explode( ',', $tag_names ) ) : array( 'test', 'sample', 'demo', 'generated' );
+        
+        $generated = 0;
+        $image_index = 0;
+        
+        for ( $i = 0; $i < $count; $i++ ) {
+            // Избираме изображение (циклично ако има повече продукти от изображения)
+            $current_image_file = null;
+            $product_name = '';
+            $product_description = '';
+            
+            if ( ! empty( $image_files ) ) {
+                $current_image_file = $image_files[ $image_index % count( $image_files ) ];
+                $image_index++;
+                
+                // Генерираме име от името на файла
+                $filename = basename( $current_image_file );
+                $filename_without_ext = pathinfo( $filename, PATHINFO_FILENAME );
+                
+                // Премахваме "wpsupporting" и форматираме
+                $name_parts = explode( ' ', str_replace( array( 'wpsupporting' ), '', strtolower( $filename_without_ext ) ) );
+                $name_parts = array_filter( array_map( 'trim', $name_parts ) );
+                
+                if ( ! empty( $name_parts ) ) {
+                    $product_name = ucwords( implode( ' ', $name_parts ) );
+                    if ( $i > 0 && count( $image_files ) <= $count && $image_index > count( $image_files ) ) {
+                        $product_name .= ' ' . ( floor( ( $image_index - 1 ) / count( $image_files ) ) + 1 );
+                    }
+                } else {
+                    $product_name = 'Product ' . ( $i + 1 );
+                }
+                
+                // Генерираме описание
+                $product_description = $this->generate_product_description( $product_name, $filename_without_ext );
+            } else {
+                $product_name = 'Test Product ' . ( $i + 1 );
+                $product_description = 'This is a test product generated for development purposes.';
+            }
+            
+            // Създаваме продукт според типа
+            if ( $type === 'variable' ) {
+                $product = new WC_Product_Variable();
+            } elseif ( $type === 'grouped' ) {
+                $product = new WC_Product_Grouped();
+            } else {
+                $product = new WC_Product();
+            }
+            
+            $product->set_name( $product_name );
+            $product->set_description( $product_description );
+            $product->set_short_description( 'High-quality ' . strtolower( $product_name ) . ' perfect for your needs.' );
+            $product->set_regular_price( wp_rand( $min_price * 100, $max_price * 100 ) / 100 );
+            $product->set_status( 'publish' );
+            $product->set_catalog_visibility( 'visible' );
+            $product->set_stock_status( 'instock' );
+            $product->set_manage_stock( false );
+            
+            if ( $generate_images && $current_image_file ) {
+                $image_id = $this->upload_image_from_file( $current_image_file );
+                if ( $image_id ) {
+                    $product->set_image_id( $image_id );
+                }
+            }
+            
+            $product_id = $product->save();
+            
+            if ( $product_id ) {
+                // Генерираме категории от името на продукта ако е необходимо
+                $final_category_ids = $category_ids;
+                if ( $generate_categories && ! empty( $current_image_file ) ) {
+                    $category_name = $this->extract_category_from_filename( basename( $current_image_file ) );
+                    if ( $category_name ) {
+                        $category_term = get_term_by( 'name', $category_name, 'product_cat' );
+                        if ( ! $category_term ) {
+                            $term = wp_insert_term( $category_name, 'product_cat' );
+                            if ( ! is_wp_error( $term ) ) {
+                                $final_category_ids[] = $term['term_id'];
+                            }
+                        } else {
+                            $final_category_ids[] = $category_term->term_id;
+                        }
+                    }
+                }
+                
+                // Добавяме категории
+                if ( ! empty( $final_category_ids ) ) {
+                    wp_set_object_terms( $product_id, array_unique( $final_category_ids ), 'product_cat' );
+                }
+                
+                // Добавяме тагове
+                if ( ! empty( $tags_array ) ) {
+                    wp_set_object_terms( $product_id, $tags_array, 'product_tag' );
+                }
+                
+                $generated++;
+            }
+        }
+        
+        return $generated;
+    }
+    
+    /**
+     * Генерира описание за продукт
+     */
+    private function generate_product_description( $product_name, $filename ) {
+        $descriptions = array(
+            'Discover the perfect ' . strtolower( $product_name ) . ' designed for modern lifestyles. Crafted with attention to detail and quality materials.',
+            'Experience premium quality with our ' . strtolower( $product_name ) . '. Perfect combination of style and functionality.',
+            'Introducing our latest ' . strtolower( $product_name ) . ' - a perfect blend of innovation and design. Made to exceed your expectations.',
+            'Elevate your style with our exceptional ' . strtolower( $product_name ) . '. Premium quality and outstanding performance.',
+            'The ' . strtolower( $product_name ) . ' you\'ve been waiting for. Superior craftsmanship meets contemporary design.',
+        );
+        
+        return $descriptions[ array_rand( $descriptions ) ];
+    }
+    
+    /**
+     * Извлича категория от името на файла
+     */
+    private function extract_category_from_filename( $filename ) {
+        $filename_lower = strtolower( $filename );
+        
+        if ( strpos( $filename_lower, 'shoe' ) !== false ) {
+            return 'Shoes';
+        } elseif ( strpos( $filename_lower, 'headphone' ) !== false || strpos( $filename_lower, 'earbud' ) !== false ) {
+            return 'Audio';
+        } elseif ( strpos( $filename_lower, 'phone' ) !== false || strpos( $filename_lower, 'tablet' ) !== false ) {
+            return 'Electronics';
+        } elseif ( strpos( $filename_lower, 'backpack' ) !== false ) {
+            return 'Bags & Luggage';
+        } elseif ( strpos( $filename_lower, 'helmet' ) !== false ) {
+            return 'Safety';
+        } elseif ( strpos( $filename_lower, 'car' ) !== false || strpos( $filename_lower, 'vehicle' ) !== false ) {
+            return 'Vehicles';
+        } elseif ( strpos( $filename_lower, 'glasses' ) !== false || strpos( $filename_lower, 'eyewear' ) !== false ) {
+            return 'Accessories';
+        } elseif ( strpos( $filename_lower, 'bottle' ) !== false || strpos( $filename_lower, 'container' ) !== false ) {
+            return 'Drinkware';
+        } elseif ( strpos( $filename_lower, 'robot' ) !== false || strpos( $filename_lower, 'drone' ) !== false ) {
+            return 'Technology';
+        }
+        
+        return 'General';
+    }
+    
+    
+    /**
+     * Качва изображение от локален файл
+     */
+    private function upload_image_from_file( $file_path ) {
+        if ( ! file_exists( $file_path ) ) {
+            return false;
+        }
+        
+        require_once( ABSPATH . 'wp-admin/includes/file.php' );
+        require_once( ABSPATH . 'wp-admin/includes/media.php' );
+        require_once( ABSPATH . 'wp-admin/includes/image.php' );
+        
+        $filename = basename( $file_path );
+        $file_array = array(
+            'name' => $filename,
+            'tmp_name' => $file_path
+        );
+        
+        // Копираме файла в temp директорията на WordPress
+        $tmp = wp_tempnam( $filename );
+        if ( ! copy( $file_path, $tmp ) ) {
+            return false;
+        }
+        
+        $file_array['tmp_name'] = $tmp;
+        
+        $id = media_handle_sideload( $file_array, 0 );
+        
+        // Изтриваме временния файл
+        @unlink( $tmp );
+        
+        if ( is_wp_error( $id ) ) {
+            return false;
+        }
+        
+        return $id;
+    }
+    
+    /**
+     * Качва изображение от URL
+     */
+    private function upload_image_from_url( $url, $filename ) {
+        require_once( ABSPATH . 'wp-admin/includes/file.php' );
+        require_once( ABSPATH . 'wp-admin/includes/media.php' );
+        require_once( ABSPATH . 'wp-admin/includes/image.php' );
+        
+        $tmp = download_url( $url );
+        if ( is_wp_error( $tmp ) ) {
+            return false;
+        }
+        
+        $file_array = array(
+            'name' => $filename,
+            'tmp_name' => $tmp
+        );
+        
+        $id = media_handle_sideload( $file_array, 0 );
+        
+        if ( is_wp_error( $id ) ) {
+            @unlink( $file_array['tmp_name'] );
+            return false;
+        }
+        
+        return $id;
     }
 }
 

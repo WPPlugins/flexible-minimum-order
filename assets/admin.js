@@ -93,7 +93,10 @@ jQuery(document).ready(function($) {
         var newIndex = rowCount;
         
         // Build products select options
-        var productsSelect = '<option value="0">' + (typeof flexmiorAdmin !== 'undefined' && flexmiorAdmin.strings && flexmiorAdmin.strings.selectProduct ? flexmiorAdmin.strings.selectProduct : '-- Select Product --') + '</option>';
+        var discountOnlyText = (typeof flexmiorAdmin !== 'undefined' && flexmiorAdmin.strings && flexmiorAdmin.strings.discountOnly) 
+            ? flexmiorAdmin.strings.discountOnly 
+            : '-- Discount Only (No Product) --';
+        var productsSelect = '<option value="0">' + discountOnlyText + '</option>';
         
         // Try to get products from localized data first
         if (typeof flexmiorAdmin !== 'undefined' && flexmiorAdmin.allProducts && Array.isArray(flexmiorAdmin.allProducts) && flexmiorAdmin.allProducts.length > 0) {
@@ -110,10 +113,13 @@ jQuery(document).ready(function($) {
                 var existingSelect = firstRow.find('.fmo-product-select');
                 if (existingSelect.length > 0) {
                     productsSelect = existingSelect.html();
+                } else {
+                    // If no existing select, use default with discount only option
+                    productsSelect = '<option value="0">' + discountOnlyText + '</option>';
                 }
             } else {
-                alert('Error: Cannot add product row. Products data not available. Please refresh the page.');
-                return;
+                // If no rows exist, use default with discount only option
+                productsSelect = '<option value="0">' + discountOnlyText + '</option>';
             }
         }
         
@@ -210,11 +216,8 @@ jQuery(document).ready(function($) {
     $(document).on('click', '.fmo-remove-product-row', function(e) {
         e.preventDefault();
         var tbody = $('#fmo-auto-add-products-tbody');
-        if (tbody.find('tr').length > 1) {
-            removeProductRow(this);
-        } else {
-            alert('You must have at least one product row.');
-        }
+        // Allow removing all rows - user can disable auto-add by removing all rows
+        removeProductRow(this);
     });
     
     // Handle discount type change in table rows
@@ -820,4 +823,593 @@ jQuery(document).ready(function($) {
             alert(errorMsg);
         }
     }
+
+    /**
+     * Size Chart Admin (builder)
+     * - Works only on Size Chart admin page (detects DOM)
+     * - Serializes table into hidden input before submit
+     * - Loads existing table content on edit
+     */
+    (function initSizeChartAdmin() {
+        var $builder = $('#flexmior-size-chart-builder');
+        if ($builder.length === 0) {
+            return;
+        }
+
+        // Optional visible indicator (helps when console is silent)
+        try {
+            if ($('#flexmior-size-chart-js-indicator').length === 0) {
+                $('.fmo-card-title').first().after(
+                    '<div id="flexmior-size-chart-js-indicator" style="margin: 8px 0 12px 0; font-size: 12px; color: #2271b1;">Size Chart JS: loaded</div>'
+                );
+            }
+        } catch (e) {
+            // no-op
+        }
+
+        var selectedRow = null;
+        var selectedColumn = null;
+
+        function escapeHtml(str) {
+            return $('<div>').text(str || '').html();
+        }
+
+        function setHiddenContent(html) {
+            var $hidden = $('#flexmior_size_chart_content');
+            if ($hidden.length) {
+                $hidden.val(html);
+                $hidden.attr('value', html);
+                if ($hidden[0]) {
+                    $hidden[0].value = html;
+                }
+            }
+        }
+
+        function updateTableHTML() {
+            var $table = $('#flexmior-size-chart-table');
+            var $headerRow = $('#flexmior-header-row');
+            var $tbody = $('#flexmior-table-body');
+
+            if ($table.length === 0 || $headerRow.length === 0 || $tbody.length === 0) {
+                setHiddenContent('');
+                return '';
+            }
+
+            var html = '<table style="width: 100%; border-collapse: collapse; border: 1px solid #ddd;">';
+
+            // Header
+            html += '<thead><tr>';
+            $headerRow.find('th').each(function() {
+                var val = $(this).find('input').val();
+                val = escapeHtml(val);
+                html += '<th style="padding: 12px; border: 1px solid #e5e7eb; background: #f9fafb; font-weight: 600; text-align: left;">' + (val || '&nbsp;') + '</th>';
+            });
+            html += '</tr></thead>';
+
+            // Body
+            html += '<tbody>';
+            $tbody.find('tr').each(function() {
+                html += '<tr>';
+                $(this).find('td').each(function() {
+                    var val = $(this).find('input').val();
+                    val = escapeHtml(val);
+                    html += '<td style="padding: 12px; border: 1px solid #e5e7eb; background: #fff;">' + (val || '&nbsp;') + '</td>';
+                });
+                html += '</tr>';
+            });
+            html += '</tbody></table>';
+
+            setHiddenContent(html);
+            return html;
+        }
+
+        function ensureTableIds() {
+            var $table = $('#flexmior-size-chart-table');
+            if ($table.length === 0) {
+                console.log('FLEXMIOR: Table not found in ensureTableIds');
+                return;
+            }
+            $table.attr('id', 'flexmior-size-chart-table');
+
+            // Try to find header row in thead first
+            var $theadTr = $table.find('thead tr').first();
+            if ($theadTr.length > 0) {
+                $theadTr.attr('id', 'flexmior-header-row');
+                console.log('FLEXMIOR: Header row found in thead');
+            } else {
+                // If no thead, check if header row exists directly in table
+                var $existingHeader = $('#flexmior-header-row');
+                if ($existingHeader.length > 0) {
+                    console.log('FLEXMIOR: Header row already has ID');
+                } else {
+                    // Try to find first row and make it header if it looks like header
+                    var $firstRow = $table.find('tr').first();
+                    if ($firstRow.length > 0 && $firstRow.find('th').length > 0) {
+                        // Wrap in thead if not already
+                        if ($firstRow.closest('thead').length === 0) {
+                            $firstRow.wrapAll('<thead></thead>');
+                        }
+                        $firstRow.attr('id', 'flexmior-header-row');
+                        console.log('FLEXMIOR: Created header row from first row');
+                    }
+                }
+            }
+
+            // Try to find tbody first
+            var $tbody = $table.find('tbody').first();
+            if ($tbody.length > 0) {
+                $tbody.attr('id', 'flexmior-table-body');
+                console.log('FLEXMIOR: Table body found in tbody');
+            } else {
+                // If no tbody, check if table body exists
+                var $existingBody = $('#flexmior-table-body');
+                if ($existingBody.length > 0) {
+                    console.log('FLEXMIOR: Table body already has ID');
+                } else {
+                    // Find all rows except header and wrap in tbody
+                    var $allRows = $table.find('tr');
+                    var $dataRows = $allRows.not('#flexmior-header-row');
+                    if ($dataRows.length > 0) {
+                        // Wrap data rows in tbody if not already
+                        if ($dataRows.first().closest('tbody').length === 0) {
+                            $dataRows.wrapAll('<tbody></tbody>');
+                        }
+                        $table.find('tbody').first().attr('id', 'flexmior-table-body');
+                        console.log('FLEXMIOR: Created table body from data rows');
+                    }
+                }
+            }
+        }
+
+        function convertCellsToInputs() {
+            console.log('FLEXMIOR: convertCellsToInputs() called');
+            
+            // Convert header cells
+            var $headerRow = $('#flexmior-header-row');
+            if ($headerRow.length === 0) {
+                console.log('FLEXMIOR: Header row not found');
+            } else {
+                console.log('FLEXMIOR: Found header row, converting cells');
+                $headerRow.find('th').each(function(index) {
+                    var $th = $(this);
+                    var $input = $th.find('input.flexmior-cell-input');
+                    
+                    // Always replace content with input to ensure editability
+                    var text = $th.text().trim();
+                    // Also check for innerHTML in case text is wrapped
+                    if (!text || text === '&nbsp;' || text === '') {
+                        var innerText = $th.find('input').val() || '';
+                        if (innerText) {
+                            text = innerText;
+                        } else {
+                            text = '';
+                        }
+                    }
+                    
+                    var escaped = escapeHtml(text).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+                    $th.html('<input type="text" class="flexmior-cell-input" value="' + escaped + '" style="width: 100%; border: none; background: transparent; padding: 4px;">');
+                    console.log('FLEXMIOR: Header cell ' + index + ' converted, value: ' + text);
+                });
+            }
+
+            // Convert body cells
+            var $tbody = $('#flexmior-table-body');
+            if ($tbody.length === 0) {
+                console.log('FLEXMIOR: Table body not found');
+            } else {
+                console.log('FLEXMIOR: Found table body, converting cells');
+                $tbody.find('tr').each(function(rowIndex) {
+                    $(this).find('td').each(function(cellIndex) {
+                        var $td = $(this);
+                        var $input = $td.find('input.flexmior-cell-input');
+                        
+                        // Always replace content with input to ensure editability
+                        var text = $td.text().trim();
+                        // Also check for innerHTML in case text is wrapped
+                        if (!text || text === '&nbsp;' || text === '') {
+                            var innerText = $td.find('input').val() || '';
+                            if (innerText) {
+                                text = innerText;
+                            } else {
+                                text = '';
+                            }
+                        }
+                        
+                        var escaped = escapeHtml(text).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+                        $td.html('<input type="text" class="flexmior-cell-input" value="' + escaped + '" style="width: 100%; border: 1px solid #ddd; padding: 8px; border-radius: 4px;">');
+                        console.log('FLEXMIOR: Body cell [' + rowIndex + ',' + cellIndex + '] converted, value: ' + text);
+                    });
+                });
+            }
+            
+            console.log('FLEXMIOR: convertCellsToInputs() completed');
+        }
+
+        function loadExistingTableIfAny() {
+            var $tpl = $('#flexmior-existing-chart-content');
+            if ($tpl.length === 0) {
+                console.log('FLEXMIOR: No existing chart content template found');
+                return false;
+            }
+
+            var existingHTML = $tpl.html() || '';
+            console.log('FLEXMIOR: Existing HTML length:', existingHTML.length);
+            console.log('FLEXMIOR: Existing HTML preview:', existingHTML.substring(0, 200));
+            
+            if (existingHTML.indexOf('<table') === -1) {
+                console.log('FLEXMIOR: No table found in existing HTML');
+                return false;
+            }
+
+            try {
+                // Create a temporary container to parse the HTML
+                var $temp = $('<div>').html(existingHTML);
+                var $existingTable = $temp.find('table').first();
+                if ($existingTable.length === 0) {
+                    console.log('FLEXMIOR: Could not find table element in HTML');
+                    return false;
+                }
+
+                console.log('FLEXMIOR: Found existing table, replacing current table');
+                
+                // Get the table container and current table
+                var $tableContainer = $('#flexmior-size-chart-table-container');
+                var $currentTable = $('#flexmior-size-chart-table');
+                
+                if ($currentTable.length === 0) {
+                    console.error('FLEXMIOR: Current table not found in DOM');
+                    return false;
+                }
+
+                if ($tableContainer.length === 0) {
+                    console.error('FLEXMIOR: Table container not found in DOM');
+                    return false;
+                }
+
+                // Clone the existing table to preserve it
+                var $newTable = $existingTable.clone(true, true); // Deep clone with data and events
+                
+                // Remove any existing IDs from the cloned table to avoid conflicts
+                $newTable.removeAttr('id');
+                $newTable.find('[id]').removeAttr('id');
+                
+                // Ensure proper structure: thead and tbody BEFORE replacing
+                var $newHeaderRow = $newTable.find('thead tr').first();
+                if ($newHeaderRow.length === 0) {
+                    // No thead, check if first row has th elements
+                    var $firstRow = $newTable.find('tr').first();
+                    if ($firstRow.length > 0 && $firstRow.find('th').length > 0) {
+                        // Wrap first row in thead
+                        $firstRow.wrapAll('<thead></thead>');
+                        console.log('FLEXMIOR: Wrapped first row in thead');
+                    }
+                }
+                
+                var $newTbody = $newTable.find('tbody');
+                if ($newTbody.length === 0) {
+                    // No tbody, wrap all rows except header in tbody
+                    var $allRows = $newTable.find('tr');
+                    var $headerRow = $newTable.find('thead tr').first();
+                    var $dataRows = $allRows.not($headerRow);
+                    if ($dataRows.length > 0) {
+                        $dataRows.wrapAll('<tbody></tbody>');
+                        console.log('FLEXMIOR: Wrapped data rows in tbody');
+                    }
+                }
+                
+                // Set ID before replacing
+                $newTable.attr('id', 'flexmior-size-chart-table');
+                
+                // Replace current table with saved one
+                $currentTable.replaceWith($newTable);
+                
+                console.log('FLEXMIOR: Table replaced, waiting for DOM update...');
+                
+                // Wait for DOM to update, then ensure structure
+                // Use requestAnimationFrame for better timing
+                requestAnimationFrame(function() {
+                    setTimeout(function() {
+                        // Verify table exists
+                        var $replacedTable = $('#flexmior-size-chart-table');
+                        if ($replacedTable.length === 0) {
+                            console.error('FLEXMIOR: Table not found after replacement!');
+                            return;
+                        }
+                        
+                        console.log('FLEXMIOR: Table found in DOM, ensuring IDs');
+                        
+                        // Re-ensure IDs after replacement
+                        var idsOk = ensureTableIds();
+                        
+                        if (!idsOk) {
+                            console.error('FLEXMIOR: IDs not set correctly, retrying...');
+                            setTimeout(function() {
+                                ensureTableIds();
+                            }, 50);
+                        }
+                        
+                        // Verify IDs are set
+                        var $headerRow = $('#flexmior-header-row');
+                        var $tbody = $('#flexmior-table-body');
+                        
+                        console.log('FLEXMIOR: Header row found:', $headerRow.length > 0);
+                        console.log('FLEXMIOR: Table body found:', $tbody.length > 0);
+                        
+                        if ($headerRow.length === 0 || $tbody.length === 0) {
+                            console.error('FLEXMIOR: Structure not correct, trying to fix...');
+                            ensureTableIds();
+                            
+                            // Final check
+                            var $finalHeader = $('#flexmior-header-row');
+                            var $finalBody = $('#flexmior-table-body');
+                            if ($finalHeader.length === 0 || $finalBody.length === 0) {
+                                console.error('FLEXMIOR: Failed to set up table structure!');
+                                return;
+                            }
+                        }
+                        
+                        console.log('FLEXMIOR: Converting cells to inputs');
+                        
+                        // Convert all cells to inputs
+                        convertCellsToInputs();
+                        
+                        // Update hidden field
+                        updateTableHTML();
+                        
+                        console.log('FLEXMIOR: Existing table loaded and converted successfully');
+                    }, 150);
+                });
+                
+                return true;
+            } catch (e) {
+                console.error('FLEXMIOR: Error loading existing table:', e);
+                console.error('FLEXMIOR: Error stack:', e.stack);
+                return false;
+            }
+        }
+
+        // Media uploader
+        $(document).on('click', '#flexmior_upload_size_chart_image', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            if (typeof wp === 'undefined' || typeof wp.media === 'undefined') {
+                alert('WordPress Media Library is not available. Please refresh the page.');
+                return false;
+            }
+
+            var frame = wp.media({
+                title: 'Select Size Chart Image',
+                button: { text: 'Use this image' },
+                multiple: false,
+                library: { type: 'image' }
+            });
+
+            frame.on('select', function() {
+                var attachment = frame.state().get('selection').first().toJSON();
+                $('#flexmior_size_chart_image').val(attachment.id);
+                $('#flexmior_size_chart_image_preview').html(
+                    '<div style="position: relative; display: inline-block;">' +
+                    '<img src="' + attachment.url + '" style="max-width: 300px; height: auto; border-radius: 6px;">' +
+                    '<button type="button" class="button" id="flexmior_remove_size_chart_image" style="position: absolute; top: -10px; right: -10px; background: #dc3232; color: #fff; border: none; border-radius: 50%; width: 30px; height: 30px; cursor: pointer; font-size: 18px; line-height: 1;">×</button>' +
+                    '</div>'
+                );
+                $('#flexmior_upload_size_chart_image').hide();
+            });
+
+            frame.open();
+            return false;
+        });
+
+        $(document).on('click', '#flexmior_remove_size_chart_image', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            $('#flexmior_size_chart_image').val('');
+            $('#flexmior_size_chart_image_preview').html(
+                '<div style="color: #646970;">' +
+                '<p style="margin: 0; font-size: 14px; color: #646970;">Click to upload size chart image<br>' +
+                '<span style="font-size: 12px;">or drag and drop</span></p>' +
+                '</div>'
+            );
+            $('#flexmior_upload_size_chart_image').show();
+            return false;
+        });
+
+        // Builder buttons
+        $(document).on('click', '#flexmior-add-row', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            var $table = $('#flexmior-size-chart-table');
+            var $tbody = $('#flexmior-table-body');
+            var $headerRow = $('#flexmior-header-row');
+            
+            // Ensure IDs are set
+            ensureTableIds();
+            
+            // Get column count from header row
+            var colCount = $headerRow.length > 0 ? $headerRow.find('th').length : $table.find('thead th').length;
+
+            if (colCount <= 0) {
+                alert('Please add at least one column first.');
+                return false;
+            }
+
+            if ($tbody.length === 0) {
+                console.error('FLEXMIOR: Table body not found');
+                return false;
+            }
+
+            var $newRow = $('<tr></tr>');
+            for (var i = 0; i < colCount; i++) {
+                $newRow.append(
+                    '<td style="padding: 12px; border: 1px solid #e5e7eb; background: #fff;">' +
+                    '<input type="text" class="flexmior-cell-input" value="" style="width: 100%; border: 1px solid #ddd; padding: 8px; border-radius: 4px;">' +
+                    '</td>'
+                );
+            }
+            $tbody.append($newRow);
+            updateTableHTML();
+            return false;
+        });
+
+        $(document).on('click', '#flexmior-add-column', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            // Ensure IDs are set
+            ensureTableIds();
+            
+            var $headerRow = $('#flexmior-header-row');
+            var $tbody = $('#flexmior-table-body');
+            
+            if ($headerRow.length === 0) {
+                console.error('FLEXMIOR: Header row not found');
+                alert('Table structure is not ready. Please refresh the page.');
+                return false;
+            }
+
+            $headerRow.append(
+                '<th style="padding: 12px; border: 1px solid #e5e7eb; background: #f9fafb; font-weight: 600; text-align: left; min-width: 120px;">' +
+                '<input type="text" class="flexmior-cell-input" value="" style="width: 100%; border: none; background: transparent; padding: 4px;">' +
+                '</th>'
+            );
+
+            if ($tbody.length > 0) {
+                $tbody.find('tr').each(function() {
+                    $(this).append(
+                        '<td style="padding: 12px; border: 1px solid #e5e7eb; background: #fff;">' +
+                        '<input type="text" class="flexmior-cell-input" value="" style="width: 100%; border: 1px solid #ddd; padding: 8px; border-radius: 4px;">' +
+                        '</td>'
+                    );
+                });
+            }
+
+            updateTableHTML();
+            return false;
+        });
+
+        $(document).on('click', '#flexmior-remove-row', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            // Ensure IDs are set
+            ensureTableIds();
+            
+            var $tbody = $('#flexmior-table-body');
+            
+            if ($tbody.length === 0) {
+                console.error('FLEXMIOR: Table body not found');
+                alert('Table structure is not ready. Please refresh the page.');
+                return false;
+            }
+
+            var $rows = $tbody.find('tr');
+            
+            if (selectedRow && selectedRow.length > 0 && $.contains(document.body, selectedRow[0])) {
+                // Remove selected row
+                if ($rows.length > 1) {
+                    selectedRow.remove();
+                    selectedRow = null;
+                } else {
+                    alert('You must have at least one row.');
+                    return false;
+                }
+            } else {
+                // Remove last row
+                if ($rows.length > 1) {
+                    $rows.last().remove();
+                } else {
+                    alert('You must have at least one row.');
+                    return false;
+                }
+            }
+            
+            updateTableHTML();
+            return false;
+        });
+
+        $(document).on('click', '#flexmior-remove-column', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            // Ensure IDs are set
+            ensureTableIds();
+            
+            var $headerRow = $('#flexmior-header-row');
+            var $tbody = $('#flexmior-table-body');
+            
+            if ($headerRow.length === 0) {
+                console.error('FLEXMIOR: Header row not found');
+                alert('Table structure is not ready. Please refresh the page.');
+                return false;
+            }
+
+            var colCount = $headerRow.find('th').length;
+            if (colCount <= 1) {
+                alert('You must have at least one column.');
+                return false;
+            }
+
+            if (selectedColumn !== null && selectedColumn >= 0 && selectedColumn < colCount) {
+                // Remove selected column
+                $headerRow.find('th').eq(selectedColumn).remove();
+                if ($tbody.length > 0) {
+                    $tbody.find('tr').each(function() {
+                        $(this).find('td').eq(selectedColumn).remove();
+                    });
+                }
+                selectedColumn = null;
+            } else {
+                // Remove last column
+                $headerRow.find('th').last().remove();
+                if ($tbody.length > 0) {
+                    $tbody.find('tr').each(function() {
+                        $(this).find('td').last().remove();
+                    });
+                }
+            }
+
+            updateTableHTML();
+            return false;
+        });
+
+        // Row/column selection
+        $(document).on('click', '#flexmior-table-body tr', function() {
+            $('#flexmior-table-body tr').removeClass('selected');
+            $(this).addClass('selected');
+            selectedRow = $(this);
+        });
+
+        $(document).on('click', '#flexmior-header-row th', function() {
+            $('#flexmior-header-row th').removeClass('selected');
+            $(this).addClass('selected');
+            selectedColumn = $(this).index();
+        });
+
+        // Update on input
+        $(document).on('input', '#flexmior-size-chart-builder .flexmior-cell-input', function() {
+            updateTableHTML();
+        });
+
+        // Ensure hidden field is set right before submit
+        $(document).on('submit', '#flexmior-size-chart-form', function() {
+            updateTableHTML();
+        });
+
+        // Init: Wait for DOM to be fully ready, then load existing table
+        setTimeout(function() {
+            console.log('FLEXMIOR: Starting initialization');
+            var loadedExisting = loadExistingTableIfAny();
+            
+            if (!loadedExisting) {
+                // No existing table, just ensure structure
+                console.log('FLEXMIOR: No existing table, ensuring structure');
+                ensureTableIds();
+                convertCellsToInputs();
+                updateTableHTML();
+            }
+            // If loadedExisting is true, loadExistingTableIfAny() will handle the conversion
+        }, 300);
+    })();
 });
