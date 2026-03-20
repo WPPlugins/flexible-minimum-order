@@ -5,7 +5,7 @@ Tags: woocommerce, minimum order, cart, checkout, ecommerce
 Requires at least: 6.1
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.4.1
+Stable tag: 1.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -90,6 +90,16 @@ Yes! The plugin follows WordPress security best practices with proper nonce veri
 5. About page with plugin information
 
 == Changelog ==
+
+= 1.5.0 =
+* **New:** Size Chart feature (Beta) – display size guide tables in product tabs, via shortcode, or as popup
+* **New:** Bulk Edit Products – edit prices, stock, and apply bulk promotions in a table view with search and filters
+* **Performance:** Frontend CSS loads only on cart, checkout, shop, and product pages (not on blog/archive)
+* **Performance:** Color CSS variables injection limited to WooCommerce pages only
+* **Performance:** Auto Add Product product list limited to 500 items for faster loading
+* **Performance:** Added lightweight frontend.css (~3 KB) with only notice styles
+* Size Chart marked as Beta in admin interface
+* Plugin optimized for speed and compatibility with latest WordPress
 
 = 1.4.1 =
 * Minimum order now uses cart contents only (products) – shipping, taxes and fees are excluded from the minimum order check
@@ -185,6 +195,9 @@ Yes! The plugin follows WordPress security best practices with proper nonce veri
 * Modern admin interface
 
 == Upgrade Notice ==
+
+= 1.5.0 =
+Major update! Added Size Chart (Beta) and Bulk Edit Products features. Performance optimizations: frontend CSS loads only where needed, faster admin loading. Plugin tested with WordPress 6.9.
 
 = 1.4 =
 Major improvements release! Enhanced Checkout Field Editor and Redirect features with improved interfaces, fixed drag and drop functionality, and strengthened security. All existing settings remain unchanged.

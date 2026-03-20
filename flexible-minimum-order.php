@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) { exit; } // Exit if accessed directly
  * Plugin Name: ShopBoost – WooCommerce Toolkit
  * Plugin URI: https://wpsupporting.com/plugins/flexible-minimum-order/
  * Description: Powerful WooCommerce toolkit with minimum order amounts, category-based rules, auto-add products, and direct checkout links. Increase your average order value with modern admin interface and full HPOS compatibility.
- * Version: 1.4.1
+ * Version: 1.5.0
  * Author: wpsupporting
  * Author URI: https://wpsupporting.com
  * Text Domain: flexible-minimum-order
@@ -47,23 +47,6 @@ if ( ! in_array( 'woocommerce/woocommerce.php', apply_filters( 'active_plugins',
     return;
 }
 
-// Проверка за правилна инсталация
-// Плъгинът трябва да е в директория 'flexible-minimum-order', не в 'trunk'
-$plugin_dir_name = basename( dirname( __FILE__ ) );
-if ( 'trunk' === $plugin_dir_name || 'tags' === $plugin_dir_name ) {
-	add_action( 'admin_notices', function() use ( $plugin_dir_name ) {
-		$message = sprintf(
-			/* translators: %s: Directory name */
-			__( 'Грешка: Flexible Minimum Order плъгинът е инсталиран в грешна директория (%s). Плъгинът трябва да бъде в директория "flexible-minimum-order", не в "%s". Моля, преименувайте директорията от "%s" на "flexible-minimum-order" в wp-content/plugins/.', 'flexible-minimum-order' ),
-			$plugin_dir_name,
-			$plugin_dir_name,
-			$plugin_dir_name
-		);
-		echo '<div class="notice notice-error"><p><strong>' . esc_html__( 'ShopBoost:', 'flexible-minimum-order' ) . '</strong> ' . esc_html( $message ) . '</p></div>';
-	} );
-	return; // Спираме изпълнението на плъгина
-}
-
 // Проверка за двойно зареждане - предотвратява фатални грешки ако плъгинът е инсталиран на няколко места
 if ( defined( 'FLEXIBLE_MINIMUM_ORDER_LOADED' ) ) {
 	// Плъгинът вече е зареден от друга директория
@@ -73,7 +56,7 @@ define( 'FLEXIBLE_MINIMUM_ORDER_LOADED', true );
 
 // Дефинираме константи
 // Важно: тази версия се използва за cache-busting на CSS/JS (admin.js/admin.css)
-define( 'FLEXMIOR_VERSION', '1.4.1' );
+define( 'FLEXMIOR_VERSION', '1.5.0' );
 define( 'FLEXMIOR_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FLEXMIOR_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
@@ -840,14 +823,20 @@ class FLEXMIOR_Plugin {
     }
 
     /**
-     * Зареждане на frontend стилове и скриптове
+     * Зареждане на frontend стилове – само на WooCommerce страници (cart, checkout, shop, product)
      */
     public function frontend_scripts() {
-        wp_enqueue_style( 
-            'flexmior-frontend-styles', 
-            FLEXMIOR_PLUGIN_URL . 'assets/admin.css', 
-            array(), 
-            FLEXMIOR_VERSION 
+        if ( ! function_exists( 'is_cart' ) || ! function_exists( 'is_checkout' ) ) {
+            return;
+        }
+        if ( ! is_cart() && ! is_checkout() && ! is_shop() && ! is_product() ) {
+            return;
+        }
+        wp_enqueue_style(
+            'flexmior-frontend-styles',
+            FLEXMIOR_PLUGIN_URL . 'assets/frontend.css',
+            array(),
+            FLEXMIOR_VERSION
         );
     }
 
@@ -855,11 +844,15 @@ class FLEXMIOR_Plugin {
      * Инжектира CSS променливи за цветовете на плейсхолдърите в <head>
      */
     public function inject_color_css_variables() {
+        if ( ! function_exists( 'is_cart' ) || ! function_exists( 'is_checkout' ) ) {
+            return;
+        }
+        if ( ! is_cart() && ! is_checkout() && ! is_shop() && ! is_product() ) {
+            return;
+        }
         $minimum_amount_color = get_option( 'flexmior_minimum_amount_color', '' );
         $current_amount_color = get_option( 'flexmior_current_amount_color', '' );
         $remaining_amount_color = get_option( 'flexmior_remaining_amount_color', '' );
-        
-        // Ако няма зададени цветове, не инжектираме нищо
         if ( empty( $minimum_amount_color ) && empty( $current_amount_color ) && empty( $remaining_amount_color ) ) {
             return;
         }
@@ -917,6 +910,7 @@ class FLEXMIOR_Plugin {
             || 'flexmior-checkout-field-editor' === $page
             || 'flexible-minimum-order-size-chart' === $page
             || 'flexible-minimum-order-product-generator' === $page
+            || 'flexible-minimum-order-bulk-edit' === $page
         ) {
             $match = true;
         }
@@ -1005,13 +999,13 @@ class FLEXMIOR_Plugin {
                 ),
             );
             
-            // Ако сме на Auto Add Product страницата, добавяме продуктите
+            // Ако сме на Auto Add Product страницата, добавяме продуктите (лимит 500 за производителност)
             if ( 'flexible-minimum-order_page_flexmior-auto-add-product' === $hook && class_exists( 'WooCommerce' ) ) {
                 $products = wc_get_products( array(
-                    'limit'  => -1,
-                    'status' => 'publish',
+                    'limit'   => 500,
+                    'status'  => 'publish',
                     'orderby' => 'title',
-                    'order' => 'ASC',
+                    'order'   => 'ASC',
                 ) );
                 
                 $products_data = array();

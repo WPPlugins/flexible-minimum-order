@@ -60,6 +60,9 @@ class FLEXMIOR_Settings_Page {
         add_action( 'wp_ajax_flexmior_toggle_default_field_required', array( $this, 'ajax_toggle_default_field_required' ) );
         add_action( 'wp_ajax_flexmior_reorder_default_fields', array( $this, 'ajax_reorder_default_fields' ) );
         add_action( 'wp_ajax_flexmior_update_default_field', array( $this, 'ajax_update_default_field' ) );
+        add_action( 'wp_ajax_flexmior_bulk_edit_get_products', array( $this, 'ajax_bulk_edit_get_products' ) );
+        add_action( 'wp_ajax_flexmior_bulk_edit_save', array( $this, 'ajax_bulk_edit_save' ) );
+        add_action( 'wp_ajax_flexmior_bulk_edit_save_single', array( $this, 'ajax_bulk_edit_save_single' ) );
     }
 
     /**
@@ -196,7 +199,7 @@ class FLEXMIOR_Settings_Page {
             add_submenu_page(
                 'flexible-minimum-order-settings',
                 esc_html__( 'Size Chart', 'flexible-minimum-order' ),
-                esc_html__( 'Size Chart', 'flexible-minimum-order' ),
+                esc_html__( 'Size Chart', 'flexible-minimum-order' ) . ' (Beta)',
                 'manage_options',
                 'flexible-minimum-order-size-chart',
                 array( $this, 'size_chart_page_html' )
@@ -212,6 +215,17 @@ class FLEXMIOR_Settings_Page {
                 'manage_options',
                 'flexible-minimum-order-product-generator',
                 array( $this, 'product_generator_page_html' )
+            );
+        }
+        
+        if ( $this->is_feature_enabled( 'bulk_edit' ) ) {
+            add_submenu_page(
+                'flexible-minimum-order-settings',
+                esc_html__( 'Bulk Edit Products', 'flexible-minimum-order' ),
+                esc_html__( 'Bulk Edit Products', 'flexible-minimum-order' ),
+                'manage_options',
+                'flexible-minimum-order-bulk-edit',
+                array( $this, 'bulk_edit_page_html' )
             );
         }
         
@@ -250,6 +264,8 @@ class FLEXMIOR_Settings_Page {
                 return (bool) get_option( 'flexmior_feature_size_chart_enabled', 0 );
             case 'product_generator':
                 return (bool) get_option( 'flexmior_feature_product_generator_enabled', 0 );
+            case 'bulk_edit':
+                return (bool) get_option( 'flexmior_feature_bulk_edit_enabled', 0 );
             default:
                 return false;
         }
@@ -404,6 +420,7 @@ class FLEXMIOR_Settings_Page {
                 $price_variation_enabled = isset( $_POST['flexmior_feature_price_variation_enabled'] ) && $_POST['flexmior_feature_price_variation_enabled'] === '1' ? 1 : 0;
                 $size_chart_enabled = isset( $_POST['flexmior_feature_size_chart_enabled'] ) && $_POST['flexmior_feature_size_chart_enabled'] === '1' ? 1 : 0;
                 $product_generator_enabled = isset( $_POST['flexmior_feature_product_generator_enabled'] ) && $_POST['flexmior_feature_product_generator_enabled'] === '1' ? 1 : 0;
+                $bulk_edit_enabled = isset( $_POST['flexmior_feature_bulk_edit_enabled'] ) && $_POST['flexmior_feature_bulk_edit_enabled'] === '1' ? 1 : 0;
                 
                 update_option( 'flexmior_feature_minimum_order_enabled', $minimum_order_enabled );
                 update_option( 'flexmior_feature_product_links_enabled', $product_links_enabled );
@@ -414,6 +431,7 @@ class FLEXMIOR_Settings_Page {
                 update_option( 'flexmior_feature_price_variation_enabled', $price_variation_enabled );
                 update_option( 'flexmior_feature_size_chart_enabled', $size_chart_enabled );
                 update_option( 'flexmior_feature_product_generator_enabled', $product_generator_enabled );
+                update_option( 'flexmior_feature_bulk_edit_enabled', $bulk_edit_enabled );
                 
                 echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Settings saved successfully! Please refresh the page to see the updated menu.', 'flexible-minimum-order' ) . '</p></div>';
                 
@@ -432,6 +450,7 @@ class FLEXMIOR_Settings_Page {
         $price_variation_enabled = get_option( 'flexmior_feature_price_variation_enabled', 0 );
         $size_chart_enabled = get_option( 'flexmior_feature_size_chart_enabled', 0 );
         $product_generator_enabled = get_option( 'flexmior_feature_product_generator_enabled', 0 );
+        $bulk_edit_enabled = get_option( 'flexmior_feature_bulk_edit_enabled', 0 );
         ?>
         <style>
         .fmo-feature-grid {
@@ -588,6 +607,12 @@ class FLEXMIOR_Settings_Page {
             background: #fff3cd;
             color: #856404;
             border: 1px solid #ffc107;
+        }
+        .fmo-status-badge.beta {
+            background: #e3f2fd;
+            color: #1565c0;
+            border: 1px solid #90caf9;
+            margin-left: 6px;
         }
         .fmo-coming-soon-icon {
             font-size: 24px;
@@ -823,7 +848,7 @@ class FLEXMIOR_Settings_Page {
                             <div class="fmo-feature-card-square <?php echo $size_chart_enabled ? 'active' : ''; ?>">
                                 <div class="fmo-feature-header">
                                     <div class="fmo-feature-content">
-                                        <h3 class="fmo-feature-title"><?php esc_html_e( 'Size Chart', 'flexible-minimum-order' ); ?></h3>
+                                        <h3 class="fmo-feature-title"><?php esc_html_e( 'Size Chart', 'flexible-minimum-order' ); ?> <span class="fmo-status-badge beta"><?php esc_html_e( 'Beta', 'flexible-minimum-order' ); ?></span></h3>
                                         <p class="fmo-feature-description"><?php esc_html_e( 'Display size guide tables for products. Show size charts in product tabs, via shortcode, or as popup. Perfect for clothing, shoes, and accessories.', 'flexible-minimum-order' ); ?></p>
                                     </div>
                                     <div class="fmo-feature-status">
@@ -851,6 +876,25 @@ class FLEXMIOR_Settings_Page {
                                         </span>
                                         <label class="fmo-toggle-switch">
                                             <input type="checkbox" name="flexmior_feature_product_generator_enabled" value="1" <?php checked( $product_generator_enabled, 1 ); ?>>
+                                            <span class="fmo-toggle-slider"></span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Bulk Edit Products -->
+                            <div class="fmo-feature-card-square <?php echo $bulk_edit_enabled ? 'active' : ''; ?>">
+                                <div class="fmo-feature-header">
+                                    <div class="fmo-feature-content">
+                                        <h3 class="fmo-feature-title"><?php esc_html_e( 'Bulk Edit Products', 'flexible-minimum-order' ); ?></h3>
+                                        <p class="fmo-feature-description"><?php esc_html_e( 'Easily change prices, stock, and apply bulk promotions to products. View all products in a table with search and category filter.', 'flexible-minimum-order' ); ?></p>
+                                    </div>
+                                    <div class="fmo-feature-status">
+                                        <span class="fmo-status-badge <?php echo $bulk_edit_enabled ? 'enabled' : 'disabled'; ?>">
+                                            <?php echo $bulk_edit_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
+                                        </span>
+                                        <label class="fmo-toggle-switch">
+                                            <input type="checkbox" name="flexmior_feature_bulk_edit_enabled" value="1" <?php checked( $bulk_edit_enabled, 1 ); ?>>
                                             <span class="fmo-toggle-slider"></span>
                                         </label>
                                     </div>
@@ -5601,7 +5645,7 @@ class FLEXMIOR_Settings_Page {
         ?>
         <div class="wrap fmo-admin">
             <div class="fmo-header">
-                <h1 class="fmo-title"><?php esc_html_e( 'Size Chart Manager', 'flexible-minimum-order' ); ?></h1>
+                <h1 class="fmo-title"><?php esc_html_e( 'Size Chart Manager', 'flexible-minimum-order' ); ?> <span class="fmo-status-badge beta"><?php esc_html_e( 'Beta', 'flexible-minimum-order' ); ?></span></h1>
                 <p class="fmo-subtitle"><?php esc_html_e( 'Create and manage size guide tables for your products.', 'flexible-minimum-order' ); ?></p>
             </div>
             
@@ -6399,6 +6443,542 @@ class FLEXMIOR_Settings_Page {
         }
         
         return $id;
+    }
+    
+    /**
+     * Bulk Edit Products page
+     */
+    public function bulk_edit_page_html() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            return;
+        }
+        if ( ! class_exists( 'WooCommerce' ) ) {
+            echo '<div class="wrap"><div class="notice notice-error"><p>' . esc_html__( 'WooCommerce is required for Bulk Edit Products.', 'flexible-minimum-order' ) . '</p></div></div>';
+            return;
+        }
+        
+        $categories = get_terms( array(
+            'taxonomy'   => 'product_cat',
+            'hide_empty' => false,
+        ) );
+        $nonce = wp_create_nonce( 'flexmior_bulk_edit' );
+        $all_cats_json = wp_json_encode( is_wp_error( $categories ) ? array() : array_map( function( $c ) {
+            return array( 'id' => (int) $c->term_id, 'name' => $c->name );
+        }, $categories ) );
+        ?>
+        <div class="wrap fmo-admin">
+            <div class="fmo-header">
+                <h1 class="fmo-title"><?php esc_html_e( 'Bulk Edit Products', 'flexible-minimum-order' ); ?></h1>
+                <p class="fmo-subtitle"><?php esc_html_e( 'Easily change prices, stock, and apply bulk promotions. Search and filter by category.', 'flexible-minimum-order' ); ?></p>
+            </div>
+            
+            <div class="fmo-settings-container">
+                <div class="fmo-card" style="margin-bottom: 20px;">
+                    <div class="flexmior-bulk-edit-filters" style="display: flex; flex-wrap: wrap; gap: 15px; align-items: flex-end; margin-bottom: 20px;">
+                        <div>
+                            <label style="display: block; margin-bottom: 5px; font-weight: 500;"><?php esc_html_e( 'Search product', 'flexible-minimum-order' ); ?></label>
+                            <input type="text" id="flexmior-bulk-search" placeholder="<?php esc_attr_e( 'Product name, SKU...', 'flexible-minimum-order' ); ?>" style="width: 220px; padding: 8px 12px; border: 1px solid #8c8f94; border-radius: 4px;">
+                        </div>
+                        <div>
+                            <label style="display: block; margin-bottom: 5px; font-weight: 500;"><?php esc_html_e( 'Category', 'flexible-minimum-order' ); ?></label>
+                            <select id="flexmior-bulk-category" style="width: 200px; padding: 8px 12px; border: 1px solid #8c8f94; border-radius: 4px;">
+                                <option value=""><?php esc_html_e( 'All categories', 'flexible-minimum-order' ); ?></option>
+                                <?php
+                                if ( ! is_wp_error( $categories ) ) {
+                                    foreach ( $categories as $cat ) {
+                                        echo '<option value="' . esc_attr( $cat->term_id ) . '">' . esc_html( $cat->name ) . '</option>';
+                                    }
+                                }
+                                ?>
+                            </select>
+                        </div>
+                        <div>
+                            <button type="button" id="flexmior-bulk-apply-filters" class="button button-primary"><?php esc_html_e( 'Apply', 'flexible-minimum-order' ); ?></button>
+                            <button type="button" id="flexmior-bulk-reset-filters" class="button"><?php esc_html_e( 'Reset', 'flexible-minimum-order' ); ?></button>
+                        </div>
+                    </div>
+                    
+                    <div class="flexmior-bulk-actions-bar" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 15px; padding: 12px; background: #f0f0f1; border-radius: 4px;">
+                        <strong style="margin-right: 10px;"><?php esc_html_e( 'Bulk actions:', 'flexible-minimum-order' ); ?></strong>
+                        <select id="flexmior-bulk-action-type" style="padding: 6px 10px;">
+                            <option value=""><?php esc_html_e( '— Select action —', 'flexible-minimum-order' ); ?></option>
+                            <option value="set_price"><?php esc_html_e( 'Set price', 'flexible-minimum-order' ); ?></option>
+                            <option value="increase_price"><?php esc_html_e( 'Increase price by %', 'flexible-minimum-order' ); ?></option>
+                            <option value="decrease_price"><?php esc_html_e( 'Decrease price by %', 'flexible-minimum-order' ); ?></option>
+                            <option value="set_stock"><?php esc_html_e( 'Set stock', 'flexible-minimum-order' ); ?></option>
+                            <option value="add_sale"><?php esc_html_e( 'Add sale (set sale price)', 'flexible-minimum-order' ); ?></option>
+                            <option value="remove_sale"><?php esc_html_e( 'Remove sale', 'flexible-minimum-order' ); ?></option>
+                            <option value="sale_percent"><?php esc_html_e( 'Sale: X% off', 'flexible-minimum-order' ); ?></option>
+                        </select>
+                        <input type="text" id="flexmior-bulk-action-value" placeholder="<?php esc_attr_e( 'Value', 'flexible-minimum-order' ); ?>" style="width: 100px; padding: 6px 10px; display: none;">
+                        <button type="button" id="flexmior-bulk-apply-action" class="button button-primary" disabled><?php esc_html_e( 'Apply to selected', 'flexible-minimum-order' ); ?></button>
+                    </div>
+                    
+                    <style>
+                    .flexmior-bulk-editable { cursor: pointer; padding: 4px 8px !important; min-height: 28px; }
+                    .flexmior-bulk-editable:hover { background: #f0f6fc !important; outline: 1px solid #2271b1; }
+                    .flexmior-bulk-editing { padding: 2px !important; }
+                    .flexmior-bulk-editing input, .flexmior-bulk-editing select { width: 100%; min-width: 60px; padding: 4px 6px; }
+                    .flexmior-bulk-editing select[multiple] { min-height: 80px; }
+                    </style>
+                    <div id="flexmior-bulk-table-wrap" style="overflow-x: auto;">
+                        <table class="wp-list-table widefat fixed striped" id="flexmior-bulk-products-table">
+                            <thead>
+                                <tr>
+                                    <th class="check-column"><input type="checkbox" id="flexmior-bulk-select-all"></th>
+                                    <th><?php esc_html_e( 'ID', 'flexible-minimum-order' ); ?></th>
+                                    <th><?php esc_html_e( 'Product', 'flexible-minimum-order' ); ?></th>
+                                    <th><?php esc_html_e( 'SKU', 'flexible-minimum-order' ); ?></th>
+                                    <th><?php esc_html_e( 'Price', 'flexible-minimum-order' ); ?></th>
+                                    <th><?php esc_html_e( 'Sale price', 'flexible-minimum-order' ); ?></th>
+                                    <th><?php esc_html_e( 'Stock', 'flexible-minimum-order' ); ?></th>
+                                    <th><?php esc_html_e( 'Category', 'flexible-minimum-order' ); ?></th>
+                                </tr>
+                            </thead>
+                            <tbody id="flexmior-bulk-products-tbody">
+                                <tr><td colspan="8" style="text-align: center; padding: 30px;"><?php esc_html_e( 'Loading...', 'flexible-minimum-order' ); ?></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="flexmior-bulk-pagination" style="margin-top: 15px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                        <span id="flexmior-bulk-pagination-info"></span>
+                        <div id="flexmior-bulk-pagination-buttons"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <script>
+        jQuery(document).ready(function($) {
+            var currentPage = 1;
+            var perPage = 20;
+            var allCategories = <?php echo $all_cats_json; ?>;
+            var nonce = '<?php echo esc_js( $nonce ); ?>';
+            
+            function loadProducts() {
+                var search = $('#flexmior-bulk-search').val();
+                var category = $('#flexmior-bulk-category').val();
+                $('#flexmior-bulk-products-tbody').html('<tr><td colspan="8" style="text-align: center; padding: 30px;"><?php echo esc_js( __( 'Loading...', 'flexible-minimum-order' ) ); ?></td></tr>');
+                
+                $.post(ajaxurl, {
+                    action: 'flexmior_bulk_edit_get_products',
+                    nonce: nonce,
+                    page: currentPage,
+                    per_page: perPage,
+                    search: search,
+                    category: category
+                }, function(res) {
+                    if (!res.success) {
+                        $('#flexmior-bulk-products-tbody').html('<tr><td colspan="8" style="text-align: center; padding: 30px; color: #d63638;">' + (res.data && res.data.message ? res.data.message : '<?php echo esc_js( __( 'Error loading products.', 'flexible-minimum-order' ) ); ?>') + '</td></tr>');
+                        return;
+                    }
+                    var d = res.data;
+                    var html = '';
+                    if (d.products && d.products.length) {
+                        d.products.forEach(function(p) {
+                            var salePrice = p.sale_price ? p.sale_price : '—';
+                            var saleRaw = p.sale_price_raw !== undefined && p.sale_price_raw !== '' ? p.sale_price_raw : '';
+                            var stock = p.manage_stock ? (p.stock_quantity !== null && p.stock_quantity !== '' ? p.stock_quantity : '—') : (p.stock_status || '—');
+                            var stockRaw = p.manage_stock && p.stock_quantity !== null && p.stock_quantity !== '' ? p.stock_quantity : '';
+                            var priceRaw = p.price_raw !== undefined && p.price_raw !== '' ? p.price_raw : '';
+                            var catIds = (p.category_ids || []).join(',');
+                            html += '<tr data-id="' + p.id + '">';
+                            html += '<th class="check-column"><input type="checkbox" class="flexmior-bulk-row-check" value="' + p.id + '"></th>';
+                            html += '<td>' + p.id + '</td>';
+                            html += '<td><a href="' + p.edit_link + '" target="_blank">' + (p.name || '') + '</a></td>';
+                            html += '<td>' + (p.sku || '—') + '</td>';
+                            html += '<td class="flexmior-bulk-editable" data-field="price" data-value="' + priceRaw + '" data-id="' + p.id + '">' + (p.price || '—') + '</td>';
+                            html += '<td class="flexmior-bulk-editable" data-field="sale_price" data-value="' + saleRaw + '" data-id="' + p.id + '">' + salePrice + '</td>';
+                            html += '<td class="flexmior-bulk-editable" data-field="stock" data-value="' + stockRaw + '" data-id="' + p.id + '">' + stock + '</td>';
+                            html += '<td class="flexmior-bulk-editable" data-field="categories" data-value="' + catIds + '" data-id="' + p.id + '">' + (p.categories || '—') + '</td>';
+                            html += '</tr>';
+                        });
+                    } else {
+                        html = '<tr><td colspan="8" style="text-align: center; padding: 30px;"><?php echo esc_js( __( 'No products found.', 'flexible-minimum-order' ) ); ?></td></tr>';
+                    }
+                    $('#flexmior-bulk-products-tbody').html(html);
+                    
+                    if (d.total_pages) {
+                        $('#flexmior-bulk-pagination-info').text('<?php echo esc_js( __( 'Page', 'flexible-minimum-order' ) ); ?> ' + d.page + ' <?php echo esc_js( __( 'of', 'flexible-minimum-order' ) ); ?> ' + d.total_pages + ' (' + d.total + ' <?php echo esc_js( __( 'products', 'flexible-minimum-order' ) ); ?>)');
+                        var btns = '';
+                        if (d.page > 1) btns += '<button type="button" class="button flexmior-bulk-pag" data-page="' + (d.page - 1) + '">&laquo; <?php echo esc_js( __( 'Previous', 'flexible-minimum-order' ) ); ?></button> ';
+                        btns += '<button type="button" class="button flexmior-bulk-pag" data-page="' + d.page + '" disabled>' + d.page + '</button> ';
+                        if (d.page < d.total_pages) btns += '<button type="button" class="button flexmior-bulk-pag" data-page="' + (d.page + 1) + '"><?php echo esc_js( __( 'Next', 'flexible-minimum-order' ) ); ?> &raquo;</button>';
+                        $('#flexmior-bulk-pagination-buttons').html(btns);
+                    } else {
+                        $('#flexmior-bulk-pagination-info').text('');
+                        $('#flexmior-bulk-pagination-buttons').html('');
+                    }
+                    
+                    updateApplyButton();
+                }).fail(function() {
+                    $('#flexmior-bulk-products-tbody').html('<tr><td colspan="8" style="text-align: center; padding: 30px; color: #d63638;"><?php echo esc_js( __( 'Error loading products.', 'flexible-minimum-order' ) ); ?></td></tr>');
+                });
+            }
+            
+            function saveInlineEdit($cell, productId, field, value) {
+                var displayBefore = $cell.data('display-before') || '';
+                $cell.addClass('flexmior-loading').html('<span style="color:#646970;"><?php echo esc_js( __( 'Saving...', 'flexible-minimum-order' ) ); ?></span>');
+                var payload = { action: 'flexmior_bulk_edit_save_single', nonce: nonce, product_id: productId, field: field, value: value };
+                $.post(ajaxurl, payload, function(res) {
+                    $cell.removeClass('flexmior-bulk-editing flexmior-loading');
+                    if (res.success && res.data && res.data.display !== undefined) {
+                        var newVal = (Array.isArray(value) ? value.join(',') : value).toString();
+                        $cell.attr('data-value', newVal).data('display-before', res.data.display).html(res.data.display).addClass('flexmior-bulk-editable');
+                    } else {
+                        $cell.attr('data-value', $cell.data('value')).html(res.data && res.data.message ? res.data.message : displayBefore || '—').addClass('flexmior-bulk-editable');
+                    }
+                }).fail(function() {
+                    $cell.removeClass('flexmior-bulk-editing flexmior-loading').html(displayBefore || '<?php echo esc_js( __( 'Error', 'flexible-minimum-order' ) ); ?>').addClass('flexmior-bulk-editable');
+                });
+            }
+            
+            $(document).on('click', '.flexmior-bulk-editable', function() {
+                var $cell = $(this);
+                if ($cell.hasClass('flexmior-bulk-editing')) return;
+                var field = $cell.data('field');
+                var val = $cell.data('value') || '';
+                var pid = $cell.data('id');
+                var displayBefore = $cell.html();
+                $cell.data('display-before', displayBefore).removeClass('flexmior-bulk-editable').addClass('flexmior-bulk-editing');
+                var $input;
+                if (field === 'categories') {
+                    var sel = $('<select multiple style="min-width:140px;min-height:90px;">');
+                    allCategories.forEach(function(c) {
+                        var selected = (val + '').split(',').filter(Boolean).indexOf('' + c.id) >= 0;
+                        sel.append($('<option>').val(c.id).text(c.name).prop('selected', selected));
+                    });
+                    $input = sel;
+                } else {
+                    $input = $('<input type="' + (field === 'stock' ? 'number' : 'text') + '">').val(val).attr('placeholder', field === 'stock' ? '0' : '');
+                }
+                $cell.empty().append($input);
+                $input.focus();
+                $input.on('blur', function() {
+                    var newVal = field === 'categories' ? ($input.val() || []) : $input.val();
+                    if (field === 'categories' && !Array.isArray(newVal)) newVal = newVal ? [].concat(newVal) : [];
+                    saveInlineEdit($cell, pid, field, newVal);
+                });
+                $input.on('keydown', function(e) {
+                    if (e.which === 13) { e.preventDefault(); $input.blur(); }
+                    if (e.which === 27) {
+                        e.preventDefault();
+                        $cell.removeClass('flexmior-bulk-editing').html(displayBefore).addClass('flexmior-bulk-editable');
+                        $input.off();
+                    }
+                });
+            });
+            
+            function getSelectedIds() {
+                return $('.flexmior-bulk-row-check:checked').map(function() { return $(this).val(); }).get();
+            }
+            
+            function updateApplyButton() {
+                var ids = getSelectedIds();
+                $('#flexmior-bulk-apply-action').prop('disabled', ids.length === 0 || !$('#flexmior-bulk-action-type').val());
+            }
+            
+            $('#flexmior-bulk-select-all').on('change', function() {
+                $('.flexmior-bulk-row-check').prop('checked', $(this).is(':checked'));
+                updateApplyButton();
+            });
+            
+            $(document).on('change', '.flexmior-bulk-row-check', updateApplyButton);
+            
+            $('#flexmior-bulk-action-type').on('change', function() {
+                var v = $(this).val();
+                var show = ['set_price','increase_price','decrease_price','set_stock','add_sale','sale_percent'].indexOf(v) >= 0;
+                $('#flexmior-bulk-action-value').toggle(show);
+                updateApplyButton();
+            });
+            
+            $('#flexmior-bulk-apply-filters').on('click', function() { currentPage = 1; loadProducts(); });
+            $('#flexmior-bulk-reset-filters').on('click', function() {
+                $('#flexmior-bulk-search').val('');
+                $('#flexmior-bulk-category').val('');
+                currentPage = 1;
+                loadProducts();
+            });
+            
+            $(document).on('keypress', '#flexmior-bulk-search', function(e) {
+                if (e.which === 13) { e.preventDefault(); currentPage = 1; loadProducts(); }
+            });
+            
+            $(document).on('click', '.flexmior-bulk-pag', function() {
+                currentPage = parseInt($(this).data('page'), 10);
+                loadProducts();
+            });
+            
+            $('#flexmior-bulk-apply-action').on('click', function() {
+                var ids = getSelectedIds();
+                var actionType = $('#flexmior-bulk-action-type').val();
+                var value = $('#flexmior-bulk-action-value').val();
+                if (!ids.length || !actionType) return;
+                if (['set_price','increase_price','decrease_price','set_stock','add_sale','sale_percent'].indexOf(actionType) >= 0 && !value) {
+                    alert('<?php echo esc_js( __( 'Please enter a value.', 'flexible-minimum-order' ) ); ?>');
+                    return;
+                }
+                $(this).prop('disabled', true).text('<?php echo esc_js( __( 'Saving...', 'flexible-minimum-order' ) ); ?>');
+                $.post(ajaxurl, {
+                    action: 'flexmior_bulk_edit_save',
+                    nonce: '<?php echo esc_js( $nonce ); ?>',
+                    product_ids: ids,
+                    action_type: actionType,
+                    value: value
+                }, function(res) {
+                    $('#flexmior-bulk-apply-action').prop('disabled', false).text('<?php echo esc_js( __( 'Apply to selected', 'flexible-minimum-order' ) ); ?>');
+                    if (res.success) {
+                        loadProducts();
+                        if (res.data && res.data.message) {
+                            $('<div class="notice notice-success is-dismissible"><p>' + res.data.message + '</p></div>').insertAfter('.fmo-header').delay(3000).fadeOut();
+                        }
+                    } else {
+                        alert(res.data && res.data.message ? res.data.message : '<?php echo esc_js( __( 'Error saving.', 'flexible-minimum-order' ) ); ?>');
+                    }
+                }).fail(function() {
+                    $('#flexmior-bulk-apply-action').prop('disabled', false).text('<?php echo esc_js( __( 'Apply to selected', 'flexible-minimum-order' ) ); ?>');
+                    alert('<?php echo esc_js( __( 'Error saving.', 'flexible-minimum-order' ) ); ?>');
+                });
+            });
+            
+            loadProducts();
+        });
+        </script>
+        <?php
+    }
+    
+    /**
+     * AJAX: Get products for bulk edit
+     */
+    public function ajax_bulk_edit_get_products() {
+        check_ajax_referer( 'flexmior_bulk_edit', 'nonce' );
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( array( 'message' => __( 'Unauthorized', 'flexible-minimum-order' ) ) );
+        }
+        if ( ! class_exists( 'WooCommerce' ) ) {
+            wp_send_json_error( array( 'message' => __( 'WooCommerce not active', 'flexible-minimum-order' ) ) );
+        }
+        
+        $page     = isset( $_POST['page'] ) ? max( 1, absint( $_POST['page'] ) ) : 1;
+        $per_page = isset( $_POST['per_page'] ) ? min( 100, max( 5, absint( $_POST['per_page'] ) ) ) : 20;
+        $search   = isset( $_POST['search'] ) ? sanitize_text_field( wp_unslash( $_POST['search'] ) ) : '';
+        $category = isset( $_POST['category'] ) ? absint( $_POST['category'] ) : 0;
+        
+        $args = array(
+            'limit'    => $per_page,
+            'page'     => $page,
+            'paginate' => true,
+            'status'   => 'publish',
+            'return'   => 'ids',
+        );
+        if ( $search ) {
+            $args['s'] = $search;
+        }
+        if ( $category ) {
+            $args['category'] = array( $category );
+        }
+        
+        $results = wc_get_products( $args );
+        $products = array();
+        
+        if ( ! empty( $results->products ) ) {
+            foreach ( $results->products as $product_id ) {
+                $product = wc_get_product( $product_id );
+                if ( ! $product ) {
+                    continue;
+                }
+                $cats = wp_get_post_terms( $product_id, 'product_cat' );
+                $cat_names = array();
+                $cat_ids = array();
+                if ( ! is_wp_error( $cats ) ) {
+                    foreach ( $cats as $c ) {
+                        $cat_names[] = $c->name;
+                        $cat_ids[] = (int) $c->term_id;
+                    }
+                }
+                $reg_price = $product->get_regular_price();
+                $sale_pr = $product->get_sale_price();
+                $stock_qty = $product->get_stock_quantity();
+                $products[] = array(
+                    'id'            => $product->get_id(),
+                    'name'          => $product->get_name(),
+                    'sku'           => $product->get_sku(),
+                    'price'         => $reg_price ? wc_price( $reg_price ) : '',
+                    'price_raw'     => $reg_price !== '' && $reg_price !== null ? (float) $reg_price : '',
+                    'sale_price'    => $sale_pr ? wc_price( $sale_pr ) : '',
+                    'sale_price_raw'=> $sale_pr !== '' && $sale_pr !== null ? (float) $sale_pr : '',
+                    'manage_stock'  => $product->get_manage_stock(),
+                    'stock_quantity'=> $stock_qty !== null && $stock_qty !== '' ? (int) $stock_qty : '',
+                    'stock_status'  => $product->get_stock_status(),
+                    'categories'    => implode( ', ', $cat_names ),
+                    'category_ids'  => $cat_ids,
+                    'edit_link'     => get_edit_post_link( $product_id, 'raw' ),
+                );
+            }
+        }
+        
+        wp_send_json_success( array(
+            'products'    => $products,
+            'page'        => $page,
+            'total'       => $results->total,
+            'total_pages' => $results->max_num_pages,
+        ) );
+    }
+    
+    /**
+     * AJAX: Save bulk edit changes
+     */
+    public function ajax_bulk_edit_save() {
+        check_ajax_referer( 'flexmior_bulk_edit', 'nonce' );
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( array( 'message' => __( 'Unauthorized', 'flexible-minimum-order' ) ) );
+        }
+        if ( ! class_exists( 'WooCommerce' ) ) {
+            wp_send_json_error( array( 'message' => __( 'WooCommerce not active', 'flexible-minimum-order' ) ) );
+        }
+        
+        $product_ids = isset( $_POST['product_ids'] ) ? array_map( 'absint', (array) $_POST['product_ids'] ) : array();
+        $action_type = isset( $_POST['action_type'] ) ? sanitize_text_field( wp_unslash( $_POST['action_type'] ) ) : '';
+        $value       = isset( $_POST['value'] ) ? sanitize_text_field( wp_unslash( $_POST['value'] ) ) : '';
+        
+        if ( empty( $product_ids ) || ! $action_type ) {
+            wp_send_json_error( array( 'message' => __( 'Invalid request', 'flexible-minimum-order' ) ) );
+        }
+        
+        $updated = 0;
+        $value_num = floatval( $value );
+        
+        foreach ( $product_ids as $pid ) {
+            $product = wc_get_product( $pid );
+            if ( ! $product ) {
+                continue;
+            }
+            $changed = false;
+            
+            switch ( $action_type ) {
+                case 'set_price':
+                    $product->set_regular_price( $value_num );
+                    $changed = true;
+                    break;
+                case 'increase_price':
+                    $curr = (float) $product->get_regular_price();
+                    if ( $curr > 0 ) {
+                        $product->set_regular_price( $curr * ( 1 + $value_num / 100 ) );
+                        $changed = true;
+                    }
+                    break;
+                case 'decrease_price':
+                    $curr = (float) $product->get_regular_price();
+                    if ( $curr > 0 ) {
+                        $product->set_regular_price( max( 0, $curr * ( 1 - $value_num / 100 ) ) );
+                        $changed = true;
+                    }
+                    break;
+                case 'set_stock':
+                    $product->set_manage_stock( true );
+                    $product->set_stock_quantity( intval( $value ) );
+                    $changed = true;
+                    break;
+                case 'add_sale':
+                    $product->set_sale_price( $value_num );
+                    $changed = true;
+                    break;
+                case 'remove_sale':
+                    $product->set_sale_price( '' );
+                    $changed = true;
+                    break;
+                case 'sale_percent':
+                    $curr = (float) $product->get_regular_price();
+                    if ( $curr > 0 ) {
+                        $sale = $curr * ( 1 - $value_num / 100 );
+                        $product->set_sale_price( max( 0, $sale ) );
+                        $changed = true;
+                    }
+                    break;
+            }
+            
+            if ( $changed ) {
+                $product->save();
+                $updated++;
+            }
+        }
+        
+        wp_send_json_success( array(
+            'message' => sprintf(
+                /* translators: %d: number of updated products */
+                __( '%d product(s) updated.', 'flexible-minimum-order' ),
+                $updated
+            ),
+        ) );
+    }
+    
+    /**
+     * AJAX: Save single product field (inline edit)
+     */
+    public function ajax_bulk_edit_save_single() {
+        check_ajax_referer( 'flexmior_bulk_edit', 'nonce' );
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( array( 'message' => __( 'Unauthorized', 'flexible-minimum-order' ) ) );
+        }
+        if ( ! class_exists( 'WooCommerce' ) ) {
+            wp_send_json_error( array( 'message' => __( 'WooCommerce not active', 'flexible-minimum-order' ) ) );
+        }
+        
+        $product_id = isset( $_POST['product_id'] ) ? absint( $_POST['product_id'] ) : 0;
+        $field      = isset( $_POST['field'] ) ? sanitize_text_field( wp_unslash( $_POST['field'] ) ) : '';
+        $value      = isset( $_POST['value'] ) ? wp_unslash( $_POST['value'] ) : '';
+        
+        if ( ! $product_id || ! in_array( $field, array( 'price', 'sale_price', 'stock', 'categories' ), true ) ) {
+            wp_send_json_error( array( 'message' => __( 'Invalid request', 'flexible-minimum-order' ) ) );
+        }
+        
+        $product = wc_get_product( $product_id );
+        if ( ! $product ) {
+            wp_send_json_error( array( 'message' => __( 'Product not found', 'flexible-minimum-order' ) ) );
+        }
+        
+        $display_value = '';
+        switch ( $field ) {
+            case 'price':
+                $product->set_regular_price( floatval( $value ) );
+                $product->save();
+                $display_value = $product->get_regular_price() ? wc_price( $product->get_regular_price() ) : '';
+                break;
+            case 'sale_price':
+                $val = trim( $value ) === '' ? '' : floatval( $value );
+                $product->set_sale_price( $val );
+                $product->save();
+                $display_value = $product->get_sale_price() ? wc_price( $product->get_sale_price() ) : '—';
+                break;
+            case 'stock':
+                $product->set_manage_stock( true );
+                $product->set_stock_quantity( intval( $value ) );
+                $product->save();
+                $display_value = $product->get_stock_quantity();
+                break;
+            case 'categories':
+                $cat_ids = array();
+                if ( is_array( $value ) ) {
+                    $cat_ids = array_map( 'absint', $value );
+                } elseif ( is_string( $value ) ) {
+                    $decoded = json_decode( $value, true );
+                    $cat_ids = is_array( $decoded ) ? array_map( 'absint', $decoded ) : array();
+                }
+                $cat_ids = array_filter( $cat_ids );
+                wp_set_object_terms( $product_id, $cat_ids, 'product_cat' );
+                $terms = wp_get_post_terms( $product_id, 'product_cat' );
+                $names = array();
+                if ( ! is_wp_error( $terms ) ) {
+                    foreach ( $terms as $t ) {
+                        $names[] = $t->name;
+                    }
+                }
+                $display_value = implode( ', ', $names ) ?: '—';
+                break;
+        }
+        
+        wp_send_json_success( array( 'display' => $display_value ) );
     }
 }
 
