@@ -5,7 +5,7 @@ Tags: woocommerce, minimum order, cart, checkout, ecommerce
 Requires at least: 6.1
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.5.0
+Stable tag: 1.5.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -90,6 +90,16 @@ Yes! The plugin follows WordPress security best practices with proper nonce veri
 5. About page with plugin information
 
 == Changelog ==
+
+= 1.5.1 =
+* **Bulk Edit:** Added product image column in table
+* **Bulk Edit:** Products per page filter (10, 20, 50, 100)
+* **Admin bar:** ShopBoost menu for quick access to Settings and Bulk Edit
+* **Bulk Edit:** Mass discount with save & restore – original prices saved automatically, restore action to undo
+* **Bulk Edit:** Full variation support – backup/restore and all bulk actions apply to variable product variations
+* **Bulk Edit:** Variable products show min–max price ranges; Variations badge in table
+* File cleanup for WordPress.org compliance – removed development-only docs
+* Updated README.md with accurate plugin description
 
 = 1.5.0 =
 * **New:** Size Chart feature (Beta) – display size guide tables in product tabs, via shortcode, or as popup
@@ -195,6 +205,9 @@ Yes! The plugin follows WordPress security best practices with proper nonce veri
 * Modern admin interface
 
 == Upgrade Notice ==
+
+= 1.5.1 =
+Bulk Edit: product images, per-page filter, admin bar menu, mass discount with save/restore, full variation support. File cleanup for WordPress compliance.
 
 = 1.5.0 =
 Major update! Added Size Chart (Beta) and Bulk Edit Products features. Performance optimizations: frontend CSS loads only where needed, faster admin loading. Plugin tested with WordPress 6.9.

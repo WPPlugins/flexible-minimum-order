@@ -30,6 +30,7 @@ class FLEXMIOR_Settings_Page {
         self::$instance = $this;
         
         add_action( 'admin_menu', array( $this, 'add_menu' ) );
+        add_action( 'admin_bar_menu', array( $this, 'add_admin_bar_menu' ), 80 );
         add_action( 'admin_init', array( $this, 'register_settings' ) );
         add_action( 'admin_notices', array( $this, 'admin_notices' ) );
         // Order Progress admin-post action премахнато
@@ -239,6 +240,53 @@ class FLEXMIOR_Settings_Page {
             array( $this, 'about_page_html' )
         );
         
+    }
+
+    /**
+     * Добавя ShopBoost меню в админ бара за бърз достъп
+     */
+    public function add_admin_bar_menu( $wp_admin_bar ) {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            return;
+        }
+        $icon_url = '';
+        if ( defined( 'FLEXMIOR_PLUGIN_URL' ) ) {
+            $assets_path = plugin_dir_path( dirname( __FILE__ ) ) . 'assets/';
+            if ( file_exists( $assets_path . 'Shopboostar.png' ) ) {
+                $icon_url = FLEXMIOR_PLUGIN_URL . 'assets/Shopboostar.png';
+            } elseif ( file_exists( $assets_path . 'Icondash.ico' ) ) {
+                $icon_url = FLEXMIOR_PLUGIN_URL . 'assets/Icondash.ico';
+            }
+        }
+        $icon_html = $icon_url
+            ? '<span class="ab-icon" style="background:url(' . esc_url( $icon_url ) . ') center/contain no-repeat;width:20px;height:20px;display:inline-block;"></span>'
+            : '<span class="ab-icon dashicons dashicons-cart"></span>';
+        $args = array(
+            'id'    => 'shopboost-admin-bar',
+            'title' => $icon_html . '<span class="ab-label">' . esc_html__( 'ShopBoost', 'flexible-minimum-order' ) . '</span>',
+            'href'  => admin_url( 'admin.php?page=flexible-minimum-order-settings' ),
+        );
+        $wp_admin_bar->add_node( $args );
+        $wp_admin_bar->add_node( array(
+            'parent' => 'shopboost-admin-bar',
+            'id'     => 'shopboost-settings',
+            'title'  => esc_html__( 'Settings', 'flexible-minimum-order' ),
+            'href'   => admin_url( 'admin.php?page=flexible-minimum-order-settings' ),
+        ) );
+        if ( $this->is_feature_enabled( 'bulk_edit' ) ) {
+            $wp_admin_bar->add_node( array(
+                'parent' => 'shopboost-admin-bar',
+                'id'     => 'shopboost-bulk-edit',
+                'title'  => esc_html__( 'Bulk Edit Products', 'flexible-minimum-order' ),
+                'href'   => admin_url( 'admin.php?page=flexible-minimum-order-bulk-edit' ),
+            ) );
+        }
+        $wp_admin_bar->add_node( array(
+            'parent' => 'shopboost-admin-bar',
+            'id'     => 'shopboost-about',
+            'title'  => esc_html__( 'About', 'flexible-minimum-order' ),
+            'href'   => admin_url( 'admin.php?page=flexible-minimum-order-about' ),
+        ) );
     }
     
     /**
@@ -6469,7 +6517,7 @@ class FLEXMIOR_Settings_Page {
         <div class="wrap fmo-admin">
             <div class="fmo-header">
                 <h1 class="fmo-title"><?php esc_html_e( 'Bulk Edit Products', 'flexible-minimum-order' ); ?></h1>
-                <p class="fmo-subtitle"><?php esc_html_e( 'Easily change prices, stock, and apply bulk promotions. Search and filter by category.', 'flexible-minimum-order' ); ?></p>
+                <p class="fmo-subtitle"><?php esc_html_e( 'Easily change prices, stock, and apply bulk promotions. Search and filter by category. For variable products, bulk actions apply to all variations; the table shows min–max price ranges; use bulk actions or the product editor to change prices and stock per variation.', 'flexible-minimum-order' ); ?></p>
             </div>
             
             <div class="fmo-settings-container">
@@ -6493,6 +6541,15 @@ class FLEXMIOR_Settings_Page {
                             </select>
                         </div>
                         <div>
+                            <label style="display: block; margin-bottom: 5px; font-weight: 500;"><?php esc_html_e( 'Products per page', 'flexible-minimum-order' ); ?></label>
+                            <select id="flexmior-bulk-per-page" style="width: 120px; padding: 8px 12px; border: 1px solid #8c8f94; border-radius: 4px;">
+                                <option value="10">10</option>
+                                <option value="20" selected>20</option>
+                                <option value="50">50</option>
+                                <option value="100">100</option>
+                            </select>
+                        </div>
+                        <div>
                             <button type="button" id="flexmior-bulk-apply-filters" class="button button-primary"><?php esc_html_e( 'Apply', 'flexible-minimum-order' ); ?></button>
                             <button type="button" id="flexmior-bulk-reset-filters" class="button"><?php esc_html_e( 'Reset', 'flexible-minimum-order' ); ?></button>
                         </div>
@@ -6509,9 +6566,25 @@ class FLEXMIOR_Settings_Page {
                             <option value="add_sale"><?php esc_html_e( 'Add sale (set sale price)', 'flexible-minimum-order' ); ?></option>
                             <option value="remove_sale"><?php esc_html_e( 'Remove sale', 'flexible-minimum-order' ); ?></option>
                             <option value="sale_percent"><?php esc_html_e( 'Sale: X% off', 'flexible-minimum-order' ); ?></option>
+                            <option value="restore_bulk_discount"><?php esc_html_e( 'Restore saved prices (undo bulk discount)', 'flexible-minimum-order' ); ?></option>
                         </select>
                         <input type="text" id="flexmior-bulk-action-value" placeholder="<?php esc_attr_e( 'Value', 'flexible-minimum-order' ); ?>" style="width: 100px; padding: 6px 10px; display: none;">
                         <button type="button" id="flexmior-bulk-apply-action" class="button button-primary" disabled><?php esc_html_e( 'Apply to selected', 'flexible-minimum-order' ); ?></button>
+                    </div>
+                    
+                    <div class="fmo-card" style="margin-bottom: 20px; padding: 16px; border: 1px solid #c3d9ed; border-radius: 6px; background: #f6fafe;">
+                        <h3 style="margin: 0 0 8px 0; font-size: 14px;"><?php esc_html_e( 'Mass discount with restore', 'flexible-minimum-order' ); ?></h3>
+                        <p style="margin: 0 0 12px 0; font-size: 13px; color: #50575e;">
+                            <?php esc_html_e( 'When you apply a mass discount (decrease price %, sale % off, or add sale price), the original regular and sale prices are saved automatically. You can restore them later for the selected products.', 'flexible-minimum-order' ); ?>
+                        </p>
+                        <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;">
+                            <div>
+                                <label style="display: block; margin-bottom: 5px; font-weight: 500;"><?php esc_html_e( 'Discount % (sale from regular)', 'flexible-minimum-order' ); ?></label>
+                                <input type="number" id="flexmior-bulk-mass-discount-pct" min="0" max="100" step="0.01" placeholder="<?php esc_attr_e( 'e.g. 15', 'flexible-minimum-order' ); ?>" style="width: 120px; padding: 8px 12px; border: 1px solid #8c8f94; border-radius: 4px;">
+                            </div>
+                            <button type="button" id="flexmior-bulk-apply-mass-discount" class="button button-primary" disabled><?php esc_html_e( 'Apply discount to selected', 'flexible-minimum-order' ); ?></button>
+                            <button type="button" id="flexmior-bulk-restore-prices" class="button" disabled><?php esc_html_e( 'Remove discount & restore saved prices', 'flexible-minimum-order' ); ?></button>
+                        </div>
                     </div>
                     
                     <style>
@@ -6526,6 +6599,7 @@ class FLEXMIOR_Settings_Page {
                             <thead>
                                 <tr>
                                     <th class="check-column"><input type="checkbox" id="flexmior-bulk-select-all"></th>
+                                    <th><?php esc_html_e( 'Image', 'flexible-minimum-order' ); ?></th>
                                     <th><?php esc_html_e( 'ID', 'flexible-minimum-order' ); ?></th>
                                     <th><?php esc_html_e( 'Product', 'flexible-minimum-order' ); ?></th>
                                     <th><?php esc_html_e( 'SKU', 'flexible-minimum-order' ); ?></th>
@@ -6536,7 +6610,7 @@ class FLEXMIOR_Settings_Page {
                                 </tr>
                             </thead>
                             <tbody id="flexmior-bulk-products-tbody">
-                                <tr><td colspan="8" style="text-align: center; padding: 30px;"><?php esc_html_e( 'Loading...', 'flexible-minimum-order' ); ?></td></tr>
+                                <tr><td colspan="9" style="text-align: center; padding: 30px;"><?php esc_html_e( 'Loading...', 'flexible-minimum-order' ); ?></td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -6555,11 +6629,15 @@ class FLEXMIOR_Settings_Page {
             var perPage = 20;
             var allCategories = <?php echo $all_cats_json; ?>;
             var nonce = '<?php echo esc_js( $nonce ); ?>';
+            var flexmiorBulkBackupTitle = <?php echo wp_json_encode( __( 'Saved prices before bulk discount — use restore to undo', 'flexible-minimum-order' ) ); ?>;
+            var flexmiorBulkBackupLabel = <?php echo wp_json_encode( __( 'Saved', 'flexible-minimum-order' ) ); ?>;
+            var flexmiorBulkVarLabel = <?php echo wp_json_encode( __( 'Variations', 'flexible-minimum-order' ) ); ?>;
             
             function loadProducts() {
                 var search = $('#flexmior-bulk-search').val();
                 var category = $('#flexmior-bulk-category').val();
-                $('#flexmior-bulk-products-tbody').html('<tr><td colspan="8" style="text-align: center; padding: 30px;"><?php echo esc_js( __( 'Loading...', 'flexible-minimum-order' ) ); ?></td></tr>');
+                perPage = parseInt($('#flexmior-bulk-per-page').val(), 10) || 20;
+                $('#flexmior-bulk-products-tbody').html('<tr><td colspan="9" style="text-align: center; padding: 30px;"><?php echo esc_js( __( 'Loading...', 'flexible-minimum-order' ) ); ?></td></tr>');
                 
                 $.post(ajaxurl, {
                     action: 'flexmior_bulk_edit_get_products',
@@ -6570,32 +6648,43 @@ class FLEXMIOR_Settings_Page {
                     category: category
                 }, function(res) {
                     if (!res.success) {
-                        $('#flexmior-bulk-products-tbody').html('<tr><td colspan="8" style="text-align: center; padding: 30px; color: #d63638;">' + (res.data && res.data.message ? res.data.message : '<?php echo esc_js( __( 'Error loading products.', 'flexible-minimum-order' ) ); ?>') + '</td></tr>');
+                        $('#flexmior-bulk-products-tbody').html('<tr><td colspan="9" style="text-align: center; padding: 30px; color: #d63638;">' + (res.data && res.data.message ? res.data.message : '<?php echo esc_js( __( 'Error loading products.', 'flexible-minimum-order' ) ); ?>') + '</td></tr>');
                         return;
                     }
                     var d = res.data;
                     var html = '';
                     if (d.products && d.products.length) {
                         d.products.forEach(function(p) {
+                            var isVar = p.is_variable === true || p.is_variable === 1;
                             var salePrice = p.sale_price ? p.sale_price : '—';
                             var saleRaw = p.sale_price_raw !== undefined && p.sale_price_raw !== '' ? p.sale_price_raw : '';
                             var stock = p.manage_stock ? (p.stock_quantity !== null && p.stock_quantity !== '' ? p.stock_quantity : '—') : (p.stock_status || '—');
                             var stockRaw = p.manage_stock && p.stock_quantity !== null && p.stock_quantity !== '' ? p.stock_quantity : '';
                             var priceRaw = p.price_raw !== undefined && p.price_raw !== '' ? p.price_raw : '';
                             var catIds = (p.category_ids || []).join(',');
-                            html += '<tr data-id="' + p.id + '">';
+                            var imgHtml = (p.image_url) ? '<img src="' + p.image_url + '" alt="" style="width: 40px; height: 40px; object-fit: cover; border-radius: 4px; vertical-align: middle;">' : '<span style="display:inline-block;width:40px;height:40px;background:#f0f0f1;border-radius:4px;vertical-align:middle;line-height:40px;text-align:center;font-size:10px;color:#8c8f94;">—</span>';
+                            html += '<tr data-id="' + p.id + '"' + (isVar ? ' data-variable="1"' : '') + '>';
                             html += '<th class="check-column"><input type="checkbox" class="flexmior-bulk-row-check" value="' + p.id + '"></th>';
+                            html += '<td>' + imgHtml + '</td>';
                             html += '<td>' + p.id + '</td>';
-                            html += '<td><a href="' + p.edit_link + '" target="_blank">' + (p.name || '') + '</a></td>';
+                            var varBadge = isVar ? ' <span class="flexmior-var-badge" style="display:inline-block;font-size:10px;background:#f0f0f1;color:#50575e;padding:2px 6px;border-radius:3px;vertical-align:middle;">' + flexmiorBulkVarLabel + ' (' + (p.variation_count || 0) + ')</span>' : '';
+                            var backupBadge = p.has_backup ? ' <span class="flexmior-backup-badge" title="' + String(flexmiorBulkBackupTitle).replace(/"/g, '&quot;') + '" style="display:inline-block;font-size:10px;background:#e3f2fd;color:#1565c0;padding:2px 6px;border-radius:3px;vertical-align:middle;">' + flexmiorBulkBackupLabel + '</span>' : '';
+                            html += '<td><a href="' + p.edit_link + '" target="_blank">' + (p.name || '') + '</a>' + varBadge + backupBadge + '</td>';
                             html += '<td>' + (p.sku || '—') + '</td>';
-                            html += '<td class="flexmior-bulk-editable" data-field="price" data-value="' + priceRaw + '" data-id="' + p.id + '">' + (p.price || '—') + '</td>';
-                            html += '<td class="flexmior-bulk-editable" data-field="sale_price" data-value="' + saleRaw + '" data-id="' + p.id + '">' + salePrice + '</td>';
-                            html += '<td class="flexmior-bulk-editable" data-field="stock" data-value="' + stockRaw + '" data-id="' + p.id + '">' + stock + '</td>';
+                            if (isVar) {
+                                html += '<td class="flexmior-bulk-var-readonly" style="color:#50575e;">' + (p.price || '—') + '</td>';
+                                html += '<td class="flexmior-bulk-var-readonly" style="color:#50575e;">' + salePrice + '</td>';
+                                html += '<td class="flexmior-bulk-var-readonly" style="color:#50575e;" title="<?php echo esc_attr__( 'Stock is per variation — use bulk actions', 'flexible-minimum-order' ); ?>">' + flexmiorBulkVarLabel + ' (' + (p.variation_count || 0) + ')</td>';
+                            } else {
+                                html += '<td class="flexmior-bulk-editable" data-field="price" data-value="' + priceRaw + '" data-id="' + p.id + '">' + (p.price || '—') + '</td>';
+                                html += '<td class="flexmior-bulk-editable" data-field="sale_price" data-value="' + saleRaw + '" data-id="' + p.id + '">' + salePrice + '</td>';
+                                html += '<td class="flexmior-bulk-editable" data-field="stock" data-value="' + stockRaw + '" data-id="' + p.id + '">' + stock + '</td>';
+                            }
                             html += '<td class="flexmior-bulk-editable" data-field="categories" data-value="' + catIds + '" data-id="' + p.id + '">' + (p.categories || '—') + '</td>';
                             html += '</tr>';
                         });
                     } else {
-                        html = '<tr><td colspan="8" style="text-align: center; padding: 30px;"><?php echo esc_js( __( 'No products found.', 'flexible-minimum-order' ) ); ?></td></tr>';
+                        html = '<tr><td colspan="9" style="text-align: center; padding: 30px;"><?php echo esc_js( __( 'No products found.', 'flexible-minimum-order' ) ); ?></td></tr>';
                     }
                     $('#flexmior-bulk-products-tbody').html(html);
                     
@@ -6613,7 +6702,7 @@ class FLEXMIOR_Settings_Page {
                     
                     updateApplyButton();
                 }).fail(function() {
-                    $('#flexmior-bulk-products-tbody').html('<tr><td colspan="8" style="text-align: center; padding: 30px; color: #d63638;"><?php echo esc_js( __( 'Error loading products.', 'flexible-minimum-order' ) ); ?></td></tr>');
+                    $('#flexmior-bulk-products-tbody').html('<tr><td colspan="9" style="text-align: center; padding: 30px; color: #d63638;"><?php echo esc_js( __( 'Error loading products.', 'flexible-minimum-order' ) ); ?></td></tr>');
                 });
             }
             
@@ -6677,6 +6766,8 @@ class FLEXMIOR_Settings_Page {
             function updateApplyButton() {
                 var ids = getSelectedIds();
                 $('#flexmior-bulk-apply-action').prop('disabled', ids.length === 0 || !$('#flexmior-bulk-action-type').val());
+                $('#flexmior-bulk-apply-mass-discount').prop('disabled', ids.length === 0);
+                $('#flexmior-bulk-restore-prices').prop('disabled', ids.length === 0);
             }
             
             $('#flexmior-bulk-select-all').on('change', function() {
@@ -6693,10 +6784,76 @@ class FLEXMIOR_Settings_Page {
                 updateApplyButton();
             });
             
+            $('#flexmior-bulk-apply-mass-discount').on('click', function() {
+                var pct = parseFloat($('#flexmior-bulk-mass-discount-pct').val());
+                var ids = getSelectedIds();
+                if (!ids.length) return;
+                if (isNaN(pct) || pct <= 0 || pct > 100) {
+                    alert('<?php echo esc_js( __( 'Enter a discount between 0 and 100%.', 'flexible-minimum-order' ) ); ?>');
+                    return;
+                }
+                var $btn = $(this).prop('disabled', true).text('<?php echo esc_js( __( 'Saving...', 'flexible-minimum-order' ) ); ?>');
+                $.post(ajaxurl, {
+                    action: 'flexmior_bulk_edit_save',
+                    nonce: nonce,
+                    product_ids: ids,
+                    action_type: 'sale_percent',
+                    value: String(pct)
+                }, function(res) {
+                    $btn.prop('disabled', false).text('<?php echo esc_js( __( 'Apply discount to selected', 'flexible-minimum-order' ) ); ?>');
+                    updateApplyButton();
+                    if (res.success) {
+                        loadProducts();
+                        if (res.data && res.data.message) {
+                            $('<div class="notice notice-success is-dismissible"><p>' + res.data.message + '</p></div>').insertAfter('.fmo-header').delay(4000).fadeOut();
+                        }
+                    } else {
+                        alert(res.data && res.data.message ? res.data.message : '<?php echo esc_js( __( 'Error saving.', 'flexible-minimum-order' ) ); ?>');
+                    }
+                }).fail(function() {
+                    $btn.prop('disabled', false).text('<?php echo esc_js( __( 'Apply discount to selected', 'flexible-minimum-order' ) ); ?>');
+                    updateApplyButton();
+                    alert('<?php echo esc_js( __( 'Error saving.', 'flexible-minimum-order' ) ); ?>');
+                });
+            });
+            
+            $('#flexmior-bulk-restore-prices').on('click', function() {
+                var ids = getSelectedIds();
+                if (!ids.length) return;
+                if (!confirm('<?php echo esc_js( __( 'Restore original regular and sale prices for selected products? Products without a saved backup will be skipped.', 'flexible-minimum-order' ) ); ?>')) {
+                    return;
+                }
+                var $btn = $(this).prop('disabled', true).text('<?php echo esc_js( __( 'Restoring...', 'flexible-minimum-order' ) ); ?>');
+                $.post(ajaxurl, {
+                    action: 'flexmior_bulk_edit_save',
+                    nonce: nonce,
+                    product_ids: ids,
+                    action_type: 'restore_bulk_discount',
+                    value: ''
+                }, function(res) {
+                    $btn.prop('disabled', false).text('<?php echo esc_js( __( 'Remove discount & restore saved prices', 'flexible-minimum-order' ) ); ?>');
+                    updateApplyButton();
+                    if (res.success) {
+                        loadProducts();
+                        if (res.data && res.data.message) {
+                            $('<div class="notice notice-success is-dismissible"><p>' + res.data.message + '</p></div>').insertAfter('.fmo-header').delay(4000).fadeOut();
+                        }
+                    } else {
+                        alert(res.data && res.data.message ? res.data.message : '<?php echo esc_js( __( 'Error.', 'flexible-minimum-order' ) ); ?>');
+                    }
+                }).fail(function() {
+                    $btn.prop('disabled', false).text('<?php echo esc_js( __( 'Remove discount & restore saved prices', 'flexible-minimum-order' ) ); ?>');
+                    updateApplyButton();
+                    alert('<?php echo esc_js( __( 'Error.', 'flexible-minimum-order' ) ); ?>');
+                });
+            });
+            
             $('#flexmior-bulk-apply-filters').on('click', function() { currentPage = 1; loadProducts(); });
+            $('#flexmior-bulk-per-page').on('change', function() { currentPage = 1; loadProducts(); });
             $('#flexmior-bulk-reset-filters').on('click', function() {
                 $('#flexmior-bulk-search').val('');
                 $('#flexmior-bulk-category').val('');
+                $('#flexmior-bulk-per-page').val('20');
                 currentPage = 1;
                 loadProducts();
             });
@@ -6749,6 +6906,119 @@ class FLEXMIOR_Settings_Page {
     }
     
     /**
+     * Sync variable product min/max prices after variation changes.
+     *
+     * @param int $parent_id Parent product ID.
+     */
+    private function flexmior_bulk_sync_variable_parent( $parent_id ) {
+        $parent_id = absint( $parent_id );
+        if ( ! $parent_id ) {
+            return;
+        }
+        if ( class_exists( 'WC_Product_Variable' ) && is_callable( array( 'WC_Product_Variable', 'sync' ) ) ) {
+            \WC_Product_Variable::sync( $parent_id );
+        }
+    }
+
+    /**
+     * Save current regular/sale prices once before bulk discount (only if no active backup).
+     * Variable products: backup each variation in JSON on parent.
+     *
+     * @param WC_Product $product Product object.
+     */
+    private function flexmior_bulk_maybe_backup_prices( $product ) {
+        $pid = $product->get_id();
+        if ( get_post_meta( $pid, '_flexmior_bulk_discount_active', true ) ) {
+            return;
+        }
+        if ( $product->is_type( 'variable' ) ) {
+            $children = $product->get_children();
+            $map      = array();
+            foreach ( $children as $vid ) {
+                $v = wc_get_product( $vid );
+                if ( ! $v || ! $v->is_type( 'variation' ) ) {
+                    continue;
+                }
+                $reg  = $v->get_regular_price( 'edit' );
+                $sale = $v->get_sale_price( 'edit' );
+                $map[ (string) $vid ] = array(
+                    'regular' => ( $reg !== null && $reg !== '' ) ? (string) $reg : '',
+                    'sale'    => ( $sale !== null && $sale !== '' ) ? (string) $sale : '',
+                );
+            }
+            update_post_meta( $pid, '_flexmior_bulk_variation_backups', wp_json_encode( $map ) );
+            delete_post_meta( $pid, '_flexmior_bulk_price_backup_regular' );
+            delete_post_meta( $pid, '_flexmior_bulk_price_backup_sale' );
+            update_post_meta( $pid, '_flexmior_bulk_discount_active', '1' );
+            return;
+        }
+        update_post_meta( $pid, '_flexmior_bulk_price_backup_regular', $product->get_regular_price( 'edit' ) );
+        $sale = $product->get_sale_price( 'edit' );
+        update_post_meta( $pid, '_flexmior_bulk_price_backup_sale', ( $sale !== null && $sale !== '' ) ? (string) $sale : '' );
+        delete_post_meta( $pid, '_flexmior_bulk_variation_backups' );
+        update_post_meta( $pid, '_flexmior_bulk_discount_active', '1' );
+    }
+
+    /**
+     * Restore prices from backup and clear meta.
+     *
+     * @param WC_Product $product Product object.
+     * @return bool True if backup existed and was applied.
+     */
+    private function flexmior_bulk_restore_product_prices( $product ) {
+        $pid = $product->get_id();
+        if ( ! get_post_meta( $pid, '_flexmior_bulk_discount_active', true ) ) {
+            return false;
+        }
+        $var_json = get_post_meta( $pid, '_flexmior_bulk_variation_backups', true );
+        if ( $var_json && $product->is_type( 'variable' ) ) {
+            $map = json_decode( $var_json, true );
+            if ( ! is_array( $map ) ) {
+                $map = array();
+            }
+            if ( ! empty( $map ) ) {
+                foreach ( $map as $vid_key => $prices ) {
+                    $vid = absint( $vid_key );
+                    $v   = wc_get_product( $vid );
+                    if ( ! $v || ! $v->is_type( 'variation' ) ) {
+                        continue;
+                    }
+                    $reg  = isset( $prices['regular'] ) ? $prices['regular'] : '';
+                    $sale = isset( $prices['sale'] ) ? $prices['sale'] : '';
+                    $v->set_regular_price( ( $reg !== null && $reg !== '' ) ? wc_format_decimal( $reg ) : '' );
+                    $v->set_sale_price( ( $sale !== null && $sale !== '' ) ? wc_format_decimal( $sale ) : '' );
+                    $v->save();
+                }
+            }
+            delete_post_meta( $pid, '_flexmior_bulk_variation_backups' );
+            delete_post_meta( $pid, '_flexmior_bulk_price_backup_regular' );
+            delete_post_meta( $pid, '_flexmior_bulk_price_backup_sale' );
+            delete_post_meta( $pid, '_flexmior_bulk_discount_active' );
+            $this->flexmior_bulk_sync_variable_parent( $pid );
+            return true;
+        }
+        $reg  = get_post_meta( $pid, '_flexmior_bulk_price_backup_regular', true );
+        $sale = get_post_meta( $pid, '_flexmior_bulk_price_backup_sale', true );
+        $product->set_regular_price( ( $reg !== null && $reg !== '' ) ? wc_format_decimal( $reg ) : '' );
+        $product->set_sale_price( ( $sale !== null && $sale !== '' ) ? wc_format_decimal( $sale ) : '' );
+        delete_post_meta( $pid, '_flexmior_bulk_price_backup_regular' );
+        delete_post_meta( $pid, '_flexmior_bulk_price_backup_sale' );
+        delete_post_meta( $pid, '_flexmior_bulk_variation_backups' );
+        delete_post_meta( $pid, '_flexmior_bulk_discount_active' );
+        return true;
+    }
+
+    /**
+     * Whether product is variable with at least one variation.
+     *
+     * @param WC_Product $product Product.
+     * @return bool
+     */
+    private function flexmior_bulk_is_variable_with_variations( $product ) {
+        return $product->is_type( 'variable' ) && count( $product->get_children() ) > 0;
+    }
+
+    /**
      * AJAX: Get products for bulk edit
      */
     public function ajax_bulk_edit_get_products() {
@@ -6797,23 +7067,61 @@ class FLEXMIOR_Settings_Page {
                         $cat_ids[] = (int) $c->term_id;
                     }
                 }
-                $reg_price = $product->get_regular_price();
-                $sale_pr = $product->get_sale_price();
-                $stock_qty = $product->get_stock_quantity();
+                $is_variable = $product->is_type( 'variable' );
+                $var_count   = $is_variable ? count( $product->get_children() ) : 0;
+                if ( $is_variable && $var_count > 0 ) {
+                    $min_reg  = $product->get_variation_regular_price( 'min', true );
+                    $max_reg  = $product->get_variation_regular_price( 'max', true );
+                    $min_sale = $product->get_variation_sale_price( 'min', true );
+                    $max_sale = $product->get_variation_sale_price( 'max', true );
+                    $reg_price = $min_reg;
+                    $sale_pr   = $min_sale;
+                    $price_display = '';
+                    if ( $min_reg !== '' && $min_reg !== null ) {
+                        $min_f = (float) $min_reg;
+                        $max_f = (float) $max_reg;
+                        $price_display = ( $min_f === $max_f ) ? wc_price( $min_f ) : wc_price( $min_f ) . ' – ' . wc_price( $max_f );
+                    } else {
+                        $price_display = '—';
+                    }
+                    $sale_display = '—';
+                    if ( $min_sale !== '' && $min_sale !== null && (float) $min_sale > 0 ) {
+                        $min_sf = (float) $min_sale;
+                        $max_sf = (float) $max_sale;
+                        $sale_display = ( $min_sf === $max_sf ) ? wc_price( $min_sf ) : wc_price( $min_sf ) . ' – ' . wc_price( $max_sf );
+                    }
+                    $stock_qty = null;
+                } else {
+                    $reg_price     = $product->get_regular_price();
+                    $sale_pr       = $product->get_sale_price();
+                    $price_display = $reg_price ? wc_price( $reg_price ) : '';
+                    $sale_display  = $sale_pr ? wc_price( $sale_pr ) : '';
+                    $stock_qty     = $product->get_stock_quantity();
+                }
+                $image_id = $product->get_image_id();
+                $image_url = '';
+                if ( $image_id ) {
+                    $img = wp_get_attachment_image_src( $image_id, 'thumbnail' );
+                    $image_url = $img && isset( $img[0] ) ? $img[0] : '';
+                }
                 $products[] = array(
-                    'id'            => $product->get_id(),
-                    'name'          => $product->get_name(),
-                    'sku'           => $product->get_sku(),
-                    'price'         => $reg_price ? wc_price( $reg_price ) : '',
-                    'price_raw'     => $reg_price !== '' && $reg_price !== null ? (float) $reg_price : '',
-                    'sale_price'    => $sale_pr ? wc_price( $sale_pr ) : '',
-                    'sale_price_raw'=> $sale_pr !== '' && $sale_pr !== null ? (float) $sale_pr : '',
-                    'manage_stock'  => $product->get_manage_stock(),
-                    'stock_quantity'=> $stock_qty !== null && $stock_qty !== '' ? (int) $stock_qty : '',
-                    'stock_status'  => $product->get_stock_status(),
-                    'categories'    => implode( ', ', $cat_names ),
-                    'category_ids'  => $cat_ids,
-                    'edit_link'     => get_edit_post_link( $product_id, 'raw' ),
+                    'id'               => $product->get_id(),
+                    'name'             => $product->get_name(),
+                    'is_variable'      => $is_variable && $var_count > 0,
+                    'variation_count'  => $var_count,
+                    'has_backup'       => (bool) get_post_meta( $product_id, '_flexmior_bulk_discount_active', true ),
+                    'image_url'        => $image_url,
+                    'sku'              => $product->get_sku(),
+                    'price'            => $price_display,
+                    'price_raw'        => $reg_price !== '' && $reg_price !== null ? (float) $reg_price : '',
+                    'sale_price'       => $sale_display,
+                    'sale_price_raw'   => ( $sale_pr !== '' && $sale_pr !== null && (float) $sale_pr > 0 ) ? (float) $sale_pr : '',
+                    'manage_stock'     => $product->get_manage_stock(),
+                    'stock_quantity'   => $stock_qty !== null && $stock_qty !== '' ? (int) $stock_qty : '',
+                    'stock_status'     => $product->get_stock_status(),
+                    'categories'       => implode( ', ', $cat_names ),
+                    'category_ids'     => $cat_ids,
+                    'edit_link'        => get_edit_post_link( $product_id, 'raw' ),
                 );
             }
         }
@@ -6847,6 +7155,7 @@ class FLEXMIOR_Settings_Page {
         }
         
         $updated = 0;
+        $skipped = 0;
         $value_num = floatval( $value );
         
         foreach ( $product_ids as $pid ) {
@@ -6855,61 +7164,220 @@ class FLEXMIOR_Settings_Page {
                 continue;
             }
             $changed = false;
+            $is_var  = $this->flexmior_bulk_is_variable_with_variations( $product );
             
             switch ( $action_type ) {
                 case 'set_price':
-                    $product->set_regular_price( $value_num );
-                    $changed = true;
+                    if ( $is_var ) {
+                        foreach ( $product->get_children() as $vid ) {
+                            $v = wc_get_product( $vid );
+                            if ( $v && $v->is_type( 'variation' ) ) {
+                                $v->set_regular_price( $value_num );
+                                $v->save();
+                                $changed = true;
+                            }
+                        }
+                        if ( $changed ) {
+                            $this->flexmior_bulk_sync_variable_parent( $product->get_id() );
+                        }
+                    } else {
+                        $product->set_regular_price( $value_num );
+                        $changed = true;
+                    }
                     break;
                 case 'increase_price':
-                    $curr = (float) $product->get_regular_price();
-                    if ( $curr > 0 ) {
-                        $product->set_regular_price( $curr * ( 1 + $value_num / 100 ) );
-                        $changed = true;
+                    if ( $is_var ) {
+                        foreach ( $product->get_children() as $vid ) {
+                            $v = wc_get_product( $vid );
+                            if ( ! $v || ! $v->is_type( 'variation' ) ) {
+                                continue;
+                            }
+                            $curr = (float) $v->get_regular_price();
+                            if ( $curr > 0 ) {
+                                $v->set_regular_price( $curr * ( 1 + $value_num / 100 ) );
+                                $v->save();
+                                $changed = true;
+                            }
+                        }
+                        if ( $changed ) {
+                            $this->flexmior_bulk_sync_variable_parent( $product->get_id() );
+                        }
+                    } else {
+                        $curr = (float) $product->get_regular_price();
+                        if ( $curr > 0 ) {
+                            $product->set_regular_price( $curr * ( 1 + $value_num / 100 ) );
+                            $changed = true;
+                        }
                     }
                     break;
                 case 'decrease_price':
-                    $curr = (float) $product->get_regular_price();
-                    if ( $curr > 0 ) {
-                        $product->set_regular_price( max( 0, $curr * ( 1 - $value_num / 100 ) ) );
-                        $changed = true;
+                    if ( $is_var ) {
+                        $will_discount = false;
+                        foreach ( $product->get_children() as $vid ) {
+                            $v = wc_get_product( $vid );
+                            if ( $v && $v->is_type( 'variation' ) && (float) $v->get_regular_price() > 0 ) {
+                                $will_discount = true;
+                                break;
+                            }
+                        }
+                        if ( $will_discount ) {
+                            $this->flexmior_bulk_maybe_backup_prices( $product );
+                        }
+                        foreach ( $product->get_children() as $vid ) {
+                            $v = wc_get_product( $vid );
+                            if ( ! $v || ! $v->is_type( 'variation' ) ) {
+                                continue;
+                            }
+                            $curr = (float) $v->get_regular_price();
+                            if ( $curr > 0 ) {
+                                $v->set_regular_price( max( 0, $curr * ( 1 - $value_num / 100 ) ) );
+                                $v->save();
+                                $changed = true;
+                            }
+                        }
+                        if ( $changed ) {
+                            $this->flexmior_bulk_sync_variable_parent( $product->get_id() );
+                        }
+                    } else {
+                        $curr = (float) $product->get_regular_price();
+                        if ( $curr > 0 ) {
+                            $this->flexmior_bulk_maybe_backup_prices( $product );
+                            $product->set_regular_price( max( 0, $curr * ( 1 - $value_num / 100 ) ) );
+                            $changed = true;
+                        }
                     }
                     break;
                 case 'set_stock':
-                    $product->set_manage_stock( true );
-                    $product->set_stock_quantity( intval( $value ) );
-                    $changed = true;
+                    if ( $is_var ) {
+                        foreach ( $product->get_children() as $vid ) {
+                            $v = wc_get_product( $vid );
+                            if ( $v && $v->is_type( 'variation' ) ) {
+                                $v->set_manage_stock( true );
+                                $v->set_stock_quantity( intval( $value ) );
+                                $v->save();
+                                $changed = true;
+                            }
+                        }
+                        if ( $changed ) {
+                            $this->flexmior_bulk_sync_variable_parent( $product->get_id() );
+                        }
+                    } else {
+                        $product->set_manage_stock( true );
+                        $product->set_stock_quantity( intval( $value ) );
+                        $changed = true;
+                    }
                     break;
                 case 'add_sale':
-                    $product->set_sale_price( $value_num );
-                    $changed = true;
+                    if ( $is_var ) {
+                        $this->flexmior_bulk_maybe_backup_prices( $product );
+                        foreach ( $product->get_children() as $vid ) {
+                            $v = wc_get_product( $vid );
+                            if ( $v && $v->is_type( 'variation' ) ) {
+                                $v->set_sale_price( $value_num );
+                                $v->save();
+                                $changed = true;
+                            }
+                        }
+                        if ( $changed ) {
+                            $this->flexmior_bulk_sync_variable_parent( $product->get_id() );
+                        }
+                    } else {
+                        $this->flexmior_bulk_maybe_backup_prices( $product );
+                        $product->set_sale_price( $value_num );
+                        $changed = true;
+                    }
                     break;
                 case 'remove_sale':
-                    $product->set_sale_price( '' );
-                    $changed = true;
+                    if ( $is_var ) {
+                        foreach ( $product->get_children() as $vid ) {
+                            $v = wc_get_product( $vid );
+                            if ( $v && $v->is_type( 'variation' ) ) {
+                                $v->set_sale_price( '' );
+                                $v->save();
+                                $changed = true;
+                            }
+                        }
+                        if ( $changed ) {
+                            $this->flexmior_bulk_sync_variable_parent( $product->get_id() );
+                        }
+                    } else {
+                        $product->set_sale_price( '' );
+                        $changed = true;
+                    }
                     break;
                 case 'sale_percent':
-                    $curr = (float) $product->get_regular_price();
-                    if ( $curr > 0 ) {
-                        $sale = $curr * ( 1 - $value_num / 100 );
-                        $product->set_sale_price( max( 0, $sale ) );
+                    if ( $is_var ) {
+                        $will_discount = false;
+                        foreach ( $product->get_children() as $vid ) {
+                            $v = wc_get_product( $vid );
+                            if ( $v && $v->is_type( 'variation' ) && (float) $v->get_regular_price() > 0 ) {
+                                $will_discount = true;
+                                break;
+                            }
+                        }
+                        if ( $will_discount ) {
+                            $this->flexmior_bulk_maybe_backup_prices( $product );
+                        }
+                        foreach ( $product->get_children() as $vid ) {
+                            $v = wc_get_product( $vid );
+                            if ( ! $v || ! $v->is_type( 'variation' ) ) {
+                                continue;
+                            }
+                            $curr = (float) $v->get_regular_price();
+                            if ( $curr > 0 ) {
+                                $sale = $curr * ( 1 - $value_num / 100 );
+                                $v->set_sale_price( max( 0, $sale ) );
+                                $v->save();
+                                $changed = true;
+                            }
+                        }
+                        if ( $changed ) {
+                            $this->flexmior_bulk_sync_variable_parent( $product->get_id() );
+                        }
+                    } else {
+                        $curr = (float) $product->get_regular_price();
+                        if ( $curr > 0 ) {
+                            $this->flexmior_bulk_maybe_backup_prices( $product );
+                            $sale = $curr * ( 1 - $value_num / 100 );
+                            $product->set_sale_price( max( 0, $sale ) );
+                            $changed = true;
+                        }
+                    }
+                    break;
+                case 'restore_bulk_discount':
+                    if ( $this->flexmior_bulk_restore_product_prices( $product ) ) {
                         $changed = true;
+                    } else {
+                        $skipped++;
                     }
                     break;
             }
             
-            if ( $changed ) {
+            if ( $changed && ! $is_var ) {
                 $product->save();
+            }
+            if ( $changed ) {
                 $updated++;
             }
         }
         
-        wp_send_json_success( array(
-            'message' => sprintf(
+        if ( 'restore_bulk_discount' === $action_type ) {
+            $msg = sprintf(
+                /* translators: 1: restored count, 2: skipped count */
+                __( '%1$d product(s) restored. %2$d skipped (no saved backup).', 'flexible-minimum-order' ),
+                $updated,
+                $skipped
+            );
+        } else {
+            $msg = sprintf(
                 /* translators: %d: number of updated products */
                 __( '%d product(s) updated.', 'flexible-minimum-order' ),
                 $updated
-            ),
+            );
+        }
+        
+        wp_send_json_success( array(
+            'message' => $msg,
         ) );
     }
     
@@ -6936,6 +7404,15 @@ class FLEXMIOR_Settings_Page {
         $product = wc_get_product( $product_id );
         if ( ! $product ) {
             wp_send_json_error( array( 'message' => __( 'Product not found', 'flexible-minimum-order' ) ) );
+        }
+        if ( $product->is_type( 'variable' ) && count( $product->get_children() ) > 0 ) {
+            if ( in_array( $field, array( 'price', 'sale_price', 'stock' ), true ) ) {
+                wp_send_json_error(
+                    array(
+                        'message' => __( 'This product has variations. Use bulk actions to change prices/stock for all variations, or edit each variation in the product editor.', 'flexible-minimum-order' ),
+                    )
+                );
+            }
         }
         
         $display_value = '';
