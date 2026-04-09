@@ -5,7 +5,7 @@ Tags: woocommerce, minimum order, cart, checkout, ecommerce
 Requires at least: 6.1
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.5.1
+Stable tag: 1.5.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -90,6 +90,10 @@ Yes! The plugin follows WordPress security best practices with proper nonce veri
 5. About page with plugin information
 
 == Changelog ==
+
+= 1.5.2 =
+* **New:** Conditional Free Shipping now supports custom checkout text for uncalculated shipping labels (editable from settings)
+* **Bug fixes:** Fixed minor bugs and improved overall stability
 
 = 1.5.1 =
 * **Bulk Edit:** Added product image column in table
@@ -205,6 +209,9 @@ Yes! The plugin follows WordPress security best practices with proper nonce veri
 * Modern admin interface
 
 == Upgrade Notice ==
+
+= 1.5.2 =
+New Conditional Free Shipping custom checkout text option for uncalculated shipping labels, plus minor bug fixes for better stability.
 
 = 1.5.1 =
 Bulk Edit: product images, per-page filter, admin bar menu, mass discount with save/restore, full variation support. File cleanup for WordPress compliance.
