@@ -1,115 +1,116 @@
 <?php
-if ( ! defined( 'ABSPATH' ) ) { exit; } // Exit if accessed directly
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; } // Exit if accessed directly
 
 /**
  * Gutenberg блокове интеграция
  */
 class Flexmior_Blocks_Integration {
-    
-    private $plugin;
-    
-    public function __construct( $plugin ) {
-        $this->plugin = $plugin;
-        $this->init_hooks();
-    }
-    
-    private function init_hooks() {
-        // Gutenberg блокове специфични hook-ове
-        // Изключваме add_checkout_warning_footer за WooCommerce Blocks, защото използваме JavaScript версията
-        // add_action( 'wp_footer', array( $this, 'add_checkout_warning_footer' ) );
-        add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_blocks_script' ) );
-        add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_styles' ) );
-        
-        // Debug скриптът е деактивиран за production
-        // add_action( 'wp_head', array( $this, 'inject_debug_and_css_check' ), 5 );
-    }
-    
-    /**
-     * Зарежда Blocks специфични стилове
-     */
-    public function enqueue_styles() {
-        if ( ( is_checkout() || is_cart() ) && $this->is_blocks_checkout() ) {
-            wp_enqueue_style( 
-                'flexmior-blocks-styles', 
-                FLEXMIOR_PLUGIN_URL . 'integrations/blocks/blocks-styles.css', 
-                array(), 
-                FLEXMIOR_VERSION 
-            );
-        }
-    }
-    
-    /**
-     * Добавя предупреждение в footer за Gutenberg блокове
-     * Функцията е деактивирана - използваме само JavaScript версията
-     */
-    public function add_checkout_warning_footer() {
-        // Деактивирано - използваме само JavaScript версията
-            return;
-    }
-    
-    /**
-     * Зарежда JavaScript за Gutenberg блокове
-     */
-    public function enqueue_blocks_script() {
-        // Проверяваме дали трябва да показваме на checkout или cart
-        $should_display = false;
-        if ( is_checkout() && $this->plugin->should_display_in_checkout() ) {
-            $should_display = true;
-        } elseif ( is_cart() && $this->plugin->should_display_in_cart() ) {
-            $should_display = true;
-        }
-        
-        if ( ! $should_display || ! $this->is_blocks_checkout() || ! $this->plugin->is_enabled() || ! $this->plugin->is_cart_valid() || Flexmior_Integration_Manager::has_warning_displayed() ) {
-            return;
-        }
 
-        $minimum = $this->plugin->get_minimum_amount();
-        $cart_total = $this->plugin->get_cart_total();
-        
-        if ( $minimum <= 0 || $cart_total >= $minimum ) {
-            return;
-        }
+	private $plugin;
 
-        $remaining = $minimum - $cart_total;
-        
-        $message = $this->plugin->process_message_shortcodes( 
-            $this->plugin->get_custom_message_text(), 
-            $minimum, 
-            $cart_total, 
-            $remaining 
-        );
-        // Специално за Gutenberg – прилагаме inline цветове,
-        // защото CSS от блоковете често override-ва нашите класове.
-        $message = $this->apply_inline_colors_to_message( $message );
-        
-        $styles = $this->plugin->get_custom_styles();
-        
-        // Разрешаваме inline стилове за цветовете на плейсхолдърите и всички тагове от wc_price()
-        $allowed_html = wp_kses_allowed_html( 'post' );
-        if ( ! isset( $allowed_html['span'] ) ) {
-            $allowed_html['span'] = array();
-        }
-        $allowed_html['span']['style'] = array();
-        $allowed_html['span']['class'] = array();
-        $allowed_html['bdi'] = array();
-        $message_safe = wp_kses( $message, $allowed_html );
-        
-        // Ескапираме съобщението за JavaScript, но запазваме HTML структурата
-        // Заменяме " с \" за да работи в JavaScript стринг
-        $message_js = str_replace( array( "\r\n", "\r", "\n", "'", '"' ), array( '', '', '', "\\'", '\\"' ), $message_safe );
-        $styles_js = str_replace( array( "\r\n", "\r", "\n", "'", '"' ), array( '', '', '', "\\'", '\\"' ), $styles );
-        
-        // Първо се уверим че jQuery е зареден
-        wp_enqueue_script( 'jquery' );
-        
-        // Вземаме цветовете за да ги приложим директно чрез JavaScript
-        $minimum_amount_color = get_option( 'flexmior_minimum_amount_color', '' );
-        $current_amount_color = get_option( 'flexmior_current_amount_color', '' );
-        $remaining_amount_color = get_option( 'flexmior_remaining_amount_color', '' );
-        
-        $script = '
+	public function __construct( $plugin ) {
+		$this->plugin = $plugin;
+		$this->init_hooks();
+	}
+
+	private function init_hooks() {
+		// Gutenberg блокове специфични hook-ове.
+		// Изключваме add_checkout_warning_footer за WooCommerce Blocks, защото използваме JavaScript версията.
+		// add_action( 'wp_footer', array( $this, 'add_checkout_warning_footer' ) );
+		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_blocks_script' ) );
+		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_styles' ) );
+
+		// Debug скриптът е деактивиран за production.
+		// add_action( 'wp_head', array( $this, 'inject_debug_and_css_check' ), 5 );
+	}
+
+	/**
+	 * Зарежда Blocks специфични стилове
+	 */
+	public function enqueue_styles() {
+		if ( ( is_checkout() || is_cart() ) && $this->is_blocks_checkout() ) {
+			wp_enqueue_style(
+				'flexmior-blocks-styles',
+				FLEXMIOR_PLUGIN_URL . 'integrations/blocks/blocks-styles.css',
+				array(),
+				FLEXMIOR_VERSION
+			);
+		}
+	}
+
+	/**
+	 * Добавя предупреждение в footer за Gutenberg блокове
+	 * Функцията е деактивирана - използваме само JavaScript версията
+	 */
+	public function add_checkout_warning_footer() {
+		// Деактивирано - използваме само JavaScript версията.
+			return;
+	}
+
+	/**
+	 * Зарежда JavaScript за Gutenberg блокове
+	 */
+	public function enqueue_blocks_script() {
+		// Проверяваме дали трябва да показваме на checkout или cart.
+		$should_display = false;
+		if ( is_checkout() && $this->plugin->should_display_in_checkout() ) {
+			$should_display = true;
+		} elseif ( is_cart() && $this->plugin->should_display_in_cart() ) {
+			$should_display = true;
+		}
+
+		if ( ! $should_display || ! $this->is_blocks_checkout() || ! $this->plugin->is_enabled() || ! $this->plugin->is_cart_valid() || Flexmior_Integration_Manager::has_warning_displayed() ) {
+			return;
+		}
+
+		$minimum    = $this->plugin->get_minimum_amount();
+		$cart_total = $this->plugin->get_cart_total();
+
+		if ( $minimum <= 0 || $cart_total >= $minimum ) {
+			return;
+		}
+
+		$remaining = $minimum - $cart_total;
+
+		$message = $this->plugin->process_message_shortcodes(
+			$this->plugin->get_custom_message_text(),
+			$minimum,
+			$cart_total,
+			$remaining
+		);
+		// Специално за Gutenberg – прилагаме inline цветове,
+		// защото CSS от блоковете често override-ва нашите класове.
+		$message = $this->apply_inline_colors_to_message( $message );
+
+		$styles = $this->plugin->get_custom_styles();
+
+		// Разрешаваме inline стилове за цветовете на плейсхолдърите и всички тагове от wc_price()
+		$allowed_html = wp_kses_allowed_html( 'post' );
+		if ( ! isset( $allowed_html['span'] ) ) {
+			$allowed_html['span'] = array();
+		}
+		$allowed_html['span']['style'] = array();
+		$allowed_html['span']['class'] = array();
+		$allowed_html['bdi']           = array();
+		$message_safe                  = wp_kses( $message, $allowed_html );
+
+		// Ескапираме съобщението за JavaScript, но запазваме HTML структурата.
+		// Заменяме " с \" за да работи в JavaScript стринг.
+		$message_js = str_replace( array( "\r\n", "\r", "\n", "'", '"' ), array( '', '', '', "\\'", '\\"' ), $message_safe );
+		$styles_js  = str_replace( array( "\r\n", "\r", "\n", "'", '"' ), array( '', '', '', "\\'", '\\"' ), $styles );
+
+		// Първо се уверим че jQuery е зареден.
+		wp_enqueue_script( 'jquery' );
+
+		// Вземаме цветовете за да ги приложим директно чрез JavaScript.
+		$minimum_amount_color   = get_option( 'flexmior_minimum_amount_color', '' );
+		$current_amount_color   = get_option( 'flexmior_current_amount_color', '' );
+		$remaining_amount_color = get_option( 'flexmior_remaining_amount_color', '' );
+
+		$script = '
         (function() {
-            // Функция за прилагане на цветовете директно към елементите
+            // Функция за прилагане на цветовете директно към елементите.
             function applyColorsToWarning(warningElement) {
                 if (!warningElement) return;
                 
@@ -117,12 +118,12 @@ class Flexmior_Blocks_Integration {
                 var currColor = "' . esc_js( $current_amount_color ) . '";
                 var remColor = "' . esc_js( $remaining_amount_color ) . '";
                 
-                // Прилагаме цветовете към всички span тагове вътре в класовете
+                // Прилагаме цветовете към всички span тагове вътре в класовете.
                 if (minColor) {
                     var minSpans = warningElement.querySelectorAll(".flexmior-minimum-amount, .flexmior-minimum-amount *");
                     minSpans.forEach(function(span) {
                         span.style.setProperty("color", minColor, "important");
-                        // Прилагаме и на всички вложени елементи
+                        // Прилагаме и на всички вложени елементи.
                         var nested = span.querySelectorAll("*");
                         nested.forEach(function(el) {
                             el.style.setProperty("color", minColor, "important");
@@ -153,9 +154,9 @@ class Flexmior_Blocks_Integration {
                 }
             }
             
-            // Функция за премахване на дублиращи се съобщения
+            // Функция за премахване на дублиращи се съобщения.
             function removeDuplicateWarnings() {
-                // Първо премахваме всички PHP съобщения ако има Blocks версия
+                // Първо премахваме всички PHP съобщения ако има Blocks версия.
                 var blocksWarning = document.querySelector(".flexmior-blocks-warning");
                 if (blocksWarning) {
                     var phpNotices = document.querySelectorAll(".flexmior-php-notice, .flexible-minimum-order-cart-notice:not(.flexmior-blocks-warning)");
@@ -177,13 +178,13 @@ class Flexmior_Blocks_Integration {
                         }
                     });
                     
-                    // Премахваме всички други съобщения, оставяме само Blocks версията
+                    // Премахваме всички други съобщения, оставяме само Blocks версията.
                     if (blocksWarningFound) {
                         otherWarnings.forEach(function(warning) {
                             warning.remove();
                         });
                     } else if (otherWarnings.length > 0) {
-                        // Ако няма Blocks версия, оставяме само първото
+                        // Ако няма Blocks версия, оставяме само първото.
                         for (var i = 1; i < otherWarnings.length; i++) {
                             otherWarnings[i].remove();
                         }
@@ -196,7 +197,7 @@ class Flexmior_Blocks_Integration {
                     flexmiorBlocksWarningDisplayed = false;
                 }
                 
-                // Проверяваме за съществуващи съобщения - включително и тези от други интеграции
+                // Проверяваме за съществуващи съобщения - включително и тези от други интеграции.
                 var existingWarnings = document.querySelectorAll(".flexible-minimum-order-checkout-warning, .flexible-minimum-order-cart-notice, .flexmior-blocks-warning, .flexmior-default-warning");
                 
                 // Ако има повече от 1 съобщение, премахваме дублиращите (оставяме само Blocks версията)
@@ -212,7 +213,7 @@ class Flexmior_Blocks_Integration {
                 }
                     });
                     
-                    // Премахваме всички други съобщения, оставяме само Blocks версията
+                    // Премахваме всички други съобщения, оставяме само Blocks версията.
                     if (blocksWarning) {
                         otherWarnings.forEach(function(warning) {
                             warning.remove();
@@ -221,7 +222,7 @@ class Flexmior_Blocks_Integration {
                         flexmiorBlocksWarningDisplayed = true;
                         return;
                     } else if (otherWarnings.length > 0) {
-                        // Ако няма Blocks версия, оставяме само първото и премахваме останалите
+                        // Ако няма Blocks версия, оставяме само първото и премахваме останалите.
                         for (var i = 1; i < otherWarnings.length; i++) {
                             otherWarnings[i].remove();
                         }
@@ -231,14 +232,14 @@ class Flexmior_Blocks_Integration {
                     }
                 }
                 
-                // Ако вече има точно 1 съобщение, само прилагаме цветовете
+                // Ако вече има точно 1 съобщение, само прилагаме цветовете.
                 if (existingWarnings.length === 1) {
                     applyColorsToWarning(existingWarnings[0]);
                     flexmiorBlocksWarningDisplayed = true;
                     return;
                 }
                 
-                // Ако вече е маркирано като показано, не правим нищо
+                // Ако вече е маркирано като показано, не правим нищо.
                 if (flexmiorBlocksWarningDisplayed) {
                     return;
                 }
@@ -246,15 +247,15 @@ class Flexmior_Blocks_Integration {
                 if (!flexmiorBlocksWarningDisplayed && existingWarnings.length === 0) {
                     ';
                     // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Already escaped with wp_kses() and str_replace() for JavaScript
-                    $script .= 'var warningHtml = "<div class=\\"woocommerce-error flexible-minimum-order-checkout-warning flexmior-blocks-warning\\" style=\\"' . esc_js( $styles_js ) . ' display: block !important; position: relative !important; z-index: 9999 !important; margin: 20px 0 !important;\\">' . $message_js . '</div>";';
-                    $script .= '
+					$script .= 'var warningHtml = "<div class=\\"woocommerce-error flexible-minimum-order-checkout-warning flexmior-blocks-warning\\" style=\\"' . esc_js( $styles_js ) . ' display: block !important; position: relative !important; z-index: 9999 !important; margin: 20px 0 !important;\\">' . $message_js . '</div>";';
+					$script .= '
                     
                     // Опитваме да добавим ПРЕДИ целия WooCommerce Blocks контейнер (за да е на самостоятелен ред)
                     var target = null;
                     var targetSelector = null;
                     var insertBefore = false; // флаг за да вмъкнем преди елемента, а не вътре
                     
-                    // Първо проверяваме за cart блок - вмъкваме ПРЕДИ него за да е на цял ред
+                    // Първо проверяваме за cart блок - вмъкваме ПРЕДИ него за да е на цял ред.
                     var cartBlock = document.querySelector(".wp-block-woocommerce-cart, .wc-block-cart");
                     if (cartBlock) {
                         target = cartBlock;
@@ -262,7 +263,7 @@ class Flexmior_Blocks_Integration {
                         insertBefore = true;
                     }
                     
-                    // Ако не сме намерили cart, проверяваме за checkout
+                    // Ако не сме намерили cart, проверяваме за checkout.
                     if (!target) {
                         var checkoutBlock = document.querySelector(".wp-block-woocommerce-checkout, .wc-block-checkout");
                     if (checkoutBlock) {
@@ -272,7 +273,7 @@ class Flexmior_Blocks_Integration {
                         }
                     }
                     
-                    // Ако все още нямаме target, опитваме се с общи селектори
+                    // Ако все още нямаме target, опитваме се с общи селектори.
                     if (!target) {
                         var wcBlockCheckout = document.querySelector(".wc-block-checkout");
                         var woocommerceCheckout = document.querySelector(".woocommerce-checkout");
@@ -298,15 +299,15 @@ class Flexmior_Blocks_Integration {
                     }
                     
                     if (target) {
-                        // Вмъкваме ПРЕДИ блока (за да е на самостоятелен ред) или в началото
+                        // Вмъкваме ПРЕДИ блока (за да е на самостоятелен ред) или в началото.
                         if (insertBefore) {
                             target.insertAdjacentHTML("beforebegin", warningHtml);
                         } else {
                         target.insertAdjacentHTML("afterbegin", warningHtml);
                         }
                         
-                        // Прилагаме цветовете веднага след вмъкването
-                        // Ако е вмъкнато преди елемента, търсим в parent-а или в документа
+                        // Прилагаме цветовете веднага след вмъкването.
+                        // Ако е вмъкнато преди елемента, търсим в parent-а или в документа.
                         var insertedWarning;
                         if (insertBefore && target.previousElementSibling) {
                             insertedWarning = target.previousElementSibling;
@@ -323,8 +324,8 @@ class Flexmior_Blocks_Integration {
                         
                         flexmiorBlocksWarningDisplayed = true;
                         
-                        // Маркираме че съобщението е показано
-                        // Използваме data attribute за да маркираме в DOM-а
+                        // Маркираме че съобщението е показано.
+                        // Използваме data attribute за да маркираме в DOM-а.
                         if (insertedWarning) {
                             insertedWarning.setAttribute("data-flexmior-displayed", "true");
                         }
@@ -336,7 +337,7 @@ class Flexmior_Blocks_Integration {
                                     if (mutation.addedNodes.length > 0) {
                                         var warnings = document.querySelectorAll(".flexible-minimum-order-checkout-warning, .flexible-minimum-order-cart-notice");
                                         warnings.forEach(function(warning) {
-                                            // Проверяваме дали цветовете са приложени
+                                            // Проверяваме дали цветовете са приложени.
                                             var minSpans = warning.querySelectorAll(".flexmior-minimum-amount");
                                             if (minSpans.length > 0) {
                                                 var firstSpan = minSpans[0];
@@ -357,17 +358,17 @@ class Flexmior_Blocks_Integration {
                         }
                     }
                 } else {
-                    // Прилагаме цветовете и на съществуващите съобщения
+                    // Прилагаме цветовете и на съществуващите съобщения.
                     existingWarnings.forEach(function(warning) {
                         applyColorsToWarning(warning);
                     });
                 }
             }
             
-            // Опитваме с jQuery ако е наличен
+            // Опитваме с jQuery ако е наличен.
             if (typeof jQuery !== "undefined") {
                 jQuery(document).ready(function($) {
-                    // Първо премахваме дублиращите се съобщения
+                    // Първо премахваме дублиращите се съобщения.
                     removeDuplicateWarnings();
                     
                     insertWarning();
@@ -379,10 +380,10 @@ class Flexmior_Blocks_Integration {
                     }, 1000);
                 });
             } else {
-                // Използваме vanilla JavaScript
+                // Използваме vanilla JavaScript.
                 if (document.readyState === "loading") {
                     document.addEventListener("DOMContentLoaded", function() {
-                        // Първо премахваме дублиращите се съобщения
+                        // Първо премахваме дублиращите се съобщения.
                         removeDuplicateWarnings();
                         
                         insertWarning();
@@ -394,7 +395,7 @@ class Flexmior_Blocks_Integration {
                         }, 1000);
                     });
                 } else {
-                    // Първо премахваме дублиращите се съобщения
+                    // Първо премахваме дублиращите се съобщения.
                     removeDuplicateWarnings();
                     
                     insertWarning();
@@ -419,80 +420,80 @@ class Flexmior_Blocks_Integration {
             });
         })();
         ';
-        
-        wp_add_inline_script( 'jquery', $script );
-    }
-    
-    /**
-     * Проверява дали е Gutenberg блокове checkout
-     */
-    private function is_blocks_checkout() {
-        // Проверяваме дали има Gutenberg блокове
-        $has_checkout_block = has_block( 'woocommerce/checkout' );
-        $has_cart_block = has_block( 'woocommerce/cart' );
-        $is_wc_blocks_checkout = function_exists( 'is_wc_blocks_checkout' ) && is_wc_blocks_checkout();
-        $is_wc_blocks_cart = function_exists( 'is_wc_blocks_cart' ) && is_wc_blocks_cart();
-        
-        return $has_checkout_block || $has_cart_block || $is_wc_blocks_checkout || $is_wc_blocks_cart;
-    }
 
-    /**
-     * Прилага inline цветове към плейсхолдърите САМО за Gutenberg.
-     * Това заобикаля агресивния CSS на WooCommerce Blocks.
-     * Използваме по-агресивен подход - прилагаме цветовете директно към всички span тагове вътре.
-     */
-    private function apply_inline_colors_to_message( $message ) {
-        $minimum_amount_color   = get_option( 'flexmior_minimum_amount_color', '' );
-        $current_amount_color   = get_option( 'flexmior_current_amount_color', '' );
-        $remaining_amount_color = get_option( 'flexmior_remaining_amount_color', '' );
+		wp_add_inline_script( 'jquery', $script );
+	}
 
-        // Ако няма зададени цветове, връщаме както е.
-        if ( empty( $minimum_amount_color ) && empty( $current_amount_color ) && empty( $remaining_amount_color ) ) {
-            return $message;
-        }
+	/**
+	 * Проверява дали е Gutenberg блокове checkout
+	 */
+	private function is_blocks_checkout() {
+		// Проверяваме дали има Gutenberg блокове.
+		$has_checkout_block    = has_block( 'woocommerce/checkout' );
+		$has_cart_block        = has_block( 'woocommerce/cart' );
+		$is_wc_blocks_checkout = function_exists( 'is_wc_blocks_checkout' ) && is_wc_blocks_checkout();
+		$is_wc_blocks_cart     = function_exists( 'is_wc_blocks_cart' ) && is_wc_blocks_cart();
 
-        // Използваме regex за да намерим всички span тагове с класовете и да добавим inline стилове
-        // Това работи дори когато има вложени span тагове от wc_price()
-        if ( ! empty( $minimum_amount_color ) ) {
-            // Търсим отварящия span таг с класа flexmior-minimum-amount и добавяме style атрибут
-            $message = preg_replace(
-                '/(<span[^>]*class=["\'][^"\']*flexmior-minimum-amount[^"\']*["\'][^>]*)(>)/i',
-                '$1 style="color: ' . esc_attr( $minimum_amount_color ) . ' !important;"$2',
-                $message
-            );
-            // Ако няма style атрибут, добавяме го
-            $message = preg_replace(
-                '/(<span[^>]*class=["\'][^"\']*flexmior-minimum-amount[^"\']*["\'][^>]*)(>)/i',
-                '$1 style="color: ' . esc_attr( $minimum_amount_color ) . ' !important;"$2',
-                $message
-            );
-        }
+		return $has_checkout_block || $has_cart_block || $is_wc_blocks_checkout || $is_wc_blocks_cart;
+	}
 
-        if ( ! empty( $current_amount_color ) ) {
-            $message = preg_replace(
-                '/(<span[^>]*class=["\'][^"\']*flexmior-current-amount[^"\']*["\'][^>]*)(>)/i',
-                '$1 style="color: ' . esc_attr( $current_amount_color ) . ' !important;"$2',
-                $message
-            );
-        }
+	/**
+	 * Прилага inline цветове към плейсхолдърите САМО за Gutenberg.
+	 * Това заобикаля агресивния CSS на WooCommerce Blocks.
+	 * Използваме по-агресивен подход - прилагаме цветовете директно към всички span тагове вътре.
+	 */
+	private function apply_inline_colors_to_message( $message ) {
+		$minimum_amount_color   = get_option( 'flexmior_minimum_amount_color', '' );
+		$current_amount_color   = get_option( 'flexmior_current_amount_color', '' );
+		$remaining_amount_color = get_option( 'flexmior_remaining_amount_color', '' );
 
-        if ( ! empty( $remaining_amount_color ) ) {
-            $message = preg_replace(
-                '/(<span[^>]*class=["\'][^"\']*flexmior-remaining-amount[^"\']*["\'][^>]*)(>)/i',
-                '$1 style="color: ' . esc_attr( $remaining_amount_color ) . ' !important;"$2',
-                $message
-            );
-        }
+		// Ако няма зададени цветове, връщаме както е.
+		if ( empty( $minimum_amount_color ) && empty( $current_amount_color ) && empty( $remaining_amount_color ) ) {
+			return $message;
+		}
 
-        return $message;
-    }
-    
-    /**
-     * Инжектира debug скрипт и проверка за CSS променливи в head
-     * Функцията е деактивирана за production
-     */
-    public function inject_debug_and_css_check() {
-        // Деактивирано за production
-            return;
-    }
+		// Използваме regex за да намерим всички span тагове с класовете и да добавим inline стилове.
+		// Това работи дори когато има вложени span тагове от wc_price()
+		if ( ! empty( $minimum_amount_color ) ) {
+			// Търсим отварящия span таг с класа flexmior-minimum-amount и добавяме style атрибут.
+			$message = preg_replace(
+				'/(<span[^>]*class=["\'][^"\']*flexmior-minimum-amount[^"\']*["\'][^>]*)(>)/i',
+				'$1 style="color: ' . esc_attr( $minimum_amount_color ) . ' !important;"$2',
+				$message
+			);
+			// Ако няма style атрибут, добавяме го.
+			$message = preg_replace(
+				'/(<span[^>]*class=["\'][^"\']*flexmior-minimum-amount[^"\']*["\'][^>]*)(>)/i',
+				'$1 style="color: ' . esc_attr( $minimum_amount_color ) . ' !important;"$2',
+				$message
+			);
+		}
+
+		if ( ! empty( $current_amount_color ) ) {
+			$message = preg_replace(
+				'/(<span[^>]*class=["\'][^"\']*flexmior-current-amount[^"\']*["\'][^>]*)(>)/i',
+				'$1 style="color: ' . esc_attr( $current_amount_color ) . ' !important;"$2',
+				$message
+			);
+		}
+
+		if ( ! empty( $remaining_amount_color ) ) {
+			$message = preg_replace(
+				'/(<span[^>]*class=["\'][^"\']*flexmior-remaining-amount[^"\']*["\'][^>]*)(>)/i',
+				'$1 style="color: ' . esc_attr( $remaining_amount_color ) . ' !important;"$2',
+				$message
+			);
+		}
+
+		return $message;
+	}
+
+	/**
+	 * Инжектира debug скрипт и проверка за CSS променливи в head
+	 * Функцията е деактивирана за production
+	 */
+	public function inject_debug_and_css_check() {
+		// Деактивирано за production.
+			return;
+	}
 }
