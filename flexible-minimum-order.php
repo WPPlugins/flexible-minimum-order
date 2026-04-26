@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Plugin Name: ShopBoost – WooCommerce Toolkit
  * Plugin URI: https://wpsupporting.com/plugins/flexible-minimum-order/
  * Description: Powerful WooCommerce toolkit with minimum order amounts, category-based rules, auto-add products, and direct checkout links. Increase your average order value with modern admin interface and full HPOS compatibility.
- * Version: 1.7.0
+ * Version: 1.7.1
  * Author: wpsupporting
  * Author URI: https://wpsupporting.com
  * Text Domain: flexible-minimum-order
@@ -60,7 +60,7 @@ define( 'FLEXIBLE_MINIMUM_ORDER_LOADED', true );
 
 // Дефинираме константи.
 // Важно: тази версия се използва за cache-busting на CSS/JS (admin.js/admin.css)
-define( 'FLEXMIOR_VERSION', '1.7.0' );
+define( 'FLEXMIOR_VERSION', '1.7.1' );
 define( 'FLEXMIOR_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FLEXMIOR_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
@@ -923,10 +923,16 @@ class FLEXMIOR_Plugin {
 		$screen    = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
 		$screen_id = $screen ? (string) $screen->id : '';
 
-		// All ShopBoost pages share the same parent slug, so a single strpos() check
-		// covers every sub-page automatically — including future ones — without
-		// needing to list each hook string individually.
-		$is_plugin_page = false !== strpos( $screen_id, 'flexible-minimum-order' );
+		// WordPress builds sub-page screen IDs from the sanitised menu *title*
+		// (sanitize_title('ShopBoost') = 'shopboost'), not from the menu slug.
+		// So submenu screen IDs look like 'shopboost_page_flexmior-*'.
+		// We therefore check for both the parent slug ('flexible-minimum-order')
+		// AND the common submenu-slug prefix ('flexmior') to catch every plugin page.
+		// The $hook parameter is used as a second safety net.
+		$is_plugin_page = false !== strpos( $screen_id, 'flexible-minimum-order' )
+			|| false !== strpos( $screen_id, 'flexmior' )
+			|| false !== strpos( $hook, 'flexible-minimum-order' )
+			|| false !== strpos( $hook, 'flexmior' );
 
 		// The product list page only needs the admin bundle when Product Links is enabled
 		// (the "Copy Checkout Link" row action). Avoid loading 86 KB on every products
@@ -976,7 +982,7 @@ class FLEXMIOR_Plugin {
 		);
 
 		// Auto Add Product page: inject full product list (limit 500 for performance).
-		if ( 'flexible-minimum-order_page_flexmior-auto-add-product' === $hook && class_exists( 'WooCommerce' ) ) {
+		if ( false !== strpos( $hook, 'flexmior-auto-add-product' ) && class_exists( 'WooCommerce' ) ) {
 			$products      = wc_get_products(
 				array(
 					'limit'   => 500,
