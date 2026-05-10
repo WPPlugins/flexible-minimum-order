@@ -23,6 +23,7 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 		add_action( 'wp_ajax_flexmior_bulk_edit_get_products', array( $this, 'ajax_get_products' ) );
 		add_action( 'wp_ajax_flexmior_bulk_edit_save', array( $this, 'ajax_save' ) );
 		add_action( 'wp_ajax_flexmior_bulk_edit_save_single', array( $this, 'ajax_save_single' ) );
+		add_action( 'wp_ajax_flexmior_md_get_promotions',     array( $this, 'ajax_get_promotions' ) );
 	}
 
 	/**
@@ -120,6 +121,7 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 			delete_post_meta( $pid, '_flexmior_bulk_price_backup_regular' );
 			delete_post_meta( $pid, '_flexmior_bulk_price_backup_sale' );
 			delete_post_meta( $pid, '_flexmior_bulk_discount_active' );
+			delete_post_meta( $pid, '_flexmior_promotion_id' );
 			$this->sync_variable_parent( $pid );
 			return true;
 		}
@@ -131,6 +133,7 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 		delete_post_meta( $pid, '_flexmior_bulk_price_backup_sale' );
 		delete_post_meta( $pid, '_flexmior_bulk_variation_backups' );
 		delete_post_meta( $pid, '_flexmior_bulk_discount_active' );
+		delete_post_meta( $pid, '_flexmior_promotion_id' );
 		return true;
 	}
 
@@ -151,30 +154,67 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 		$this->verify_request( self::NONCE_ACTION );
 		$this->require_woocommerce();
 
-		$page     = max( 1, $this->post_int( 'page', 1 ) );
-		$per_page = min( 100, max( 5, $this->post_int( 'per_page', 20 ) ) );
-		$search   = $this->post_text( 'search' );
-		$category = $this->post_int( 'category' );
+		$page             = max( 1, $this->post_int( 'page', 1 ) );
+		$per_page         = min( 100, max( 5, $this->post_int( 'per_page', 20 ) ) );
+		$search           = $this->post_text( 'search' );
+		$category         = $this->post_int( 'category' );
+		$promotion_filter = $this->post_text( 'promotion_filter' ); // 'active', 'none', or ''
+		$promotion_id     = $this->post_text( 'promotion_id' );     // specific promotion ID
 
-		$args = array(
-			'limit'    => $per_page,
-			'page'     => $page,
-			'paginate' => true,
-			'status'   => 'publish',
-			'return'   => 'ids',
+		// Use WP_Query directly — wc_get_products() does not reliably support
+		// meta_query or post__in when combined with paginate => true.
+		$wp_args = array(
+			'post_type'      => 'product',
+			'post_status'    => 'publish',
+			'posts_per_page' => $per_page,
+			'paged'          => $page,
+			'fields'         => 'ids',
 		);
+
 		if ( $search ) {
-			$args['s'] = $search;
-		}
-		if ( $category ) {
-			$args['category'] = array( $category );
+			$wp_args['s'] = $search;
 		}
 
-		$results  = wc_get_products( $args );
+		if ( $category ) {
+			$wp_args['tax_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+				array(
+					'taxonomy' => 'product_cat',
+					'field'    => 'term_id',
+					'terms'    => array( absint( $category ) ),
+				),
+			);
+		}
+
+		if ( $promotion_id ) {
+			$wp_args['meta_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+				array(
+					'key'     => '_flexmior_promotion_id',
+					'value'   => sanitize_text_field( $promotion_id ),
+					'compare' => '=',
+				),
+			);
+		} elseif ( 'active' === $promotion_filter ) {
+			$wp_args['meta_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+				array(
+					'key'     => '_flexmior_bulk_discount_active',
+					'value'   => '1',
+					'compare' => '=',
+				),
+			);
+		} elseif ( 'none' === $promotion_filter ) {
+			$wp_args['meta_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+				array(
+					'key'     => '_flexmior_bulk_discount_active',
+					'compare' => 'NOT EXISTS',
+				),
+			);
+		}
+
+		$query    = new WP_Query( $wp_args );
 		$products = array();
 
-		if ( ! empty( $results->products ) ) {
-			foreach ( $results->products as $product_id ) {
+		if ( ! empty( $query->posts ) ) {
+			foreach ( $query->posts as $product_id ) {
 				$product = wc_get_product( $product_id );
 				if ( ! $product ) {
 					continue;
@@ -231,6 +271,7 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 					'is_variable'     => $is_variable && $var_count > 0,
 					'variation_count' => $var_count,
 					'has_backup'      => (bool) get_post_meta( $product_id, '_flexmior_bulk_discount_active', true ),
+					'promotion_id'    => (string) get_post_meta( $product_id, '_flexmior_promotion_id', true ),
 					'image_url'       => $image_url,
 					'sku'             => $product->get_sku(),
 					'price'           => $price_display,
@@ -251,8 +292,8 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 			array(
 				'products'    => $products,
 				'page'        => $page,
-				'total'       => $results->total,
-				'total_pages' => $results->max_num_pages,
+				'total'       => $query->found_posts,
+				'total_pages' => $query->max_num_pages,
 			)
 		);
 	}
@@ -265,9 +306,16 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 		$this->require_woocommerce();
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
-		$product_ids = isset( $_POST['product_ids'] ) ? array_map( 'absint', (array) $_POST['product_ids'] ) : array();
-		$action_type = $this->post_text( 'action_type' );
-		$value       = $this->post_text( 'value' );
+		$product_ids      = isset( $_POST['product_ids'] ) ? array_map( 'absint', (array) $_POST['product_ids'] ) : array();
+		$action_type      = $this->post_text( 'action_type' );
+		$value            = $this->post_text( 'value' );
+		$promotion_id     = $this->post_text( 'promotion_id' );
+		$promotion_label  = $this->post_text( 'promotion_label' );
+
+		// Generate a promotion ID for new promotions created via sale_percent.
+		if ( 'sale_percent' === $action_type && empty( $promotion_id ) ) {
+			$promotion_id = 'promo_' . time() . '_' . wp_rand( 1000, 9999 );
+		}
 
 		if ( empty( $product_ids ) || ! $action_type ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid request', 'flexible-minimum-order' ) ) );
@@ -477,7 +525,24 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 			}
 			if ( $changed ) {
 				++$updated;
+				// Track which promotion this product belongs to.
+				if ( 'sale_percent' === $action_type && $promotion_id ) {
+					update_post_meta( $pid, '_flexmior_promotion_id', $promotion_id );
+				}
 			}
+		}
+
+		// Persist named promotion record.
+		if ( 'sale_percent' === $action_type && $promotion_id && $updated > 0 ) {
+			$promotions = get_option( 'flexmior_promotions', array() );
+			$label      = $promotion_label ? sanitize_text_field( $promotion_label ) : sprintf( '%s%% off', $value_num );
+			$promotions[ $promotion_id ] = array(
+				'id'         => $promotion_id,
+				'label'      => $label,
+				'pct'        => $value_num,
+				'created_at' => current_time( 'mysql' ),
+			);
+			update_option( 'flexmior_promotions', $promotions, false );
 		}
 
 		if ( 'restore_bulk_discount' === $action_type ) {
@@ -495,7 +560,96 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 			);
 		}
 
-		wp_send_json_success( array( 'message' => $msg ) );
+		wp_send_json_success( array( 'message' => $msg, 'promotion_id' => $promotion_id ) );
+	}
+
+	/**
+	 * AJAX: Save a single product field (inline edit).
+	 */
+	/**
+	 * AJAX: Return list of named promotions with live product counts.
+	 */
+	public function ajax_get_promotions() {
+		$this->verify_request( self::NONCE_ACTION );
+
+		global $wpdb;
+
+		$stored = get_option( 'flexmior_promotions', array() );
+
+		// Count products per promotion_id in a single query.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT pm.meta_value AS promo_id, COUNT(DISTINCT pm.post_id) AS cnt
+				 FROM {$wpdb->postmeta} pm
+				 INNER JOIN {$wpdb->posts} p ON pm.post_id = p.ID
+				 WHERE pm.meta_key = %s AND pm.meta_value != ''
+				   AND p.post_type = 'product' AND p.post_status = 'publish'
+				 GROUP BY pm.meta_value",
+				'_flexmior_promotion_id'
+			),
+			ARRAY_A
+		);
+
+		$counts = array();
+		foreach ( $rows as $row ) {
+			$counts[ $row['promo_id'] ] = (int) $row['cnt'];
+		}
+
+		// Total with any active discount (for the "All" row).
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$total_active = (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(DISTINCT pm.post_id)
+				 FROM {$wpdb->postmeta} pm
+				 INNER JOIN {$wpdb->posts} p ON pm.post_id = p.ID
+				 WHERE pm.meta_key = %s AND pm.meta_value = '1'
+				   AND p.post_type = 'product' AND p.post_status = 'publish'",
+				'_flexmior_bulk_discount_active'
+			)
+		);
+
+		$result  = array();
+		$changed = false;
+		foreach ( $stored as $id => $promo ) {
+			$cnt = isset( $counts[ $id ] ) ? $counts[ $id ] : 0;
+			if ( 0 === $cnt ) {
+				unset( $stored[ $id ] );
+				$changed = true;
+				continue;
+			}
+			$result[] = array(
+				'id'    => $promo['id'],
+				'label' => $promo['label'],
+				'pct'   => $promo['pct'],
+				'date'  => isset( $promo['created_at'] ) ? $promo['created_at'] : '',
+				'count' => $cnt,
+			);
+		}
+
+		if ( $changed ) {
+			update_option( 'flexmior_promotions', $stored, false );
+		}
+
+		// Sort newest first.
+		usort(
+			$result,
+			function ( $a, $b ) {
+				return strcmp( $b['date'], $a['date'] );
+			}
+		);
+
+		// Products with a discount but no named promotion (legacy / unlabeled).
+		$named_sum = array_sum( array_column( $result, 'count' ) );
+		$unlabeled = max( 0, $total_active - $named_sum );
+
+		wp_send_json_success(
+			array(
+				'promotions'   => $result,
+				'total_active' => $total_active,
+				'unlabeled'    => $unlabeled,
+			)
+		);
 	}
 
 	/**
@@ -520,7 +674,7 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 			}
 		}
 
-		if ( ! $product_id || ! in_array( $field, array( 'price', 'sale_price', 'stock', 'categories' ), true ) ) {
+		if ( ! $product_id || ! in_array( $field, array( 'price', 'sale_price', 'stock', 'categories', 'sku' ), true ) ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid request', 'flexible-minimum-order' ) ) );
 		}
 
@@ -529,7 +683,7 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 			wp_send_json_error( array( 'message' => __( 'Product not found', 'flexible-minimum-order' ) ) );
 		}
 		if ( $product->is_type( 'variable' ) && count( $product->get_children() ) > 0 ) {
-			if ( in_array( $field, array( 'price', 'sale_price', 'stock' ), true ) ) {
+			if ( in_array( $field, array( 'price', 'sale_price', 'stock' ), true ) ) { // SKU is allowed for variable products
 				wp_send_json_error(
 					array(
 						'message' => __( 'This product has variations. Use bulk actions to change prices/stock for all variations, or edit each variation in the product editor.', 'flexible-minimum-order' ),
@@ -556,6 +710,15 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 				$product->set_stock_quantity( intval( $value ) );
 				$product->save();
 				$display_value = $product->get_stock_quantity();
+				break;
+			case 'sku':
+				$sku = sanitize_text_field( $value );
+				if ( '' !== $sku && wc_product_has_unique_sku( $product_id, $sku ) === false ) {
+					wp_send_json_error( array( 'message' => __( 'SKU already exists for another product.', 'flexible-minimum-order' ) ) );
+				}
+				$product->set_sku( $sku );
+				$product->save();
+				$display_value = $product->get_sku() ? $product->get_sku() : '—';
 				break;
 			case 'categories':
 				$cat_ids = array();

@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Plugin Name: ShopBoost – WooCommerce Toolkit
  * Plugin URI: https://wpsupporting.com/plugins/flexible-minimum-order/
  * Description: Powerful WooCommerce toolkit with minimum order amounts, category-based rules, auto-add products, and direct checkout links. Increase your average order value with modern admin interface and full HPOS compatibility.
- * Version: 1.7.1
+ * Version: 1.7.2
  * Author: wpsupporting
  * Author URI: https://wpsupporting.com
  * Text Domain: flexible-minimum-order
@@ -215,6 +215,10 @@ class FLEXMIOR_Plugin {
 			add_filter( 'woocommerce_order_button_text', array( $this, 'modify_checkout_button' ) );
 			// Color variables injected via wp_add_inline_style (priority 20, after frontend_scripts).
 			add_action( 'wp_enqueue_scripts', array( $this, 'inject_color_css_variables' ), 20 );
+			// Add body class to re-enable the WooCommerce ::before icon when the option is on.
+			if ( get_option( 'flexmior_show_notice_icon', 0 ) ) {
+				add_filter( 'body_class', array( $this, 'add_notice_icon_body_class' ) );
+			}
 		}
 
 		// Redirects (admin-managed redirect table → frontend template_redirect).
@@ -864,6 +868,15 @@ class FLEXMIOR_Plugin {
 	/**
 	 * Зареждане на frontend стилове – само на WooCommerce страници (cart, checkout, shop, product)
 	 */
+	/**
+	 * Add body class to enable the WooCommerce ::before notice icon.
+	 * Only registered when flexmior_show_notice_icon = 1.
+	 */
+	public function add_notice_icon_body_class( $classes ) {
+		$classes[] = 'fmo-show-notice-icon';
+		return $classes;
+	}
+
 	public function frontend_scripts() {
 		if ( ! function_exists( 'is_cart' ) || ! function_exists( 'is_checkout' ) ) {
 			return;

@@ -31,6 +31,27 @@
     font-weight: inherit !important;
 }
 
+/* Hide the WooCommerce ::before icon so it never overlaps the notice text.
+   The icon is hidden by default; a body class (.fmo-show-notice-icon) re-enables it
+   when the admin toggles "Show WooCommerce icon" on in the Minimum Order settings. */
+.woocommerce-info.flexible-minimum-order-shortcode-notice::before,
+.woocommerce-info.flexible-minimum-order-cart-notice::before,
+.woocommerce-error.flexible-minimum-order-checkout-warning::before {
+    display: none !important;
+}
+
+/* When the icon is enabled via the settings toggle, restore it and add correct padding. */
+.fmo-show-notice-icon .woocommerce-info.flexible-minimum-order-shortcode-notice::before,
+.fmo-show-notice-icon .woocommerce-info.flexible-minimum-order-cart-notice::before,
+.fmo-show-notice-icon .woocommerce-error.flexible-minimum-order-checkout-warning::before {
+    display: inline-block !important;
+}
+.fmo-show-notice-icon .woocommerce-info.flexible-minimum-order-shortcode-notice,
+.fmo-show-notice-icon .woocommerce-info.flexible-minimum-order-cart-notice,
+.fmo-show-notice-icon .woocommerce-error.flexible-minimum-order-checkout-warning {
+    padding-left: 3.5em !important;
+}
+
 body .flexible-minimum-order-checkout-warning,
 body .flexible-minimum-order-cart-notice,
 body .flexible-minimum-order-shortcode-notice {

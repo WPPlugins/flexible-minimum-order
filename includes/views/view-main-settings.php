@@ -35,9 +35,11 @@ if ( isset( $_POST['flexmior_save_settings'] ) ) {
 		$display_locations      = isset( $_POST['flexmior_display_locations'] ) ? sanitize_text_field( wp_unslash( $_POST['flexmior_display_locations'] ) ) : 'all';
 		$custom_message_enabled = isset( $_POST['flexmior_custom_message_enabled'] ) ? 1 : 0;
 		$message                = isset( $_POST['flexmior_min_order_message_text'] ) ? sanitize_textarea_field( wp_unslash( $_POST['flexmior_min_order_message_text'] ) ) : '';
+		$show_notice_icon       = isset( $_POST['flexmior_show_notice_icon'] ) ? 1 : 0;
 
 		update_option( 'flexmior_min_order_enabled', $enabled );
 		update_option( 'flexmior_min_order_amount', $amount );
+		update_option( 'flexmior_show_notice_icon', $show_notice_icon );
 		update_option( 'flexmior_display_locations', $display_locations );
 		update_option( 'flexmior_custom_message_enabled', $custom_message_enabled );
 		update_option( 'flexmior_min_order_message_text', $message );
@@ -73,6 +75,7 @@ $amount                 = get_option( 'flexmior_min_order_amount', 0 );
 $display_locations      = get_option( 'flexmior_display_locations', 'all' );
 $custom_message_enabled = (int) get_option( 'flexmior_custom_message_enabled', 0 );
 $message                = get_option( 'flexmior_min_order_message_text', '' );
+$show_notice_icon       = (int) get_option( 'flexmior_show_notice_icon', 0 );
 
 $text_color             = get_option( 'flexmior_text_color', '#333333' );
 $background_color       = get_option( 'flexmior_background_color', '#f8f9fa' );
@@ -291,7 +294,20 @@ $currency_symbol = function_exists( 'get_woocommerce_currency_symbol' ) ? get_wo
 							</select>
 							<p class="fmo-field-description"><?php esc_html_e( 'Where the minimum-order notice is shown to customers.', 'flexible-minimum-order' ); ?></p>
 						</div>
+					</div><!-- /fmo-field Display Locations -->
+
+					<!-- Show WooCommerce icon toggle -->
+					<div class="fmo-toggle-row">
+						<div class="fmo-toggle-label">
+							<strong><?php esc_html_e( 'Show Notice Icon', 'flexible-minimum-order' ); ?></strong>
+							<span><?php esc_html_e( 'Show the WooCommerce icon before the notice text.', 'flexible-minimum-order' ); ?></span>
+						</div>
+						<label class="fmo-toggle-switch">
+							<input type="checkbox" name="flexmior_show_notice_icon" id="flexmior_show_notice_icon" value="1" <?php checked( $show_notice_icon, 1 ); ?> />
+							<span class="fmo-toggle-slider"></span>
+						</label>
 					</div>
+
 				</div><!-- /Basic Settings card -->
 
 				<!-- Custom Message card -->

@@ -31,6 +31,7 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 		$size_chart_enabled                = isset( $_POST['flexmior_feature_size_chart_enabled'] ) && $_POST['flexmior_feature_size_chart_enabled'] === '1' ? 1 : 0;
 		$product_generator_enabled         = isset( $_POST['flexmior_feature_product_generator_enabled'] ) && $_POST['flexmior_feature_product_generator_enabled'] === '1' ? 1 : 0;
 		$bulk_edit_enabled                 = isset( $_POST['flexmior_feature_bulk_edit_enabled'] ) && $_POST['flexmior_feature_bulk_edit_enabled'] === '1' ? 1 : 0;
+		$mass_discount_enabled             = isset( $_POST['flexmior_feature_mass_discount_enabled'] ) && $_POST['flexmior_feature_mass_discount_enabled'] === '1' ? 1 : 0;
 		$conditional_free_shipping_enabled = isset( $_POST['flexmior_feature_conditional_free_shipping_enabled'] ) && $_POST['flexmior_feature_conditional_free_shipping_enabled'] === '1' ? 1 : 0;
 		$bgn_eur_enabled                   = isset( $_POST['flexmior_feature_bgn_eur_enabled'] ) && $_POST['flexmior_feature_bgn_eur_enabled'] === '1' ? 1 : 0;
 
@@ -44,6 +45,7 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 		update_option( 'flexmior_feature_size_chart_enabled', $size_chart_enabled );
 		update_option( 'flexmior_feature_product_generator_enabled', $product_generator_enabled );
 		update_option( 'flexmior_feature_bulk_edit_enabled', $bulk_edit_enabled );
+		update_option( 'flexmior_feature_mass_discount_enabled', $mass_discount_enabled );
 		update_option( 'flexmior_feature_conditional_free_shipping_enabled', $conditional_free_shipping_enabled );
 		update_option( 'flexmior_feature_bgn_eur_enabled', $bgn_eur_enabled );
 
@@ -65,6 +67,7 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 	$size_chart_enabled                = get_option( 'flexmior_feature_size_chart_enabled', 0 );
 	$product_generator_enabled         = get_option( 'flexmior_feature_product_generator_enabled', 0 );
 	$bulk_edit_enabled                 = get_option( 'flexmior_feature_bulk_edit_enabled', 0 );
+	$mass_discount_enabled             = get_option( 'flexmior_feature_mass_discount_enabled', 0 );
 	$conditional_free_shipping_enabled = get_option( 'flexmior_feature_conditional_free_shipping_enabled', 0 );
 	$bgn_eur_enabled                   = get_option( 'flexmior_feature_bgn_eur_enabled', 0 );
 ?>
@@ -511,6 +514,25 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 									</span>
 									<label class="fmo-toggle-switch">
 										<input type="checkbox" name="flexmior_feature_bulk_edit_enabled" value="1" <?php checked( $bulk_edit_enabled, 1 ); ?>>
+										<span class="fmo-toggle-slider"></span>
+									</label>
+								</div>
+							</div>
+						</div>
+
+						<!-- Mass Discount -->
+						<div class="fmo-feature-card-square <?php echo $mass_discount_enabled ? 'active' : ''; ?>">
+							<div class="fmo-feature-header">
+								<div class="fmo-feature-content">
+									<h3 class="fmo-feature-title"><?php esc_html_e( 'Mass Discount', 'flexible-minimum-order' ); ?></h3>
+									<p class="fmo-feature-description"><?php esc_html_e( 'Apply a percentage discount to multiple products at once. Original prices are saved automatically and can be restored at any time.', 'flexible-minimum-order' ); ?></p>
+								</div>
+								<div class="fmo-feature-status">
+									<span class="fmo-status-badge <?php echo $mass_discount_enabled ? 'enabled' : 'disabled'; ?>">
+										<?php echo $mass_discount_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
+									</span>
+									<label class="fmo-toggle-switch">
+										<input type="checkbox" name="flexmior_feature_mass_discount_enabled" value="1" <?php checked( $mass_discount_enabled, 1 ); ?>>
 										<span class="fmo-toggle-slider"></span>
 									</label>
 								</div>

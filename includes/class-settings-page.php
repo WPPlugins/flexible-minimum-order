@@ -209,6 +209,17 @@ class FLEXMIOR_Settings_Page {
 			);
 		}
 
+		if ( $this->is_feature_enabled( 'mass_discount' ) ) {
+			add_submenu_page(
+				'flexible-minimum-order-settings',
+				esc_html__( 'Mass Discount', 'flexible-minimum-order' ),
+				esc_html__( 'Mass Discount', 'flexible-minimum-order' ),
+				'manage_options',
+				'flexible-minimum-order-mass-discount',
+				array( $this, 'mass_discount_page_html' )
+			);
+		}
+
 		if ( $this->is_feature_enabled( 'conditional_free_shipping' ) ) {
 			add_submenu_page(
 				'flexible-minimum-order-settings',
@@ -330,6 +341,8 @@ class FLEXMIOR_Settings_Page {
 				return (bool) get_option( 'flexmior_feature_product_generator_enabled', 0 );
 			case 'bulk_edit':
 				return (bool) get_option( 'flexmior_feature_bulk_edit_enabled', 0 );
+			case 'mass_discount':
+				return (bool) get_option( 'flexmior_feature_mass_discount_enabled', 0 );
 			case 'conditional_free_shipping':
 				return (bool) get_option( 'flexmior_feature_conditional_free_shipping_enabled', 0 );
 			case 'bgn_eur':
@@ -439,6 +452,8 @@ class FLEXMIOR_Settings_Page {
 		update_option( 'flexmior_feature_redirect_enabled', 0 );
 		update_option( 'flexmior_feature_checkout_field_editor_enabled', 0 );
 		update_option( 'flexmior_feature_conditional_free_shipping_enabled', 0 );
+		update_option( 'flexmior_feature_bulk_edit_enabled', 0 );
+		update_option( 'flexmior_feature_mass_discount_enabled', 0 );
 		update_option( 'flexmior_auto_scan_enabled', 0 );
 		update_option( 'flexmior_auto_scan_interval', '1hour' );
 		update_option( 'flexmior_cfs_product_ids', array() );
@@ -562,6 +577,13 @@ class FLEXMIOR_Settings_Page {
 	 */
 	public function bulk_edit_page_html() {
 		require FLEXMIOR_PLUGIN_DIR . 'includes/views/view-bulk-edit.php';
+	}
+
+	/**
+	 * Mass Discount page
+	 */
+	public function mass_discount_page_html() {
+		require FLEXMIOR_PLUGIN_DIR . 'includes/views/view-mass-discount.php';
 	}
 
 	/**
