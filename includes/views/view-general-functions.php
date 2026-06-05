@@ -32,6 +32,7 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 		$product_generator_enabled         = isset( $_POST['flexmior_feature_product_generator_enabled'] ) && $_POST['flexmior_feature_product_generator_enabled'] === '1' ? 1 : 0;
 		$bulk_edit_enabled                 = isset( $_POST['flexmior_feature_bulk_edit_enabled'] ) && $_POST['flexmior_feature_bulk_edit_enabled'] === '1' ? 1 : 0;
 		$mass_discount_enabled             = isset( $_POST['flexmior_feature_mass_discount_enabled'] ) && $_POST['flexmior_feature_mass_discount_enabled'] === '1' ? 1 : 0;
+		$quick_order_enabled               = isset( $_POST['flexmior_feature_quick_order_enabled'] ) && $_POST['flexmior_feature_quick_order_enabled'] === '1' ? 1 : 0;
 		$conditional_free_shipping_enabled = isset( $_POST['flexmior_feature_conditional_free_shipping_enabled'] ) && $_POST['flexmior_feature_conditional_free_shipping_enabled'] === '1' ? 1 : 0;
 		$bgn_eur_enabled                   = isset( $_POST['flexmior_feature_bgn_eur_enabled'] ) && $_POST['flexmior_feature_bgn_eur_enabled'] === '1' ? 1 : 0;
 
@@ -46,6 +47,11 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 		update_option( 'flexmior_feature_product_generator_enabled', $product_generator_enabled );
 		update_option( 'flexmior_feature_bulk_edit_enabled', $bulk_edit_enabled );
 		update_option( 'flexmior_feature_mass_discount_enabled', $mass_discount_enabled );
+		update_option( 'flexmior_feature_quick_order_enabled', $quick_order_enabled );
+		// Lazily install the Quick Order DB table when feature is turned on for the first time.
+		if ( $quick_order_enabled && class_exists( 'Flexmior_Quick_Order' ) ) {
+			Flexmior_Quick_Order::maybe_install_table();
+		}
 		update_option( 'flexmior_feature_conditional_free_shipping_enabled', $conditional_free_shipping_enabled );
 		update_option( 'flexmior_feature_bgn_eur_enabled', $bgn_eur_enabled );
 
@@ -68,6 +74,7 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 	$product_generator_enabled         = get_option( 'flexmior_feature_product_generator_enabled', 0 );
 	$bulk_edit_enabled                 = get_option( 'flexmior_feature_bulk_edit_enabled', 0 );
 	$mass_discount_enabled             = get_option( 'flexmior_feature_mass_discount_enabled', 0 );
+	$quick_order_enabled               = get_option( 'flexmior_feature_quick_order_enabled', 0 );
 	$conditional_free_shipping_enabled = get_option( 'flexmior_feature_conditional_free_shipping_enabled', 0 );
 	$bgn_eur_enabled                   = get_option( 'flexmior_feature_bgn_eur_enabled', 0 );
 ?>
@@ -533,6 +540,25 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 									</span>
 									<label class="fmo-toggle-switch">
 										<input type="checkbox" name="flexmior_feature_mass_discount_enabled" value="1" <?php checked( $mass_discount_enabled, 1 ); ?>>
+										<span class="fmo-toggle-slider"></span>
+									</label>
+								</div>
+							</div>
+						</div>
+
+						<!-- Quick Order -->
+						<div class="fmo-feature-card-square <?php echo $quick_order_enabled ? 'active' : ''; ?>">
+							<div class="fmo-feature-header">
+								<div class="fmo-feature-content">
+									<h3 class="fmo-feature-title"><?php esc_html_e( 'Quick Order', 'flexible-minimum-order' ); ?></h3>
+									<p class="fmo-feature-description"><?php esc_html_e( 'Show a customizable quick-order form under Add to Cart (or via shortcode / modal). Captures name, phone, custom fields. Submissions are stored in the plugin and can be converted to real WooCommerce orders.', 'flexible-minimum-order' ); ?></p>
+								</div>
+								<div class="fmo-feature-status">
+									<span class="fmo-status-badge <?php echo $quick_order_enabled ? 'enabled' : 'disabled'; ?>">
+										<?php echo $quick_order_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
+									</span>
+									<label class="fmo-toggle-switch">
+										<input type="checkbox" name="flexmior_feature_quick_order_enabled" value="1" <?php checked( $quick_order_enabled, 1 ); ?>>
 										<span class="fmo-toggle-slider"></span>
 									</label>
 								</div>

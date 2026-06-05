@@ -1,0 +1,554 @@
+<?php
+/**
+ * AJAX endpoints for the Quick Order feature.
+ *
+ * Public endpoint:
+ *  - wp_ajax_nopriv_flexmior_quick_order_submit / wp_ajax_flexmior_quick_order_submit
+ *
+ * Admin endpoints (require manage_options):
+ *  - flexmior_quick_order_list
+ *  - flexmior_quick_order_get
+ *  - flexmior_quick_order_update_status
+ *  - flexmior_quick_order_delete
+ *  - flexmior_quick_order_convert
+ *
+ * @package Flexible_Minimum_Order
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+// phpcs:disable WordPress.WP.I18n.TextDomainMismatch
+
+/**
+ * AJAX handler for Quick Order.
+ */
+class Flexmior_Ajax_Quick_Order extends Flexmior_Ajax_Handler {
+
+	const PUBLIC_NONCE = 'flexmior-quick-order';
+	const ADMIN_NONCE  = 'flexmior-ajax-nonce';
+
+	/**
+	 * Register hooks.
+	 */
+	public function register() {
+		// Public submit (logged-in and out).
+		add_action( 'wp_ajax_nopriv_flexmior_quick_order_submit', array( $this, 'ajax_submit' ) );
+		add_action( 'wp_ajax_flexmior_quick_order_submit', array( $this, 'ajax_submit' ) );
+
+		// Admin only.
+		add_action( 'wp_ajax_flexmior_quick_order_list', array( $this, 'ajax_list' ) );
+		add_action( 'wp_ajax_flexmior_quick_order_get', array( $this, 'ajax_get' ) );
+		add_action( 'wp_ajax_flexmior_quick_order_update_status', array( $this, 'ajax_update_status' ) );
+		add_action( 'wp_ajax_flexmior_quick_order_delete', array( $this, 'ajax_delete' ) );
+		add_action( 'wp_ajax_flexmior_quick_order_convert', array( $this, 'ajax_convert' ) );
+		add_action( 'wp_ajax_flexmior_quick_order_save_fields', array( $this, 'ajax_save_fields' ) );
+	}
+
+	/* ---------------------------------------------------------------------
+	 * Public submit
+	 * ------------------------------------------------------------------- */
+
+	/**
+	 * Public AJAX: store a new Quick Order submission.
+	 */
+	public function ajax_submit() {
+		// Public endpoint: verify only the dedicated nonce; no capability check.
+		if ( ! check_ajax_referer( self::PUBLIC_NONCE, 'nonce', false ) ) {
+			wp_send_json_error( array( 'message' => __( 'Security check failed. Please refresh and try again.', 'flexible-minimum-order' ) ), 403 );
+		}
+
+		// Honeypot — humans leave it blank. Bots fill it.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified above.
+		if ( ! empty( $_POST['flexmior_qo_hp_field'] ) ) {
+			wp_send_json_error( array( 'message' => __( 'Submission rejected (honeypot).', 'flexible-minimum-order' ) ), 400 );
+		}
+
+		// Rate limit per IP.
+		$ip = $this->get_client_ip();
+		if ( $this->is_rate_limited( $ip ) ) {
+			wp_send_json_error( array( 'message' => __( 'Too many submissions. Please wait a minute and try again.', 'flexible-minimum-order' ) ), 429 );
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified above.
+		$product_id = isset( $_POST['product_id'] ) ? absint( wp_unslash( $_POST['product_id'] ) ) : 0;
+		if ( ! $product_id ) {
+			wp_send_json_error( array( 'message' => __( 'Product is required.', 'flexible-minimum-order' ) ) );
+		}
+		$product = wc_get_product( $product_id );
+		if ( ! $product ) {
+			wp_send_json_error( array( 'message' => __( 'Product not found.', 'flexible-minimum-order' ) ) );
+		}
+
+		// Sanitize submitted fields according to the configured field list.
+		$config_fields = Flexmior_Quick_Order::get_fields();
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$raw_fields    = isset( $_POST['fields'] ) && is_array( $_POST['fields'] ) ? wp_unslash( $_POST['fields'] ) : array();
+		$clean_fields  = array();
+
+		foreach ( $config_fields as $f ) {
+			$k        = sanitize_key( $f['key'] );
+			$type     = isset( $f['type'] ) ? $f['type'] : 'text';
+			$required = ! empty( $f['required'] );
+			$value    = isset( $raw_fields[ $k ] ) ? $raw_fields[ $k ] : '';
+
+			if ( $required && ( $value === '' || ( is_array( $value ) && empty( $value ) ) ) ) {
+				wp_send_json_error( array( 'message' => sprintf( __( 'Field "%s" is required.', 'flexible-minimum-order' ), $f['label'] ) ) );
+			}
+
+			switch ( $type ) {
+				case 'email':
+					$value = sanitize_email( $value );
+					if ( $required && ! is_email( $value ) ) {
+						wp_send_json_error( array( 'message' => sprintf( __( 'Field "%s" must be a valid email.', 'flexible-minimum-order' ), $f['label'] ) ) );
+					}
+					break;
+				case 'textarea':
+					$value = sanitize_textarea_field( $value );
+					break;
+				case 'number':
+					$value = is_numeric( $value ) ? (float) $value : '';
+					break;
+				case 'checkbox':
+					$value = $value ? 1 : 0;
+					break;
+				default:
+					$value = sanitize_text_field( $value );
+					break;
+			}
+			$clean_fields[ $k ] = $value;
+		}
+
+		$qty = 1;
+		if ( isset( $clean_fields['qty'] ) && (int) $clean_fields['qty'] > 0 ) {
+			$qty = (int) $clean_fields['qty'];
+		}
+
+		// Pull denormalised columns for fast admin filtering / sorting.
+		$customer_name  = isset( $clean_fields['name'] ) ? (string) $clean_fields['name'] : '';
+		$customer_phone = isset( $clean_fields['phone'] ) ? (string) $clean_fields['phone'] : '';
+		$customer_email = isset( $clean_fields['email'] ) ? (string) $clean_fields['email'] : '';
+
+		global $wpdb;
+		$table = Flexmior_Quick_Order::table_name();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$inserted = $wpdb->insert(
+			$table,
+			array(
+				'product_id'     => $product_id,
+				'variation_id'   => 0,
+				'qty'            => $qty,
+				'fields'         => wp_json_encode( $clean_fields ),
+				'status'         => 'new',
+				'wc_order_id'    => 0,
+				'customer_name'  => $customer_name,
+				'customer_phone' => $customer_phone,
+				'customer_email' => $customer_email,
+				'ip'             => $ip,
+				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized,WordPress.Security.ValidatedSanitizedInput.MissingUnslash
+				'user_agent'     => isset( $_SERVER['HTTP_USER_AGENT'] ) ? substr( sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ), 0, 255 ) : '',
+				'created_at'     => current_time( 'mysql' ),
+			),
+			array( '%d', '%d', '%d', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s' )
+		);
+
+		if ( ! $inserted ) {
+			wp_send_json_error( array( 'message' => __( 'Could not save submission. Please try again later.', 'flexible-minimum-order' ) ) );
+		}
+
+		$entry_id = (int) $wpdb->insert_id;
+		$this->mark_submission_for_rate_limit( $ip );
+
+		// Notifications (admin + customer).
+		Flexmior_Quick_Order::send_notifications(
+			$entry_id,
+			array(
+				'product_id' => $product_id,
+				'qty'        => $qty,
+				'fields'     => $clean_fields,
+			)
+		);
+
+		wp_send_json_success(
+			array(
+				'id'      => $entry_id,
+				'message' => get_option( Flexmior_Quick_Order::OPT_SUCCESS_TEXT, __( 'Thank you! We will contact you shortly.', 'flexible-minimum-order' ) ),
+			)
+		);
+	}
+
+	/* ---------------------------------------------------------------------
+	 * Admin endpoints
+	 * ------------------------------------------------------------------- */
+
+	/**
+	 * List submissions (paginated).
+	 */
+	public function ajax_list() {
+		$this->verify_request( self::ADMIN_NONCE );
+
+		global $wpdb;
+		$table   = Flexmior_Quick_Order::table_name();
+		$page    = max( 1, $this->post_int( 'page', 1 ) );
+		$per     = max( 1, min( 100, $this->post_int( 'per_page', 20 ) ) );
+		$status  = $this->post_text( 'status' );
+		$search  = $this->post_text( 'search' );
+		$offset  = ( $page - 1 ) * $per;
+
+		$where  = ' WHERE 1=1 ';
+		$params = array();
+		if ( $status ) {
+			$where   .= ' AND status = %s';
+			$params[] = $status;
+		}
+		if ( $search ) {
+			$where   .= ' AND ( customer_name LIKE %s OR customer_phone LIKE %s OR customer_email LIKE %s OR id = %d )';
+			$like     = '%' . $wpdb->esc_like( $search ) . '%';
+			$params[] = $like;
+			$params[] = $like;
+			$params[] = $like;
+			$params[] = (int) $search;
+		}
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+		$total_sql = "SELECT COUNT(*) FROM $table $where";
+		$total     = $params ? (int) $wpdb->get_var( $wpdb->prepare( $total_sql, $params ) ) : (int) $wpdb->get_var( $total_sql );
+
+		$rows_sql = "SELECT * FROM $table $where ORDER BY id DESC LIMIT %d OFFSET %d";
+		$rows_params = array_merge( $params, array( $per, $offset ) );
+		$rows = $wpdb->get_results( $wpdb->prepare( $rows_sql, $rows_params ), ARRAY_A );
+		// phpcs:enable
+
+		$items = array();
+		foreach ( (array) $rows as $r ) {
+			$product = wc_get_product( (int) $r['product_id'] );
+			$items[] = array(
+				'id'             => (int) $r['id'],
+				'product_id'     => (int) $r['product_id'],
+				'product_name'   => $product ? $product->get_name() : ( '#' . (int) $r['product_id'] ),
+				'product_link'   => $product ? get_edit_post_link( $product->get_id(), 'raw' ) : '',
+				'qty'            => (int) $r['qty'],
+				'status'         => $r['status'],
+				'wc_order_id'    => (int) $r['wc_order_id'],
+				'wc_order_link'  => $r['wc_order_id'] ? admin_url( 'post.php?post=' . (int) $r['wc_order_id'] . '&action=edit' ) : '',
+				'customer_name'  => $r['customer_name'],
+				'customer_phone' => $r['customer_phone'],
+				'customer_email' => $r['customer_email'],
+				'created_at'     => $r['created_at'],
+			);
+		}
+
+		wp_send_json_success(
+			array(
+				'items'       => $items,
+				'total'       => $total,
+				'page'        => $page,
+				'per_page'    => $per,
+				'total_pages' => (int) ceil( $total / $per ),
+			)
+		);
+	}
+
+	/**
+	 * Get a single submission with full field detail.
+	 */
+	public function ajax_get() {
+		$this->verify_request( self::ADMIN_NONCE );
+
+		$id = $this->post_int( 'id' );
+		if ( ! $id ) {
+			wp_send_json_error( array( 'message' => __( 'Invalid id.', 'flexible-minimum-order' ) ) );
+		}
+
+		$row = $this->fetch_row( $id );
+		if ( ! $row ) {
+			wp_send_json_error( array( 'message' => __( 'Submission not found.', 'flexible-minimum-order' ) ) );
+		}
+
+		$fields  = json_decode( $row['fields'], true );
+		$product = wc_get_product( (int) $row['product_id'] );
+
+		wp_send_json_success(
+			array(
+				'id'             => (int) $row['id'],
+				'product_id'     => (int) $row['product_id'],
+				'product_name'   => $product ? $product->get_name() : ( '#' . (int) $row['product_id'] ),
+				'product_link'   => $product ? get_edit_post_link( $product->get_id(), 'raw' ) : '',
+				'qty'            => (int) $row['qty'],
+				'status'         => $row['status'],
+				'wc_order_id'    => (int) $row['wc_order_id'],
+				'wc_order_link'  => $row['wc_order_id'] ? admin_url( 'post.php?post=' . (int) $row['wc_order_id'] . '&action=edit' ) : '',
+				'customer_name'  => $row['customer_name'],
+				'customer_phone' => $row['customer_phone'],
+				'customer_email' => $row['customer_email'],
+				'ip'             => $row['ip'],
+				'user_agent'     => $row['user_agent'],
+				'created_at'     => $row['created_at'],
+				'fields'         => is_array( $fields ) ? $fields : array(),
+				'fields_config'  => Flexmior_Quick_Order::get_fields(),
+			)
+		);
+	}
+
+	/**
+	 * Update status (new | processing | done | rejected).
+	 */
+	public function ajax_update_status() {
+		$this->verify_request( self::ADMIN_NONCE );
+
+		$id     = $this->post_int( 'id' );
+		$status = $this->post_text( 'status' );
+		$allowed = array( 'new', 'processing', 'done', 'rejected' );
+		if ( ! $id || ! in_array( $status, $allowed, true ) ) {
+			wp_send_json_error( array( 'message' => __( 'Invalid arguments.', 'flexible-minimum-order' ) ) );
+		}
+
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$wpdb->update( Flexmior_Quick_Order::table_name(), array( 'status' => $status ), array( 'id' => $id ), array( '%s' ), array( '%d' ) );
+
+		wp_send_json_success( array( 'status' => $status ) );
+	}
+
+	/**
+	 * Delete one submission.
+	 */
+	public function ajax_delete() {
+		$this->verify_request( self::ADMIN_NONCE );
+
+		$id = $this->post_int( 'id' );
+		if ( ! $id ) {
+			wp_send_json_error( array( 'message' => __( 'Invalid id.', 'flexible-minimum-order' ) ) );
+		}
+
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$wpdb->delete( Flexmior_Quick_Order::table_name(), array( 'id' => $id ), array( '%d' ) );
+
+		wp_send_json_success();
+	}
+
+	/**
+	 * Convert a Quick Order submission into a real WooCommerce order.
+	 */
+	public function ajax_convert() {
+		$this->verify_request( self::ADMIN_NONCE );
+
+		$id = $this->post_int( 'id' );
+		$row = $this->fetch_row( $id );
+		if ( ! $row ) {
+			wp_send_json_error( array( 'message' => __( 'Submission not found.', 'flexible-minimum-order' ) ) );
+		}
+
+		if ( (int) $row['wc_order_id'] > 0 ) {
+			wp_send_json_error( array( 'message' => __( 'This submission has already been converted.', 'flexible-minimum-order' ) ) );
+		}
+
+		$product = wc_get_product( (int) $row['product_id'] );
+		if ( ! $product ) {
+			wp_send_json_error( array( 'message' => __( 'Product no longer exists.', 'flexible-minimum-order' ) ) );
+		}
+
+		$fields = json_decode( $row['fields'], true );
+		if ( ! is_array( $fields ) ) {
+			$fields = array();
+		}
+
+		// Build the order.
+		$order = wc_create_order();
+		if ( is_wp_error( $order ) || ! $order ) {
+			wp_send_json_error( array( 'message' => __( 'Failed to create WooCommerce order.', 'flexible-minimum-order' ) ) );
+		}
+
+		$order->add_product( $product, max( 1, (int) $row['qty'] ) );
+
+		// Best-effort billing data from common field keys.
+		$first_name = '';
+		$last_name  = '';
+		if ( ! empty( $row['customer_name'] ) ) {
+			$parts      = preg_split( '/\s+/', trim( $row['customer_name'] ), 2 );
+			$first_name = isset( $parts[0] ) ? $parts[0] : '';
+			$last_name  = isset( $parts[1] ) ? $parts[1] : '';
+		}
+		$billing = array(
+			'first_name' => $first_name,
+			'last_name'  => $last_name,
+			'phone'      => $row['customer_phone'],
+			'email'      => $row['customer_email'],
+		);
+		foreach ( array( 'address_1', 'address', 'city', 'postcode', 'country', 'state' ) as $k ) {
+			if ( isset( $fields[ $k ] ) && $fields[ $k ] !== '' ) {
+				$billing[ $k === 'address' ? 'address_1' : $k ] = $fields[ $k ];
+			}
+		}
+		$order->set_address( $billing, 'billing' );
+
+		// Tag the order so it's distinguishable.
+		$order->update_meta_data( '_flexmior_quick_order_id', (int) $row['id'] );
+
+		// Attach any extra custom fields as order notes for visibility.
+		$lines = array();
+		foreach ( $fields as $k => $v ) {
+			if ( in_array( $k, array( 'name', 'phone', 'email', 'qty', 'address_1', 'address', 'city', 'postcode', 'country', 'state' ), true ) ) {
+				continue;
+			}
+			if ( is_array( $v ) ) {
+				$v = implode( ', ', array_map( 'strval', $v ) );
+			}
+			$lines[] = $k . ': ' . $v;
+		}
+		if ( $lines ) {
+			$order->add_order_note( __( 'Quick Order custom fields:', 'flexible-minimum-order' ) . "\n" . implode( "\n", $lines ) );
+		}
+
+		$order->calculate_totals();
+		$order->set_status( 'pending', __( 'Created from Quick Order submission #', 'flexible-minimum-order' ) . (int) $row['id'] );
+		$order->save();
+
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$wpdb->update(
+			Flexmior_Quick_Order::table_name(),
+			array(
+				'wc_order_id' => $order->get_id(),
+				'status'      => 'done',
+			),
+			array( 'id' => $id ),
+			array( '%d', '%s' ),
+			array( '%d' )
+		);
+
+		wp_send_json_success(
+			array(
+				'wc_order_id'  => $order->get_id(),
+				'wc_order_link' => admin_url( 'post.php?post=' . $order->get_id() . '&action=edit' ),
+			)
+		);
+	}
+
+	/**
+	 * Save the field builder configuration.
+	 *
+	 * Expects POST['fields'] as JSON-encoded array of field rows.
+	 */
+	public function ajax_save_fields() {
+		$this->verify_request( self::ADMIN_NONCE );
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash
+		$raw = isset( $_POST['fields'] ) ? wp_unslash( $_POST['fields'] ) : '';
+		$decoded = json_decode( $raw, true );
+		if ( ! is_array( $decoded ) ) {
+			wp_send_json_error( array( 'message' => __( 'Invalid fields payload.', 'flexible-minimum-order' ) ) );
+		}
+
+		$allowed_types = array( 'text', 'textarea', 'email', 'tel', 'number', 'select', 'checkbox', 'radio' );
+		$used_keys     = array();
+		$clean         = array();
+
+		foreach ( $decoded as $f ) {
+			if ( ! is_array( $f ) ) {
+				continue;
+			}
+			$key = isset( $f['key'] ) ? sanitize_key( $f['key'] ) : '';
+			if ( ! $key ) {
+				continue;
+			}
+			// Ensure unique keys.
+			if ( in_array( $key, $used_keys, true ) ) {
+				$suffix = 2;
+				while ( in_array( $key . '_' . $suffix, $used_keys, true ) ) {
+					$suffix++;
+				}
+				$key = $key . '_' . $suffix;
+			}
+			$used_keys[] = $key;
+
+			$type = isset( $f['type'] ) && in_array( $f['type'], $allowed_types, true ) ? $f['type'] : 'text';
+			$options = array();
+			if ( in_array( $type, array( 'select', 'radio' ), true ) && isset( $f['options'] ) && is_array( $f['options'] ) ) {
+				foreach ( $f['options'] as $opt ) {
+					$opt = sanitize_text_field( $opt );
+					if ( $opt !== '' ) {
+						$options[] = $opt;
+					}
+				}
+			}
+			$clean[] = array(
+				'key'         => $key,
+				'label'       => sanitize_text_field( isset( $f['label'] ) ? $f['label'] : $key ),
+				'type'        => $type,
+				'required'    => ! empty( $f['required'] ) ? 1 : 0,
+				'placeholder' => sanitize_text_field( isset( $f['placeholder'] ) ? $f['placeholder'] : '' ),
+				'options'     => $options,
+			);
+		}
+
+		if ( empty( $clean ) ) {
+			wp_send_json_error( array( 'message' => __( 'You must keep at least one field.', 'flexible-minimum-order' ) ) );
+		}
+
+		update_option( Flexmior_Quick_Order::OPT_FIELDS, $clean );
+		wp_send_json_success( array( 'fields' => $clean ) );
+	}
+
+	/* ---------------------------------------------------------------------
+	 * Helpers
+	 * ------------------------------------------------------------------- */
+
+	/**
+	 * Fetch a row by id (raw array).
+	 */
+	private function fetch_row( $id ) {
+		global $wpdb;
+		$table = Flexmior_Quick_Order::table_name();
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $table WHERE id = %d", (int) $id ), ARRAY_A );
+	}
+
+	/**
+	 * Best-effort client IP.
+	 */
+	private function get_client_ip() {
+		$candidates = array( 'HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR' );
+		foreach ( $candidates as $k ) {
+			if ( ! empty( $_SERVER[ $k ] ) ) {
+				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash
+				$val = wp_unslash( $_SERVER[ $k ] );
+				$val = is_array( $val ) ? reset( $val ) : $val;
+				if ( strpos( $val, ',' ) !== false ) {
+					$parts = explode( ',', $val );
+					$val   = trim( $parts[0] );
+				}
+				return substr( sanitize_text_field( $val ), 0, 45 );
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Returns true when the IP has hit the per-minute submission cap.
+	 */
+	private function is_rate_limited( $ip ) {
+		if ( ! $ip ) {
+			return false;
+		}
+		$limit = max( 1, (int) get_option( Flexmior_Quick_Order::OPT_RATE_LIMIT, 5 ) );
+		$key   = 'flexmior_qo_rl_' . md5( $ip );
+		$count = (int) get_transient( $key );
+		return $count >= $limit;
+	}
+
+	/**
+	 * Increment the per-minute counter for this IP.
+	 */
+	private function mark_submission_for_rate_limit( $ip ) {
+		if ( ! $ip ) {
+			return;
+		}
+		$key   = 'flexmior_qo_rl_' . md5( $ip );
+		$count = (int) get_transient( $key );
+		set_transient( $key, $count + 1, MINUTE_IN_SECONDS );
+	}
+}

@@ -115,6 +115,8 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 				$sale = isset( $prices['sale'] ) ? $prices['sale'] : '';
 				$v->set_regular_price( ( null !== $reg && '' !== $reg ) ? wc_format_decimal( $reg ) : '' );
 				$v->set_sale_price( ( null !== $sale && '' !== $sale ) ? wc_format_decimal( $sale ) : '' );
+				$v->set_date_on_sale_from( null );
+				$v->set_date_on_sale_to( null );
 				$v->save();
 			}
 			delete_post_meta( $pid, '_flexmior_bulk_variation_backups' );
@@ -129,6 +131,8 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 		$sale = get_post_meta( $pid, '_flexmior_bulk_price_backup_sale', true );
 		$product->set_regular_price( ( null !== $reg && '' !== $reg ) ? wc_format_decimal( $reg ) : '' );
 		$product->set_sale_price( ( null !== $sale && '' !== $sale ) ? wc_format_decimal( $sale ) : '' );
+		$product->set_date_on_sale_from( null );
+		$product->set_date_on_sale_to( null );
 		delete_post_meta( $pid, '_flexmior_bulk_price_backup_regular' );
 		delete_post_meta( $pid, '_flexmior_bulk_price_backup_sale' );
 		delete_post_meta( $pid, '_flexmior_bulk_variation_backups' );
@@ -268,6 +272,7 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 				$products[] = array(
 					'id'              => $product->get_id(),
 					'name'            => $product->get_name(),
+					'slug'            => rawurldecode( get_post_field( 'post_name', $product_id ) ),
 					'is_variable'     => $is_variable && $var_count > 0,
 					'variation_count' => $var_count,
 					'has_backup'      => (bool) get_post_meta( $product_id, '_flexmior_bulk_discount_active', true ),
@@ -311,6 +316,15 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 		$value            = $this->post_text( 'value' );
 		$promotion_id     = $this->post_text( 'promotion_id' );
 		$promotion_label  = $this->post_text( 'promotion_label' );
+		$date_from        = $this->post_text( 'date_from' );
+		$date_to          = $this->post_text( 'date_to' );
+		// Validate date format YYYY-MM-DD; clear if invalid.
+		if ( $date_from && ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date_from ) ) {
+			$date_from = '';
+		}
+		if ( $date_to && ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date_to ) ) {
+			$date_to = '';
+		}
 
 		// Generate a promotion ID for new promotions created via sale_percent.
 		if ( 'sale_percent' === $action_type && empty( $promotion_id ) ) {
@@ -494,6 +508,8 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 							if ( $curr > 0 ) {
 								$sale = $curr * ( 1 - $value_num / 100 );
 								$v->set_sale_price( max( 0, $sale ) );
+								$v->set_date_on_sale_from( $date_from ? $date_from : null );
+								$v->set_date_on_sale_to( $date_to ? $date_to : null );
 								$v->save();
 								$changed = true;
 							}
@@ -507,6 +523,8 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 							$this->maybe_backup_prices( $product );
 							$sale = $curr * ( 1 - $value_num / 100 );
 							$product->set_sale_price( max( 0, $sale ) );
+							$product->set_date_on_sale_from( $date_from ? $date_from : null );
+							$product->set_date_on_sale_to( $date_to ? $date_to : null );
 							$changed = true;
 						}
 					}
@@ -541,6 +559,8 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 				'label'      => $label,
 				'pct'        => $value_num,
 				'created_at' => current_time( 'mysql' ),
+				'date_from'  => $date_from,
+				'date_to'    => $date_to,
 			);
 			update_option( 'flexmior_promotions', $promotions, false );
 		}
@@ -619,11 +639,13 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 				continue;
 			}
 			$result[] = array(
-				'id'    => $promo['id'],
-				'label' => $promo['label'],
-				'pct'   => $promo['pct'],
-				'date'  => isset( $promo['created_at'] ) ? $promo['created_at'] : '',
-				'count' => $cnt,
+				'id'        => $promo['id'],
+				'label'     => $promo['label'],
+				'pct'       => $promo['pct'],
+				'date'      => isset( $promo['created_at'] ) ? $promo['created_at'] : '',
+				'date_from' => isset( $promo['date_from'] ) ? $promo['date_from'] : '',
+				'date_to'   => isset( $promo['date_to'] ) ? $promo['date_to'] : '',
+				'count'     => $cnt,
 			);
 		}
 
@@ -674,7 +696,7 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 			}
 		}
 
-		if ( ! $product_id || ! in_array( $field, array( 'price', 'sale_price', 'stock', 'categories', 'sku' ), true ) ) {
+		if ( ! $product_id || ! in_array( $field, array( 'price', 'sale_price', 'stock', 'categories', 'sku', 'name', 'slug' ), true ) ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid request', 'flexible-minimum-order' ) ) );
 		}
 
@@ -694,6 +716,29 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 
 		$display_value = '';
 		switch ( $field ) {
+			case 'name':
+				$name = sanitize_text_field( $value );
+				if ( '' === $name ) {
+					wp_send_json_error( array( 'message' => __( 'Product name cannot be empty.', 'flexible-minimum-order' ) ) );
+				}
+				$product->set_name( $name );
+				$product->save();
+				$display_value = $product->get_name();
+				break;
+			case 'slug':
+				// rawurldecode first so encoded Cyrillic (%d0%bf…) is treated as plain text by sanitize_title.
+				$slug = sanitize_title( rawurldecode( $value ) );
+				if ( '' === $slug ) {
+					wp_send_json_error( array( 'message' => __( 'Slug cannot be empty.', 'flexible-minimum-order' ) ) );
+				}
+				wp_update_post( array(
+					'ID'        => $product_id,
+					'post_name' => $slug,
+				) );
+				$post          = get_post( $product_id );
+				// Return decoded slug so the cell shows human-readable text, not %xx sequences.
+				$display_value = $post ? rawurldecode( $post->post_name ) : rawurldecode( $slug );
+				break;
 			case 'price':
 				$product->set_regular_price( floatval( $value ) );
 				$product->save();

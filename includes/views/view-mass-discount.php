@@ -66,6 +66,16 @@ $all_cats   = is_wp_error( $categories ) ? array() : array_map(
 }
 .fmo-md-pct-badge.is-all { background: #646970; }
 
+.fmo-md-status-badge {
+	flex-shrink: 0; font-size: 10px; font-weight: 600;
+	padding: 1px 6px; border-radius: 8px; margin-left: 4px;
+}
+.fmo-md-status-badge.active    { background: #d4edda; color: #155724; }
+.fmo-md-status-badge.scheduled { background: #fff3cd; color: #856404; }
+.fmo-md-status-badge.expired   { background: #f8d7da; color: #721c24; }
+
+.fmo-md-promo-dates { font-size: 11px; color: #2271b1; margin-top: 2px; }
+
 .fmo-md-empty { padding: 24px 16px; text-align: center; color: #646970; font-size: 13px; }
 
 /* ── Apply panel ── */
@@ -169,6 +179,14 @@ $all_cats   = is_wp_error( $categories ) ? array() : array_map(
 					<div class="fmo-md-field">
 						<label for="fmo-md-pct"><?php esc_html_e( 'Discount %', 'flexible-minimum-order' ); ?></label>
 						<input type="number" id="fmo-md-pct" min="0" max="100" step="0.01" placeholder="15" style="width: 90px;">
+					</div>
+					<div class="fmo-md-field">
+						<label for="fmo-md-date-from"><?php esc_html_e( 'From date', 'flexible-minimum-order' ); ?> <span style="font-weight:400;color:#646970;"><?php esc_html_e( '(optional)', 'flexible-minimum-order' ); ?></span></label>
+						<input type="date" id="fmo-md-date-from" style="width: 150px;">
+					</div>
+					<div class="fmo-md-field">
+						<label for="fmo-md-date-to"><?php esc_html_e( 'To date', 'flexible-minimum-order' ); ?> <span style="font-weight:400;color:#646970;"><?php esc_html_e( '(optional)', 'flexible-minimum-order' ); ?></span></label>
+						<input type="date" id="fmo-md-date-to" style="width: 150px;">
 					</div>
 				</div>
 
@@ -279,6 +297,30 @@ jQuery(document).ready(function($) {
 	var txtSaved     = <?php echo wp_json_encode( __( 'Saved',      'flexible-minimum-order' ) ); ?>;
 	var txtSavedTitle= <?php echo wp_json_encode( __( 'Prices saved — discount applied',    'flexible-minimum-order' ) ); ?>;
 
+	/* ── Date helpers ── */
+	function fmtDate(str) {
+		if (!str) return '';
+		var d = new Date(str + 'T00:00:00');
+		if (isNaN(d)) return str;
+		return d.toLocaleDateString(undefined, {day:'numeric', month:'short', year:'numeric'});
+	}
+	function promoStatus(dateFrom, dateTo) {
+		var now  = new Date(); now.setHours(0,0,0,0);
+		var from = dateFrom ? new Date(dateFrom + 'T00:00:00') : null;
+		var to   = dateTo   ? new Date(dateTo   + 'T00:00:00') : null;
+		if (to   && now > to)   return 'expired';
+		if (from && now < from) return 'scheduled';
+		return 'active';
+	}
+	function statusLabel(s) {
+		var map = {
+			active:    <?php echo wp_json_encode( __( 'Active',    'flexible-minimum-order' ) ); ?>,
+			scheduled: <?php echo wp_json_encode( __( 'Scheduled', 'flexible-minimum-order' ) ); ?>,
+			expired:   <?php echo wp_json_encode( __( 'Expired',   'flexible-minimum-order' ) ); ?>,
+		};
+		return map[s] || s;
+	}
+
 	/* ── Promotions panel ── */
 	function loadPromotions() {
 		$.post(ajaxurl, { action: 'flexmior_md_get_promotions', nonce: nonce }, function(res) {
@@ -308,15 +350,38 @@ jQuery(document).ready(function($) {
 		}
 
 		data.promotions.forEach(function(p) {
-			var isActive = activePromoId === p.id;
-			var dateStr  = p.date ? p.date.substring(0, 10) : '';
-			html += '<div class="fmo-md-promo-item' + (isActive ? ' is-active' : '') + '" data-id="' + p.id + '" data-label="' + $('<div>').text(p.label).html() + '" data-pct="' + p.pct + '">'
+			var isActive  = activePromoId === p.id;
+			var status    = (p.date_from || p.date_to) ? promoStatus(p.date_from, p.date_to) : '';
+			var dateRange = '';
+			if (p.date_from || p.date_to) {
+				if (p.date_from && p.date_to) {
+					dateRange = '📅 ' + fmtDate(p.date_from) + ' – ' + fmtDate(p.date_to);
+				} else if (p.date_from) {
+					dateRange = '📅 ' + <?php echo wp_json_encode( __( 'From', 'flexible-minimum-order' ) ); ?> + ' ' + fmtDate(p.date_from);
+				} else {
+					dateRange = '📅 ' + <?php echo wp_json_encode( __( 'Until', 'flexible-minimum-order' ) ); ?> + ' ' + fmtDate(p.date_to);
+				}
+			}
+			var statusBadge = status
+				? '<span class="fmo-md-status-badge ' + status + '">' + statusLabel(status) + '</span>'
+				: '';
+
+			html += '<div class="fmo-md-promo-item' + (isActive ? ' is-active' : '') + '" '
+				+ 'data-id="' + p.id + '" '
+				+ 'data-label="' + $('<div>').text(p.label).html() + '" '
+				+ 'data-pct="' + p.pct + '" '
+				+ 'data-date-from="' + (p.date_from || '') + '" '
+				+ 'data-date-to="' + (p.date_to || '') + '">'
 				+ '<div class="fmo-md-promo-icon has-color">🎯</div>'
 				+ '<div class="fmo-md-promo-body">'
 				+ '<span class="fmo-md-promo-label">' + $('<div>').text(p.label).html() + '</span>'
-				+ '<span class="fmo-md-promo-meta">' + p.count + ' ' + <?php echo wp_json_encode( __( 'products', 'flexible-minimum-order' ) ); ?> + (dateStr ? ' · ' + dateStr : '') + '</span>'
+				+ '<span class="fmo-md-promo-meta">' + p.count + ' ' + <?php echo wp_json_encode( __( 'products', 'flexible-minimum-order' ) ); ?> + '</span>'
+				+ (dateRange ? '<span class="fmo-md-promo-dates">' + dateRange + '</span>' : '')
 				+ '</div>'
+				+ '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px;">'
 				+ '<span class="fmo-md-pct-badge">' + p.pct + '%</span>'
+				+ statusBadge
+				+ '</div>'
 				+ '</div>';
 		});
 
@@ -343,14 +408,20 @@ jQuery(document).ready(function($) {
 			showContextBar(<?php echo wp_json_encode( __( 'Showing: all products with active discount', 'flexible-minimum-order' ) ); ?>);
 			showFilterRow(<?php echo wp_json_encode( __( 'Filtered: all with active discount', 'flexible-minimum-order' ) ); ?>);
 			$('#fmo-md-promo-id').val('');
+			$('#fmo-md-date-from').val('');
+			$('#fmo-md-date-to').val('');
 		} else {
-			var label = $el.data('label');
-			var pct   = $el.data('pct');
+			var label    = $el.data('label');
+			var pct      = $el.data('pct');
+			var dateFrom = $el.data('dateFrom') || '';
+			var dateTo   = $el.data('dateTo')   || '';
 			showContextBar(<?php echo wp_json_encode( __( 'Adding to:', 'flexible-minimum-order' ) ); ?> + ' <strong>' + label + '</strong> (' + pct + '%)');
 			showFilterRow(<?php echo wp_json_encode( __( 'Filtered by promotion:', 'flexible-minimum-order' ) ); ?> + ' ' + label);
 			$('#fmo-md-promo-id').val(id);
 			$('#fmo-md-label').val(label);
 			$('#fmo-md-pct').val(pct);
+			$('#fmo-md-date-from').val(dateFrom);
+			$('#fmo-md-date-to').val(dateTo);
 		}
 
 		currentPage = 1;
@@ -361,6 +432,8 @@ jQuery(document).ready(function($) {
 		activePromoId = '';
 		$('.fmo-md-promo-item').removeClass('is-active');
 		$('#fmo-md-promo-id').val('');
+		$('#fmo-md-date-from').val('');
+		$('#fmo-md-date-to').val('');
 		$('#fmo-md-context-bar').addClass('hidden');
 		$('#fmo-md-filter-row').addClass('hidden');
 		currentPage = 1;
@@ -502,6 +575,8 @@ jQuery(document).ready(function($) {
 			value:            String(pct),
 			promotion_id:     promoId,
 			promotion_label:  label || (pct + '% off'),
+			date_from:        $('#fmo-md-date-from').val(),
+			date_to:          $('#fmo-md-date-to').val(),
 		}, function(res){
 			$btn.prop('disabled', false).text(txtApply);
 			updateButtons();

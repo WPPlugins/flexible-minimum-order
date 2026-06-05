@@ -220,6 +220,25 @@ class FLEXMIOR_Settings_Page {
 			);
 		}
 
+		if ( $this->is_feature_enabled( 'quick_order' ) ) {
+			add_submenu_page(
+				'flexible-minimum-order-settings',
+				esc_html__( 'Quick Orders', 'flexible-minimum-order' ),
+				esc_html__( 'Quick Orders', 'flexible-minimum-order' ),
+				'manage_options',
+				'flexmior-quick-orders',
+				array( $this, 'quick_orders_list_page_html' )
+			);
+			add_submenu_page(
+				'flexible-minimum-order-settings',
+				esc_html__( 'Quick Order Settings', 'flexible-minimum-order' ),
+				esc_html__( 'Quick Order Settings', 'flexible-minimum-order' ),
+				'manage_options',
+				'flexmior-quick-order',
+				array( $this, 'quick_order_settings_page_html' )
+			);
+		}
+
 		if ( $this->is_feature_enabled( 'conditional_free_shipping' ) ) {
 			add_submenu_page(
 				'flexible-minimum-order-settings',
@@ -306,6 +325,16 @@ class FLEXMIOR_Settings_Page {
 				)
 			);
 		}
+		if ( $this->is_feature_enabled( 'quick_order' ) ) {
+			$wp_admin_bar->add_node(
+				array(
+					'parent' => 'shopboost-admin-bar',
+					'id'     => 'shopboost-quick-orders',
+					'title'  => esc_html__( 'Quick Orders', 'flexible-minimum-order' ),
+					'href'   => admin_url( 'admin.php?page=flexmior-quick-orders' ),
+				)
+			);
+		}
 		$wp_admin_bar->add_node(
 			array(
 				'parent' => 'shopboost-admin-bar',
@@ -343,6 +372,8 @@ class FLEXMIOR_Settings_Page {
 				return (bool) get_option( 'flexmior_feature_bulk_edit_enabled', 0 );
 			case 'mass_discount':
 				return (bool) get_option( 'flexmior_feature_mass_discount_enabled', 0 );
+			case 'quick_order':
+				return (bool) get_option( 'flexmior_feature_quick_order_enabled', 0 );
 			case 'conditional_free_shipping':
 				return (bool) get_option( 'flexmior_feature_conditional_free_shipping_enabled', 0 );
 			case 'bgn_eur':
@@ -591,6 +622,20 @@ class FLEXMIOR_Settings_Page {
 	 */
 	public function bgn_eur_page_html() {
 		require FLEXMIOR_PLUGIN_DIR . 'includes/views/view-bgn-eur.php';
+	}
+
+	/**
+	 * Quick Order Settings page (field builder + display + emails)
+	 */
+	public function quick_order_settings_page_html() {
+		require FLEXMIOR_PLUGIN_DIR . 'includes/views/view-quick-order-settings.php';
+	}
+
+	/**
+	 * Quick Orders — submissions list page
+	 */
+	public function quick_orders_list_page_html() {
+		require FLEXMIOR_PLUGIN_DIR . 'includes/views/view-quick-orders-list.php';
 	}
 }
 

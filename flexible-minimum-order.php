@@ -14,13 +14,13 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Plugin Name: ShopBoost – WooCommerce Toolkit
  * Plugin URI: https://wpsupporting.com/plugins/flexible-minimum-order/
  * Description: Powerful WooCommerce toolkit with minimum order amounts, category-based rules, auto-add products, and direct checkout links. Increase your average order value with modern admin interface and full HPOS compatibility.
- * Version: 1.7.2
+ * Version: 1.7.3
  * Author: wpsupporting
  * Author URI: https://wpsupporting.com
  * Text Domain: flexible-minimum-order
  * Domain Path: /languages
  * Requires at least: 6.1
- * Tested up to: 6.9
+ * Tested up to: 7.0
  * Requires PHP: 7.4
  * WC requires at least: 5.0
  * WC tested up to: 8.5
@@ -60,7 +60,7 @@ define( 'FLEXIBLE_MINIMUM_ORDER_LOADED', true );
 
 // Дефинираме константи.
 // Важно: тази версия се използва за cache-busting на CSS/JS (admin.js/admin.css)
-define( 'FLEXMIOR_VERSION', '1.7.1' );
+define( 'FLEXMIOR_VERSION', '1.7.3' );
 define( 'FLEXMIOR_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FLEXMIOR_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
@@ -162,6 +162,8 @@ class FLEXMIOR_Plugin {
 		require_once FLEXMIOR_PLUGIN_DIR . 'includes/ajax/class-flexmior-ajax-url-transliteration.php';
 		require_once FLEXMIOR_PLUGIN_DIR . 'includes/ajax/class-flexmior-ajax-product-generator.php';
 		require_once FLEXMIOR_PLUGIN_DIR . 'includes/ajax/class-flexmior-ajax-bulk-edit.php';
+		require_once FLEXMIOR_PLUGIN_DIR . 'includes/class-flexmior-quick-order.php';
+		require_once FLEXMIOR_PLUGIN_DIR . 'includes/ajax/class-flexmior-ajax-quick-order.php';
 
 		// Main settings screen (page HTML renderers and remaining settings logic).
 		require_once FLEXMIOR_PLUGIN_DIR . 'includes/class-settings-page.php';
@@ -178,6 +180,12 @@ class FLEXMIOR_Plugin {
 		( new Flexmior_Ajax_Url_Transliteration( $transliterator ) )->register();
 		( new Flexmior_Ajax_Product_Generator() )->register();
 		( new Flexmior_Ajax_Bulk_Edit() )->register();
+		( new Flexmior_Ajax_Quick_Order() )->register();
+
+		// Quick Order front-end (auto-render, shortcode) — only if feature is on.
+		if ( get_option( 'flexmior_feature_quick_order_enabled', 0 ) ) {
+			( new Flexmior_Quick_Order() )->register();
+		}
 	}
 
 	/**
@@ -4830,6 +4838,18 @@ function flexmior_activate() {
 	// Създаваме/обновяваме таблица за size charts.
 	flexmior_create_size_charts_table();
 	flexmior_migrate_size_charts_table();
+
+	// Quick Order table.
+	if ( class_exists( 'Flexmior_Quick_Order' ) ) {
+		Flexmior_Quick_Order::maybe_install_table();
+	} else {
+		// Plugin file order means class may not be loaded yet at activation. Require explicitly.
+		$qo_file = FLEXMIOR_PLUGIN_DIR . 'includes/class-flexmior-quick-order.php';
+		if ( file_exists( $qo_file ) ) {
+			require_once $qo_file;
+			Flexmior_Quick_Order::maybe_install_table();
+		}
+	}
 }
 
 /**

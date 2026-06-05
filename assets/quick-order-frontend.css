@@ -1,0 +1,239 @@
+/* =========================================================
+ * Flexmior Quick Order — front-end styles
+ * ========================================================= */
+
+.flexmior-qo-wrap {
+	margin: 20px 0;
+	padding: 18px 20px;
+	border: 1px solid #e5e7eb;
+	border-radius: 8px;
+	background: #fafbfc;
+	max-width: 520px;
+}
+
+.flexmior-qo-title {
+	font-size: 18px;
+	margin: 0 0 14px;
+	font-weight: 600;
+}
+
+.flexmior-qo-row {
+	margin-bottom: 12px;
+	display: flex;
+	flex-direction: column;
+	gap: 5px;
+}
+
+.flexmior-qo-row label {
+	font-size: 13px;
+	font-weight: 600;
+	color: #1f2937;
+}
+
+.flexmior-qo-row input[type="text"],
+.flexmior-qo-row input[type="tel"],
+.flexmior-qo-row input[type="email"],
+.flexmior-qo-row input[type="number"],
+.flexmior-qo-row select,
+.flexmior-qo-row textarea {
+	padding: 9px 12px;
+	border: 1px solid #d1d5db;
+	border-radius: 5px;
+	font-size: 14px;
+	background: #fff;
+	transition: border-color .15s, box-shadow .15s;
+	width: 100%;
+	box-sizing: border-box;
+}
+
+.flexmior-qo-row input:focus,
+.flexmior-qo-row select:focus,
+.flexmior-qo-row textarea:focus {
+	border-color: #2563eb;
+	box-shadow: 0 0 0 3px rgba(37, 99, 235, .15);
+	outline: none;
+}
+
+.flexmior-qo-row input.flexmior-qo-error,
+.flexmior-qo-row textarea.flexmior-qo-error,
+.flexmior-qo-row select.flexmior-qo-error {
+	border-color: #dc2626;
+	box-shadow: 0 0 0 3px rgba(220, 38, 38, .12);
+}
+
+.flexmior-qo-inline {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin-right: 14px;
+	font-weight: 500;
+}
+
+.flexmior-qo-req {
+	color: #dc2626;
+}
+
+.flexmior-qo-actions {
+	margin-top: 6px;
+}
+
+.flexmior-qo-submit {
+	background: #2563eb;
+	color: #fff !important;
+	border: none;
+	padding: 11px 22px;
+	border-radius: 5px;
+	font-size: 15px;
+	font-weight: 600;
+	cursor: pointer;
+	transition: background .15s, transform .05s;
+}
+
+.flexmior-qo-submit:hover {
+	background: #1d4ed8;
+}
+
+.flexmior-qo-submit:active {
+	transform: translateY(1px);
+}
+
+.flexmior-qo-submit[disabled] {
+	background: #9ca3af !important;
+	cursor: not-allowed;
+}
+
+.flexmior-qo-message {
+	margin-top: 10px;
+	padding: 10px 12px;
+	border-radius: 5px;
+	font-size: 14px;
+	display: none;
+}
+
+.flexmior-qo-message.is-success {
+	background: #d1fae5;
+	color: #065f46;
+	border: 1px solid #6ee7b7;
+	display: block;
+}
+
+.flexmior-qo-message.is-error {
+	background: #fee2e2;
+	color: #991b1b;
+	border: 1px solid #fca5a5;
+	display: block;
+}
+
+/* Modal trigger */
+.flexmior-qo-modal-trigger {
+	margin-left: 8px;
+	background: #111827;
+	color: #fff !important;
+	border: none;
+	padding: 9px 16px;
+	border-radius: 5px;
+	font-weight: 600;
+	cursor: pointer;
+	transition: background .15s;
+}
+
+.flexmior-qo-modal-trigger:hover {
+	background: #374151;
+}
+
+/* Modal container */
+.flexmior-qo-modal {
+	position: fixed;
+	inset: 0;
+	z-index: 99999;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.flexmior-qo-modal-overlay {
+	position: absolute;
+	inset: 0;
+	background: rgba(0, 0, 0, .55);
+}
+
+.flexmior-qo-modal-dialog {
+	position: relative;
+	background: #fff;
+	width: 92%;
+	max-width: 540px;
+	max-height: 90vh;
+	overflow-y: auto;
+	border-radius: 10px;
+	padding: 24px;
+	box-shadow: 0 20px 50px rgba(0, 0, 0, .25);
+}
+
+.flexmior-qo-modal-close {
+	position: absolute;
+	top: 8px;
+	right: 12px;
+	background: transparent;
+	border: none;
+	font-size: 28px;
+	line-height: 1;
+	cursor: pointer;
+	color: #6b7280;
+}
+
+.flexmior-qo-modal-close:hover {
+	color: #111827;
+}
+
+/* Collapsible inline mode */
+.flexmior-qo-collapsible {
+	margin: 16px 0;
+}
+
+.flexmior-qo-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	background: #111827;
+	color: #fff !important;
+	border: none;
+	padding: 11px 22px;
+	border-radius: 5px;
+	font-size: 15px;
+	font-weight: 600;
+	cursor: pointer;
+	transition: background .15s;
+}
+
+.flexmior-qo-toggle:hover {
+	background: #374151;
+}
+
+.flexmior-qo-toggle .flexmior-qo-toggle-icon {
+	display: inline-block;
+	font-size: 18px;
+	line-height: 1;
+	font-weight: 700;
+	transition: transform .2s ease;
+}
+
+.flexmior-qo-toggle[aria-expanded="true"] .flexmior-qo-toggle-icon {
+	transform: rotate(45deg); /* '+' rotates into 'x' */
+}
+
+.flexmior-qo-collapsible-body {
+	overflow: hidden;
+	animation: flexmior-qo-slide-down .25s ease;
+}
+
+@keyframes flexmior-qo-slide-down {
+	from { opacity: 0; transform: translateY(-6px); }
+	to   { opacity: 1; transform: translateY(0); }
+}
+
+.flexmior-qo-modal .flexmior-qo-wrap {
+	border: none;
+	background: transparent;
+	padding: 0;
+	margin: 0;
+}

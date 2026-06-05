@@ -117,7 +117,8 @@ if ( ! class_exists( 'WooCommerce' ) ) {
 								<th class="check-column"><input type="checkbox" id="flexmior-bulk-select-all"></th>
 								<th><?php esc_html_e( 'Image', 'flexible-minimum-order' ); ?></th>
 								<th><?php esc_html_e( 'ID', 'flexible-minimum-order' ); ?></th>
-								<th><?php esc_html_e( 'Product', 'flexible-minimum-order' ); ?></th>
+								<th><?php esc_html_e( 'Name', 'flexible-minimum-order' ); ?></th>
+								<th><?php esc_html_e( 'Slug', 'flexible-minimum-order' ); ?></th>
 								<th><?php esc_html_e( 'SKU', 'flexible-minimum-order' ); ?></th>
 								<th><?php esc_html_e( 'Price', 'flexible-minimum-order' ); ?></th>
 								<th><?php esc_html_e( 'Sale price', 'flexible-minimum-order' ); ?></th>
@@ -126,7 +127,7 @@ if ( ! class_exists( 'WooCommerce' ) ) {
 							</tr>
 						</thead>
 						<tbody id="flexmior-bulk-products-tbody">
-							<tr><td colspan="9" style="text-align: center; padding: 30px;"><?php esc_html_e( 'Loading...', 'flexible-minimum-order' ); ?></td></tr>
+							<tr><td colspan="10" style="text-align: center; padding: 30px;"><?php esc_html_e( 'Loading...', 'flexible-minimum-order' ); ?></td></tr>
 						</tbody>
 					</table>
 				</div>
@@ -155,7 +156,7 @@ if ( ! class_exists( 'WooCommerce' ) ) {
 			var category = $('#flexmior-bulk-category').val();
 			var promotionFilter = $('#flexmior-bulk-promotion-filter').val();
 			perPage = parseInt($('#flexmior-bulk-per-page').val(), 10) || 20;
-			$('#flexmior-bulk-products-tbody').html('<tr><td colspan="9" style="text-align: center; padding: 30px;"><?php echo esc_js( __( 'Loading...', 'flexible-minimum-order' ) ); ?></td></tr>');
+			$('#flexmior-bulk-products-tbody').html('<tr><td colspan="10" style="text-align: center; padding: 30px;"><?php echo esc_js( __( 'Loading...', 'flexible-minimum-order' ) ); ?></td></tr>');
 
 			$.post(ajaxurl, {
 				action: 'flexmior_bulk_edit_get_products',
@@ -167,28 +168,44 @@ if ( ! class_exists( 'WooCommerce' ) ) {
 				promotion_filter: promotionFilter
 			}, function(res) {
 				if (!res.success) {
-					$('#flexmior-bulk-products-tbody').html('<tr><td colspan="9" style="text-align: center; padding: 30px; color: #d63638;">' + (res.data && res.data.message ? res.data.message : '<?php echo esc_js( __( 'Error loading products.', 'flexible-minimum-order' ) ); ?>') + '</td></tr>');
+					$('#flexmior-bulk-products-tbody').html('<tr><td colspan="10" style="text-align: center; padding: 30px; color: #d63638;">' + (res.data && res.data.message ? res.data.message : '<?php echo esc_js( __( 'Error loading products.', 'flexible-minimum-order' ) ); ?>') + '</td></tr>');
 					return;
 				}
 				var d = res.data;
 				var html = '';
 				if (d.products && d.products.length) {
 					d.products.forEach(function(p) {
-						var isVar = p.is_variable === true || p.is_variable === 1;
+						var isVar     = p.is_variable === true || p.is_variable === 1;
 						var salePrice = p.sale_price ? p.sale_price : '—';
-						var saleRaw = p.sale_price_raw !== undefined && p.sale_price_raw !== '' ? p.sale_price_raw : '';
-						var stock = p.manage_stock ? (p.stock_quantity !== null && p.stock_quantity !== '' ? p.stock_quantity : '—') : (p.stock_status || '—');
-						var stockRaw = p.manage_stock && p.stock_quantity !== null && p.stock_quantity !== '' ? p.stock_quantity : '';
-						var priceRaw = p.price_raw !== undefined && p.price_raw !== '' ? p.price_raw : '';
-						var catIds = (p.category_ids || []).join(',');
-						var imgHtml = (p.image_url) ? '<img src="' + p.image_url + '" alt="" style="width: 40px; height: 40px; object-fit: cover; border-radius: 4px; vertical-align: middle;">' : '<span style="display:inline-block;width:40px;height:40px;background:#f0f0f1;border-radius:4px;vertical-align:middle;line-height:40px;text-align:center;font-size:10px;color:#8c8f94;">—</span>';
+						var saleRaw   = p.sale_price_raw !== undefined && p.sale_price_raw !== '' ? p.sale_price_raw : '';
+						var stock     = p.manage_stock ? (p.stock_quantity !== null && p.stock_quantity !== '' ? p.stock_quantity : '—') : (p.stock_status || '—');
+						var stockRaw  = p.manage_stock && p.stock_quantity !== null && p.stock_quantity !== '' ? p.stock_quantity : '';
+						var priceRaw  = p.price_raw !== undefined && p.price_raw !== '' ? p.price_raw : '';
+						var catIds    = (p.category_ids || []).join(',');
+						var imgHtml   = (p.image_url) ? '<img src="' + p.image_url + '" alt="" style="width: 40px; height: 40px; object-fit: cover; border-radius: 4px; vertical-align: middle;">' : '<span style="display:inline-block;width:40px;height:40px;background:#f0f0f1;border-radius:4px;vertical-align:middle;line-height:40px;text-align:center;font-size:10px;color:#8c8f94;">—</span>';
+
+						var varBadge    = isVar ? ' <span class="flexmior-var-badge" style="display:inline-block;font-size:10px;background:#f0f0f1;color:#50575e;padding:2px 6px;border-radius:3px;vertical-align:middle;">' + flexmiorBulkVarLabel + ' (' + (p.variation_count || 0) + ')</span>' : '';
+						var backupBadge = p.has_backup ? ' <span class="flexmior-backup-badge" title="' + String(flexmiorBulkBackupTitle).replace(/"/g, '&quot;') + '" style="display:inline-block;font-size:10px;background:#e3f2fd;color:#1565c0;padding:2px 6px;border-radius:3px;vertical-align:middle;">' + flexmiorBulkBackupLabel + '</span>' : '';
+
+						/* Safe HTML-escaped versions */
+						var safeName     = $('<div>').text(p.name || '').html();
+						var safeSlug     = $('<div>').text(p.slug || '').html();
+						var safeNameAttr = (p.name || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
 						html += '<tr data-id="' + p.id + '"' + (isVar ? ' data-variable="1"' : '') + '>';
 						html += '<th class="check-column"><input type="checkbox" class="flexmior-bulk-row-check" value="' + p.id + '"></th>';
 						html += '<td>' + imgHtml + '</td>';
 						html += '<td>' + p.id + '</td>';
-						var varBadge = isVar ? ' <span class="flexmior-var-badge" style="display:inline-block;font-size:10px;background:#f0f0f1;color:#50575e;padding:2px 6px;border-radius:3px;vertical-align:middle;">' + flexmiorBulkVarLabel + ' (' + (p.variation_count || 0) + ')</span>' : '';
-						var backupBadge = p.has_backup ? ' <span class="flexmior-backup-badge" title="' + String(flexmiorBulkBackupTitle).replace(/"/g, '&quot;') + '" style="display:inline-block;font-size:10px;background:#e3f2fd;color:#1565c0;padding:2px 6px;border-radius:3px;vertical-align:middle;">' + flexmiorBulkBackupLabel + '</span>' : '';
-						html += '<td><a href="' + p.edit_link + '" target="_blank">' + (p.name || '') + '</a>' + varBadge + backupBadge + '</td>';
+
+						/* Name column — inline editable; stores edit_link for post-save link reconstruction */
+						html += '<td class="flexmior-bulk-editable" data-field="name" data-value="' + safeNameAttr + '" data-id="' + p.id + '" data-edit-link="' + p.edit_link + '">'
+							+ '<a href="' + p.edit_link + '" target="_blank">' + safeName + '</a>'
+							+ varBadge + backupBadge
+							+ '</td>';
+
+						/* Slug column — inline editable */
+						html += '<td class="flexmior-bulk-editable" data-field="slug" data-value="' + safeSlug + '" data-id="' + p.id + '">' + (safeSlug || '—') + '</td>';
+
 						html += '<td class="flexmior-bulk-editable" data-field="sku" data-value="' + (p.sku || '') + '" data-id="' + p.id + '">' + (p.sku || '—') + '</td>';
 						if (isVar) {
 							html += '<td class="flexmior-bulk-var-readonly" style="color:#50575e;">' + (p.price || '—') + '</td>';
@@ -203,7 +220,7 @@ if ( ! class_exists( 'WooCommerce' ) ) {
 						html += '</tr>';
 					});
 				} else {
-					html = '<tr><td colspan="9" style="text-align: center; padding: 30px;"><?php echo esc_js( __( 'No products found.', 'flexible-minimum-order' ) ); ?></td></tr>';
+					html = '<tr><td colspan="10" style="text-align: center; padding: 30px;"><?php echo esc_js( __( 'No products found.', 'flexible-minimum-order' ) ); ?></td></tr>';
 				}
 				$('#flexmior-bulk-products-tbody').html(html);
 				
@@ -221,7 +238,7 @@ if ( ! class_exists( 'WooCommerce' ) ) {
 				
 				updateApplyButton();
 			}).fail(function() {
-				$('#flexmior-bulk-products-tbody').html('<tr><td colspan="9" style="text-align: center; padding: 30px; color: #d63638;"><?php echo esc_js( __( 'Error loading products.', 'flexible-minimum-order' ) ); ?></td></tr>');
+				$('#flexmior-bulk-products-tbody').html('<tr><td colspan="10" style="text-align: center; padding: 30px; color: #d63638;"><?php echo esc_js( __( 'Error loading products.', 'flexible-minimum-order' ) ); ?></td></tr>');
 			});
 		}
 		
@@ -233,7 +250,19 @@ if ( ! class_exists( 'WooCommerce' ) ) {
 				$cell.removeClass('flexmior-bulk-editing flexmior-loading');
 				if (res.success && res.data && res.data.display !== undefined) {
 					var newVal = (Array.isArray(value) ? value.join(',') : value).toString();
-					$cell.attr('data-value', newVal).data('display-before', res.data.display).html(res.data.display).addClass('flexmior-bulk-editable');
+					if (field === 'name') {
+						/* Reconstruct: link + any badges that were in the cell before editing */
+						var editLink  = $cell.data('editLink') || $cell.attr('data-edit-link') || '#';
+						var safeTxt   = $('<div>').text(res.data.display).html();
+						var $prev     = $('<div>').html(displayBefore);
+						var badgesHtml = $prev.find('span').map(function(){ return this.outerHTML; }).get().join('');
+						$cell.attr('data-value', res.data.display)
+							.attr('data-edit-link', editLink)
+							.html('<a href="' + editLink + '" target="_blank">' + safeTxt + '</a>' + badgesHtml)
+							.addClass('flexmior-bulk-editable');
+					} else {
+						$cell.attr('data-value', newVal).data('display-before', res.data.display).html(res.data.display).addClass('flexmior-bulk-editable');
+					}
 				} else {
 					$cell.attr('data-value', $cell.data('value')).html(res.data && res.data.message ? res.data.message : displayBefore || '—').addClass('flexmior-bulk-editable');
 				}
@@ -266,6 +295,15 @@ if ( ! class_exists( 'WooCommerce' ) ) {
 			$input.on('blur', function() {
 				var newVal = field === 'categories' ? ($input.val() || []) : $input.val();
 				if (field === 'categories' && !Array.isArray(newVal)) newVal = newVal ? [].concat(newVal) : [];
+				/* Skip save if value is unchanged — prevents accidental saves on blur */
+				var newStr = Array.isArray(newVal) ? newVal.sort().join(',') : String(newVal);
+				var oldStr = field === 'categories'
+					? String(val).split(',').filter(Boolean).sort().join(',')
+					: String(val);
+				if (newStr === oldStr) {
+					$cell.removeClass('flexmior-bulk-editing').html(displayBefore).addClass('flexmior-bulk-editable');
+					return;
+				}
 				saveInlineEdit($cell, pid, field, newVal);
 			});
 			$input.on('keydown', function(e) {
