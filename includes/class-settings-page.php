@@ -351,7 +351,7 @@ class FLEXMIOR_Settings_Page {
 	private function is_feature_enabled( $feature ) {
 		switch ( $feature ) {
 			case 'minimum_order':
-				return (bool) get_option( 'flexmior_feature_minimum_order_enabled', 1 ); // По подразбиране активирано
+				return (bool) get_option( 'flexmior_feature_minimum_order_enabled', 0 );
 			case 'product_links':
 				return (bool) get_option( 'flexmior_feature_product_links_enabled', 0 );
 			case 'auto_add_product':
@@ -476,7 +476,7 @@ class FLEXMIOR_Settings_Page {
 	 */
 	private function reset_all_settings() {
 		// Функции (General Functions)
-		update_option( 'flexmior_feature_minimum_order_enabled', 1 ); // По подразбиране активирано
+		update_option( 'flexmior_feature_minimum_order_enabled', 0 );
 		update_option( 'flexmior_feature_product_links_enabled', 0 );
 		update_option( 'flexmior_feature_auto_add_product_enabled', 0 );
 		update_option( 'flexmior_feature_url_transliteration_enabled', 0 );

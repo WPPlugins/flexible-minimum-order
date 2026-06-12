@@ -63,7 +63,7 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 }
 
 	// Вземаме текущите настройки.
-	$minimum_order_enabled             = get_option( 'flexmior_feature_minimum_order_enabled', 1 ); // По подразбиране активирано
+	$minimum_order_enabled             = get_option( 'flexmior_feature_minimum_order_enabled', 0 );
 	$product_links_enabled             = get_option( 'flexmior_feature_product_links_enabled', 0 );
 	$auto_add_product_enabled          = get_option( 'flexmior_feature_auto_add_product_enabled', 0 );
 	$url_transliteration_enabled       = get_option( 'flexmior_feature_url_transliteration_enabled', 0 );

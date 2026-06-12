@@ -152,6 +152,21 @@ class Flexmior_Quick_Order {
 	}
 
 	/**
+	 * Reads a text option, falling back to the default when the stored value is
+	 * empty/whitespace. get_option() only applies its default when the option is
+	 * missing entirely — an admin saving an empty field would otherwise leave
+	 * buttons and titles blank.
+	 *
+	 * @param string $option        Option name.
+	 * @param string $default_value Fallback text.
+	 * @return string
+	 */
+	public static function get_text_option( $option, $default_value ) {
+		$value = get_option( $option, $default_value );
+		return ( is_string( $value ) && '' !== trim( $value ) ) ? $value : $default_value;
+	}
+
+	/**
 	 * Returns the currently configured fields list (or defaults).
 	 */
 	public static function get_fields() {
@@ -229,7 +244,7 @@ class Flexmior_Quick_Order {
 				'nonce'   => wp_create_nonce( 'flexmior-quick-order' ),
 				'strings' => array(
 					'submitting' => __( 'Submitting...', 'flexible-minimum-order' ),
-					'success'    => get_option( self::OPT_SUCCESS_TEXT, __( 'Thank you! We will contact you shortly.', 'flexible-minimum-order' ) ),
+					'success'    => self::get_text_option( self::OPT_SUCCESS_TEXT, __( 'Thank you! We will contact you shortly.', 'flexible-minimum-order' ) ),
 					'error'      => __( 'Submission failed. Please try again.', 'flexible-minimum-order' ),
 					'required'   => __( 'Please fill in all required fields.', 'flexible-minimum-order' ),
 				),
@@ -270,6 +285,12 @@ class Flexmior_Quick_Order {
 		if ( $mode === 'modal' ) {
 			ob_start();
 			$this->render_modal_trigger( $product_id );
+			// Hidden clone source: outside product pages the modal container has no
+			// pre-rendered form, so the JS clones this one when the trigger is clicked.
+			// The hidden style lives on this wrapper — the clone itself stays visible.
+			echo '<div class="flexmior-qo-clone-src" style="display:none;" aria-hidden="true">';
+			echo $this->render_form_html( $product_id, false ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside.
+			echo '</div>';
 			// One container per page is enough — duplicate IDs are fine for our markup.
 			if ( ! did_action( 'flexmior_qo_modal_rendered' ) ) {
 				$this->render_modal_container();
@@ -306,7 +327,7 @@ class Flexmior_Quick_Order {
 			}
 			$product_id = $product->get_id();
 		}
-		$label = get_option( self::OPT_TRIGGER_TEXT, __( 'Quick Order', 'flexible-minimum-order' ) );
+		$label = self::get_text_option( self::OPT_TRIGGER_TEXT, __( 'Quick Order', 'flexible-minimum-order' ) );
 		printf(
 			'<button type="button" class="flexmior-qo-modal-trigger button" data-product-id="%d">%s</button>',
 			(int) $product_id,
@@ -322,6 +343,14 @@ class Flexmior_Quick_Order {
 	 * inline form (modal mode does not render an inline form).
 	 */
 	public function render_modal_container() {
+		// Only one container per page — shortcode and the wp_footer auto-render
+		// can both request it, which would duplicate the #flexmior-qo-modal id.
+		static $rendered = false;
+		if ( $rendered ) {
+			return;
+		}
+		$rendered = true;
+
 		$prefilled = '';
 		if ( function_exists( 'is_product' ) && is_product() ) {
 			global $product;
@@ -358,12 +387,12 @@ class Flexmior_Quick_Order {
 		}
 
 		$fields        = self::get_fields();
-		$title         = get_option( self::OPT_FORM_TITLE, __( 'Quick Order', 'flexible-minimum-order' ) );
-		$button_text   = get_option( self::OPT_BUTTON_TEXT, __( 'Order now', 'flexible-minimum-order' ) );
+		$title         = self::get_text_option( self::OPT_FORM_TITLE, __( 'Quick Order', 'flexible-minimum-order' ) );
+		$button_text   = self::get_text_option( self::OPT_BUTTON_TEXT, __( 'Order now', 'flexible-minimum-order' ) );
 		// Collapsible applies only in inline display mode and only when the caller allows it.
 		$display_mode  = get_option( self::OPT_DISPLAY_MODE, 'inline' );
 		$collapsible   = ( $allow_collapsible && 'inline' === $display_mode ) ? (int) get_option( self::OPT_COLLAPSIBLE, 0 ) : 0;
-		$collapsed_lbl = get_option( self::OPT_COLLAPSED_TEXT, __( 'Quick Order', 'flexible-minimum-order' ) );
+		$collapsed_lbl = self::get_text_option( self::OPT_COLLAPSED_TEXT, __( 'Quick Order', 'flexible-minimum-order' ) );
 
 		ob_start();
 		if ( $collapsible ) :
@@ -380,6 +409,7 @@ class Flexmior_Quick_Order {
 				<h3 class="flexmior-qo-title" id="flexmior-qo-modal-title"><?php echo esc_html( $title ); ?></h3>
 
 				<input type="hidden" name="product_id" value="<?php echo (int) $product_id; ?>">
+				<input type="hidden" name="variation_id" value="0" class="flexmior-qo-variation-id">
 				<input type="hidden" name="nonce" value="<?php echo esc_attr( wp_create_nonce( 'flexmior-quick-order' ) ); ?>">
 				<!-- Honeypot: humans leave this blank. Field name & label deliberately non-semantic so autofill/password managers ignore it. -->
 				<div class="flexmior-qo-hp" aria-hidden="true" style="position:absolute;left:-9999px;top:-9999px;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;">
@@ -535,7 +565,11 @@ class Flexmior_Quick_Order {
 	 * @param array $data     Submission data (sanitized).
 	 */
 	public static function send_notifications( $entry_id, $data ) {
-		$product   = isset( $data['product_id'] ) ? wc_get_product( (int) $data['product_id'] ) : null;
+		// Prefer the variation — its name includes the chosen attributes.
+		$product = ! empty( $data['variation_id'] ) ? wc_get_product( (int) $data['variation_id'] ) : null;
+		if ( ! $product && isset( $data['product_id'] ) ) {
+			$product = wc_get_product( (int) $data['product_id'] );
+		}
 		$prod_name = $product ? $product->get_name() : '#' . (int) $data['product_id'];
 
 		$lines = array();

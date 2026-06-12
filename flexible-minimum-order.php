@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Plugin Name: ShopBoost – WooCommerce Toolkit
  * Plugin URI: https://wpsupporting.com/plugins/flexible-minimum-order/
  * Description: Powerful WooCommerce toolkit with minimum order amounts, category-based rules, auto-add products, and direct checkout links. Increase your average order value with modern admin interface and full HPOS compatibility.
- * Version: 1.7.3
+ * Version: 1.7.4
  * Author: wpsupporting
  * Author URI: https://wpsupporting.com
  * Text Domain: flexible-minimum-order
@@ -60,7 +60,7 @@ define( 'FLEXIBLE_MINIMUM_ORDER_LOADED', true );
 
 // Дефинираме константи.
 // Важно: тази версия се използва за cache-busting на CSS/JS (admin.js/admin.css)
-define( 'FLEXMIOR_VERSION', '1.7.3' );
+define( 'FLEXMIOR_VERSION', '1.7.4' );
 define( 'FLEXMIOR_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FLEXMIOR_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
@@ -215,7 +215,7 @@ class FLEXMIOR_Plugin {
 
 		// Minimum Order Amount — blocks checkout / shows cart notice / styles notices.
 		// Both the master feature toggle AND the inner "Enable" checkbox must be on.
-		if ( get_option( 'flexmior_feature_minimum_order_enabled', 1 ) && get_option( 'flexmior_min_order_enabled', 0 ) ) {
+		if ( get_option( 'flexmior_feature_minimum_order_enabled', 0 ) && get_option( 'flexmior_min_order_enabled', 0 ) ) {
 			add_action( 'woocommerce_after_checkout_validation', array( $this, 'check_minimum_amount_checkout' ), 10, 2 );
 			add_action( 'woocommerce_checkout_process', array( $this, 'classic_checkout_validation' ) );
 			add_filter( 'woocommerce_store_api_checkout_errors', array( $this, 'blocks_checkout_validation' ), 10, 2 );
@@ -331,12 +331,12 @@ class FLEXMIOR_Plugin {
 			add_action( 'created_term', array( $this, 'transliterate_term_slug' ), 10, 3 );
 			add_action( 'edited_term', array( $this, 'transliterate_term_slug' ), 10, 3 );
 
-			// Транслитерация на линкове в съдържанието.
-			add_filter( 'the_content', array( $this, 'transliterate_content_urls' ), 999 );
-			add_filter( 'the_excerpt', array( $this, 'transliterate_content_urls' ), 999 );
-
-			// Транслитерация на линкове в менюта.
-			add_filter( 'wp_nav_menu_items', array( $this, 'transliterate_menu_urls' ), 999 );
+			// Display-time URL transliteration is intentionally removed.
+			// Transliterating hrefs on output breaks links when the actual
+			// slug has not been transliterated yet. WordPress menus already
+			// resolve to the current permalink of linked objects, so menu
+			// items update automatically when a slug is transliterated via
+			// the save-time hooks or the manual scan.
 		}
 	}
 
@@ -591,7 +591,7 @@ class FLEXMIOR_Plugin {
 	 * Проверява дали функционалността е активирана
 	 */
 	public function is_enabled() {
-		return (bool) get_option( 'flexmior_feature_minimum_order_enabled', 1 )
+		return (bool) get_option( 'flexmior_feature_minimum_order_enabled', 0 )
 			&& (bool) get_option( 'flexmior_min_order_enabled', 0 );
 	}
 

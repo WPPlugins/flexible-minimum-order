@@ -155,11 +155,28 @@
 		});
 	}
 
+	/**
+	 * Variable products: mirror the variation chosen in the WooCommerce
+	 * variations form into every Quick Order form on the page, so the
+	 * submission records the exact variation (not just the parent product).
+	 */
+	function bindVariationSync() {
+		$(document).on('found_variation', 'form.variations_form', function (e, variation) {
+			if (variation && variation.variation_id) {
+				$('.flexmior-qo-variation-id').val(variation.variation_id);
+			}
+		});
+		$(document).on('reset_data hide_variation', 'form.variations_form', function () {
+			$('.flexmior-qo-variation-id').val(0);
+		});
+	}
+
 	$(function () {
 		$('.flexmior-qo-form').each(function () {
 			bindForm($(this));
 		});
 		bindModal();
 		bindCollapsible();
+		bindVariationSync();
 	});
 })(jQuery);

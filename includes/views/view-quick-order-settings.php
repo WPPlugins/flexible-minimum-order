@@ -341,7 +341,7 @@ $fields         = Flexmior_Quick_Order::get_fields();
 		$('#btn_font, #btn_font_size, #btn_weight, #btn_padding, #btn_radius').on('input change', updatePreview);
 
 		// Before form submit, clear values for unchecked color overrides so server stores empty.
-		$('form').on('submit', function(){
+		$preview.closest('form').on('submit', function(){
 			$('.fmo-qo-color').filter('[data-send-empty="1"]').val('');
 		});
 

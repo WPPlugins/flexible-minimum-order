@@ -54,6 +54,12 @@ class Flexmior_Ajax_Quick_Order extends Flexmior_Ajax_Handler {
 	 * Public AJAX: store a new Quick Order submission.
 	 */
 	public function ajax_submit() {
+		// Endpoint is registered unconditionally (the handler bootstraps with the
+		// plugin), so refuse submissions when the feature itself is switched off.
+		if ( ! get_option( 'flexmior_feature_quick_order_enabled', 0 ) ) {
+			wp_send_json_error( array( 'message' => __( 'Quick Order is not available.', 'flexible-minimum-order' ) ), 403 );
+		}
+
 		// Public endpoint: verify only the dedicated nonce; no capability check.
 		if ( ! check_ajax_referer( self::PUBLIC_NONCE, 'nonce', false ) ) {
 			wp_send_json_error( array( 'message' => __( 'Security check failed. Please refresh and try again.', 'flexible-minimum-order' ) ), 403 );
@@ -79,6 +85,16 @@ class Flexmior_Ajax_Quick_Order extends Flexmior_Ajax_Handler {
 		$product = wc_get_product( $product_id );
 		if ( ! $product ) {
 			wp_send_json_error( array( 'message' => __( 'Product not found.', 'flexible-minimum-order' ) ) );
+		}
+
+		// Optional variation (variable products). Must actually belong to this product.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified above.
+		$variation_id = isset( $_POST['variation_id'] ) ? absint( wp_unslash( $_POST['variation_id'] ) ) : 0;
+		if ( $variation_id > 0 ) {
+			$variation = wc_get_product( $variation_id );
+			if ( ! $variation || ! $variation->is_type( 'variation' ) || (int) $variation->get_parent_id() !== $product_id ) {
+				$variation_id = 0;
+			}
 		}
 
 		// Sanitize submitted fields according to the configured field list.
@@ -138,7 +154,7 @@ class Flexmior_Ajax_Quick_Order extends Flexmior_Ajax_Handler {
 			$table,
 			array(
 				'product_id'     => $product_id,
-				'variation_id'   => 0,
+				'variation_id'   => $variation_id,
 				'qty'            => $qty,
 				'fields'         => wp_json_encode( $clean_fields ),
 				'status'         => 'new',
@@ -165,9 +181,10 @@ class Flexmior_Ajax_Quick_Order extends Flexmior_Ajax_Handler {
 		Flexmior_Quick_Order::send_notifications(
 			$entry_id,
 			array(
-				'product_id' => $product_id,
-				'qty'        => $qty,
-				'fields'     => $clean_fields,
+				'product_id'   => $product_id,
+				'variation_id' => $variation_id,
+				'qty'          => $qty,
+				'fields'       => $clean_fields,
 			)
 		);
 
@@ -223,16 +240,21 @@ class Flexmior_Ajax_Quick_Order extends Flexmior_Ajax_Handler {
 
 		$items = array();
 		foreach ( (array) $rows as $r ) {
-			$product = wc_get_product( (int) $r['product_id'] );
+			// Prefer the variation for display — its name carries the chosen attributes.
+			$product = (int) $r['variation_id'] > 0 ? wc_get_product( (int) $r['variation_id'] ) : null;
+			if ( ! $product ) {
+				$product = wc_get_product( (int) $r['product_id'] );
+			}
 			$items[] = array(
 				'id'             => (int) $r['id'],
 				'product_id'     => (int) $r['product_id'],
+				'variation_id'   => (int) $r['variation_id'],
 				'product_name'   => $product ? $product->get_name() : ( '#' . (int) $r['product_id'] ),
-				'product_link'   => $product ? get_edit_post_link( $product->get_id(), 'raw' ) : '',
+				'product_link'   => $product ? get_edit_post_link( (int) $r['product_id'], 'raw' ) : '',
 				'qty'            => (int) $r['qty'],
 				'status'         => $r['status'],
 				'wc_order_id'    => (int) $r['wc_order_id'],
-				'wc_order_link'  => $r['wc_order_id'] ? admin_url( 'post.php?post=' . (int) $r['wc_order_id'] . '&action=edit' ) : '',
+				'wc_order_link'  => $this->order_edit_link( (int) $r['wc_order_id'] ),
 				'customer_name'  => $r['customer_name'],
 				'customer_phone' => $r['customer_phone'],
 				'customer_email' => $r['customer_email'],
@@ -268,18 +290,22 @@ class Flexmior_Ajax_Quick_Order extends Flexmior_Ajax_Handler {
 		}
 
 		$fields  = json_decode( $row['fields'], true );
-		$product = wc_get_product( (int) $row['product_id'] );
+		$product = (int) $row['variation_id'] > 0 ? wc_get_product( (int) $row['variation_id'] ) : null;
+		if ( ! $product ) {
+			$product = wc_get_product( (int) $row['product_id'] );
+		}
 
 		wp_send_json_success(
 			array(
 				'id'             => (int) $row['id'],
 				'product_id'     => (int) $row['product_id'],
+				'variation_id'   => (int) $row['variation_id'],
 				'product_name'   => $product ? $product->get_name() : ( '#' . (int) $row['product_id'] ),
-				'product_link'   => $product ? get_edit_post_link( $product->get_id(), 'raw' ) : '',
+				'product_link'   => $product ? get_edit_post_link( (int) $row['product_id'], 'raw' ) : '',
 				'qty'            => (int) $row['qty'],
 				'status'         => $row['status'],
 				'wc_order_id'    => (int) $row['wc_order_id'],
-				'wc_order_link'  => $row['wc_order_id'] ? admin_url( 'post.php?post=' . (int) $row['wc_order_id'] . '&action=edit' ) : '',
+				'wc_order_link'  => $this->order_edit_link( (int) $row['wc_order_id'] ),
 				'customer_name'  => $row['customer_name'],
 				'customer_phone' => $row['customer_phone'],
 				'customer_email' => $row['customer_email'],
@@ -346,9 +372,16 @@ class Flexmior_Ajax_Quick_Order extends Flexmior_Ajax_Handler {
 			wp_send_json_error( array( 'message' => __( 'This submission has already been converted.', 'flexible-minimum-order' ) ) );
 		}
 
-		$product = wc_get_product( (int) $row['product_id'] );
+		// Order line uses the chosen variation when recorded (a variable parent has no price).
+		$product = (int) $row['variation_id'] > 0 ? wc_get_product( (int) $row['variation_id'] ) : null;
+		if ( ! $product ) {
+			$product = wc_get_product( (int) $row['product_id'] );
+		}
 		if ( ! $product ) {
 			wp_send_json_error( array( 'message' => __( 'Product no longer exists.', 'flexible-minimum-order' ) ) );
+		}
+		if ( $product->is_type( 'variable' ) ) {
+			wp_send_json_error( array( 'message' => __( 'This is a variable product and no variation was recorded. Please create the order manually and pick the variation.', 'flexible-minimum-order' ) ) );
 		}
 
 		$fields = json_decode( $row['fields'], true );
@@ -423,7 +456,7 @@ class Flexmior_Ajax_Quick_Order extends Flexmior_Ajax_Handler {
 		wp_send_json_success(
 			array(
 				'wc_order_id'  => $order->get_id(),
-				'wc_order_link' => admin_url( 'post.php?post=' . $order->get_id() . '&action=edit' ),
+				'wc_order_link' => $order->get_edit_order_url(),
 			)
 		);
 	}
@@ -496,6 +529,23 @@ class Flexmior_Ajax_Quick_Order extends Flexmior_Ajax_Handler {
 	/* ---------------------------------------------------------------------
 	 * Helpers
 	 * ------------------------------------------------------------------- */
+
+	/**
+	 * Edit-screen URL for a WooCommerce order. HPOS-safe: get_edit_order_url()
+	 * resolves to the wc-orders admin page when HPOS is active and to the
+	 * classic post.php screen otherwise.
+	 *
+	 * @param int $order_id Order id (0 allowed).
+	 * @return string Empty string when there is no resolvable order.
+	 */
+	private function order_edit_link( $order_id ) {
+		$order_id = (int) $order_id;
+		if ( $order_id <= 0 ) {
+			return '';
+		}
+		$order = wc_get_order( $order_id );
+		return $order ? $order->get_edit_order_url() : '';
+	}
 
 	/**
 	 * Fetch a row by id (raw array).

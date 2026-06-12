@@ -5,7 +5,7 @@ Tags: woocommerce, minimum order, bulk edit, redirect, woocommerce checkout
 Requires at least: 6.1
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.7.3
+Stable tag: 1.7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -101,6 +101,18 @@ Visit [wpsupporting.com/support](https://wpsupporting.com/support) to open a sup
 4. BGN ↔ EUR Dual Currency – configure where the secondary currency is displayed (product prices, cart, order totals, mini-cart, emails) and choose the display format (brackets or slash) with live preview. Uses the official fixed ECB rate (1 EUR = 1.95583 лв.).
 
 == Changelog ==
+
+= 1.7.4 =
+* **Fix – URL Transliteration broke menu links:** Display-time filters (`wp_nav_menu_items`, `the_content`, `the_excerpt`) were transliterating URLs on output without checking whether the underlying slug had actually been changed — producing links to non-existent pages. Removed all three display-time hooks; transliteration now happens exclusively at save time and via the manual/auto scan, which is the correct approach.
+* **Fix – URL Transliteration could not transliterate taxonomy terms:** `apply_manual_transliteration()` called `get_term_by('slug', ..., '')` with an empty taxonomy string. WordPress's `taxonomy_exists('')` returns `false`, so the lookup always failed silently — no category, tag, or product-category slug was ever updated. Now iterates all public taxonomies. Also added `urldecode()` on the slug extracted from the URL path so URL-encoded Cyrillic characters match the database value.
+* **Fix – "Run Scan Now" button did nothing when Automatic Scanning was off:** The button called `auto_scan_and_transliterate()`, which checks `flexmior_auto_scan_enabled` and returns early when disabled. Added a dedicated `run_scan_now()` method that always executes regardless of the auto-scan toggle.
+* **New – URL Health Status dashboard:** The URL Transliteration settings page now shows a live health-status card at the top that loads automatically on page open. Displays the count of untransliterated URLs grouped by type (Post, Page, Product, Category, Menu Link) with original vs. transliterated URLs side by side. Includes a one-click **Transliterate All** button and a **Fix Selected Menu Links** action for custom-link menu items.
+* **New – Menu custom-link scanning:** The health check now also scans WordPress navigation menus for custom-link items containing Cyrillic URLs, which the existing post/term scan did not cover. Detected menu links can be fixed individually or via the Transliterate All action.
+* **Fix – Minimum Order feature enabled by default on fresh install:** The `flexmior_feature_minimum_order_enabled` option defaulted to `1` in five places, causing it to appear active immediately after plugin installation. Changed all defaults to `0` — all features now start disabled and must be explicitly enabled by the admin.
+* **Fix – Quick Order: variable product variation not recorded:** The form did not capture the selected variation. Added a hidden `variation_id` field, JavaScript listener for WooCommerce `found_variation`/`reset_data` events, server-side validation (variation must belong to the parent product), and variation-aware display in admin list, detail view, email notifications, and Convert to Order.
+* **Fix – Quick Order: public submit endpoint worked with feature disabled:** The AJAX handler was registered unconditionally but did not check the feature toggle, allowing submissions even when Quick Order was turned off. Added an early `flexmior_feature_quick_order_enabled` check.
+* **Fix – Quick Order: empty text options left buttons unlabelled:** Saving an empty Form Title, Submit Button Text, or Collapsed Button Text resulted in blank labels. Added a `get_text_option()` helper that falls back to the default value when the stored option is an empty string.
+* **Fix – Quick Order: WooCommerce HPOS incompatible order links:** Hardcoded `post.php?post=X&action=edit` URLs do not work when High-Performance Order Storage is active. Replaced with `$order->get_edit_order_url()` in the orders list, detail modal, and Convert to Order response.
 
 = 1.7.3 =
 * **New Feature – Quick Order:** Customer-facing quick order form (renders automatically under Add to Cart, or via the `[flexmior_quick_order]` shortcode, or as a modal popup). Three display modes: **Inline** (form shown directly under Add to Cart), **Inline + Collapsible** (form starts hidden behind a single button — click to slide it open), and **Modal** (small trigger button opens a popup). Fully configurable field builder (text, textarea, email, tel, number, select, checkbox, radio — drag to reorder, mark as required, custom placeholders/options). Submissions are stored in a dedicated `wp_flexmior_quick_orders` table and listed under **ShopBoost → Quick Orders** with filters (status, search), detail modal, status updates (new / processing / done / rejected), and a one-click **Convert to Order** action that creates a real WooCommerce order. Email notifications: admin alert + optional customer confirmation. Built-in anti-spam: honeypot field (autofill-safe naming) + per-IP rate limiting (configurable).

@@ -320,8 +320,20 @@ class Flexmior_Url_Transliterator {
 				continue;
 			}
 
-			// rtrim first — basename('/category/chairs/') returns '' without it.
-			$term = get_term_by( 'slug', basename( rtrim( $parsed['path'], '/' ) ), '', ARRAY_A );
+			$raw_slug = urldecode( basename( rtrim( $parsed['path'], '/' ) ) );
+			if ( empty( $raw_slug ) ) {
+				continue;
+			}
+
+			$term = false;
+			$taxonomies = get_taxonomies( array( 'public' => true ), 'names' );
+			foreach ( $taxonomies as $tax ) {
+				$term = get_term_by( 'slug', $raw_slug, $tax, ARRAY_A );
+				if ( $term ) {
+					break;
+				}
+			}
+
 			if ( $term ) {
 				$transliterated      = $this->transliterate_url( $url );
 				$transliterated_path = wp_parse_url( $transliterated, PHP_URL_PATH );
@@ -448,5 +460,126 @@ class Flexmior_Url_Transliterator {
 		if ( $seconds > 0 ) {
 			wp_schedule_single_event( time() + $seconds, self::CRON_HOOK );
 		}
+	}
+
+	/**
+	 * Manual "Run Scan Now" — always runs regardless of auto_scan_enabled.
+	 *
+	 * @return array
+	 */
+	public function run_scan_now() {
+		$urls = $this->scan_site_urls();
+		if ( empty( $urls ) ) {
+			return array(
+				'scanned'        => 0,
+				'transliterated' => 0,
+				'message'        => __( 'No URLs with Bulgarian characters found.', 'flexible-minimum-order' ),
+			);
+		}
+
+		$originals = wp_list_pluck( $urls, 'original' );
+		$count     = $this->apply_manual_transliteration( $originals );
+
+		return array(
+			'scanned'        => count( $urls ),
+			'transliterated' => $count,
+			'message'        => sprintf(
+				/* translators: 1: Number of URLs scanned. 2: Number of URLs successfully transliterated. */
+				__( 'Scanned %1$d URLs and transliterated %2$d successfully.', 'flexible-minimum-order' ),
+				count( $urls ),
+				$count
+			),
+		);
+	}
+
+	/**
+	 * Scan nav-menu items with custom URLs that contain Cyrillic.
+	 *
+	 * @return array Each entry: original, transliterated, type='menu_item', menu_item_id, menu_name.
+	 */
+	public function scan_menu_items() {
+		$found = array();
+
+		$menus = wp_get_nav_menus();
+		if ( empty( $menus ) ) {
+			return $found;
+		}
+
+		foreach ( $menus as $menu ) {
+			$items = wp_get_nav_menu_items( $menu->term_id, array( 'post_status' => 'any' ) );
+			if ( empty( $items ) ) {
+				continue;
+			}
+			foreach ( $items as $item ) {
+				if ( 'custom' !== $item->type ) {
+					continue;
+				}
+				$url = $item->url;
+				if ( empty( $url ) ) {
+					continue;
+				}
+				$decoded = urldecode( $url );
+				if ( ! preg_match( '/[А-Яа-я]/u', $decoded ) ) {
+					continue;
+				}
+				$transliterated = $this->transliterate_url( $url );
+				if ( $transliterated !== $url ) {
+					$found[] = array(
+						'original'       => $url,
+						'transliterated' => $transliterated,
+						'type'           => 'menu_item',
+						'menu_item_id'   => $item->ID,
+						'menu_name'      => $menu->name,
+						'label'          => $item->title,
+					);
+				}
+			}
+		}
+
+		return $found;
+	}
+
+	/**
+	 * Full health check: posts, terms AND menu items.
+	 *
+	 * @return array { posts: [...], menu_items: [...], total: int }
+	 */
+	public function health_check() {
+		$posts      = $this->scan_site_urls();
+		$menu_items = $this->scan_menu_items();
+
+		return array(
+			'posts'      => $posts,
+			'menu_items' => $menu_items,
+			'total'      => count( $posts ) + count( $menu_items ),
+		);
+	}
+
+	/**
+	 * Fix custom menu item URLs by updating their stored URL to the
+	 * transliterated version.
+	 *
+	 * @param int[] $menu_item_ids IDs of menu items to fix.
+	 * @return int Number of items updated.
+	 */
+	public function fix_menu_item_urls( $menu_item_ids ) {
+		$count = 0;
+		foreach ( $menu_item_ids as $id ) {
+			$id  = absint( $id );
+			$url = get_post_meta( $id, '_menu_item_url', true );
+			if ( empty( $url ) ) {
+				continue;
+			}
+			$decoded = urldecode( $url );
+			if ( ! preg_match( '/[А-Яа-я]/u', $decoded ) ) {
+				continue;
+			}
+			$new_url = $this->transliterate_url( $url );
+			if ( $new_url !== $url ) {
+				update_post_meta( $id, '_menu_item_url', esc_url_raw( $new_url ) );
+				++$count;
+			}
+		}
+		return $count;
 	}
 }

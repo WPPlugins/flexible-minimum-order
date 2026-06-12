@@ -148,8 +148,88 @@ if ( isset( $_POST['flexmior_save_url_transliteration'] ) ) {
 			<h1 class="fmo-title"><?php esc_html_e( 'URL Transliteration', 'flexible-minimum-order' ); ?></h1>
 			<p class="fmo-subtitle"><?php esc_html_e( 'Convert Bulgarian Cyrillic characters in URLs to Latin characters. Scan and transliterate all links or selected links only.', 'flexible-minimum-order' ); ?></p>
 		</div>
-		
+
 		<div class="fmo-settings-container">
+
+		<!-- ═══ URL HEALTH STATUS (auto-loaded) ═══ -->
+		<div class="fmo-card" id="flexmior-health-card" style="margin-bottom: 30px; border-left: 4px solid #ddd;">
+			<h2 class="fmo-card-title" style="display: flex; align-items: center; gap: 10px;">
+				<span id="flexmior-health-icon" style="font-size: 20px;">&#9679;</span>
+				<?php esc_html_e( 'URL Health Status', 'flexible-minimum-order' ); ?>
+				<span id="flexmior-health-badge" style="display:none; font-size: 12px; padding: 2px 10px; border-radius: 10px; font-weight: 600;"></span>
+			</h2>
+
+			<div id="flexmior-health-loading" style="text-align: center; padding: 20px;">
+				<span class="spinner is-active" style="float: none; margin: 0 auto;"></span>
+				<p style="color:#666;"><?php esc_html_e( 'Scanning for untransliterated URLs...', 'flexible-minimum-order' ); ?></p>
+			</div>
+
+			<div id="flexmior-health-ok" style="display: none; padding: 10px 0;">
+				<p style="color: #00a32a; font-weight: 500;">
+					&#10003; <?php esc_html_e( 'All URLs are transliterated. No issues found.', 'flexible-minimum-order' ); ?>
+				</p>
+			</div>
+
+			<div id="flexmior-health-issues" style="display: none;">
+				<p id="flexmior-health-summary" style="margin-bottom: 15px; color: #d63638; font-weight: 500;"></p>
+
+				<!-- Posts / Pages / Terms -->
+				<div id="flexmior-health-posts-section" style="display: none; margin-bottom: 20px;">
+					<h3 style="font-size: 14px; margin: 0 0 10px;"><?php esc_html_e( 'Posts, Pages & Categories', 'flexible-minimum-order' ); ?></h3>
+					<div style="max-height: 300px; overflow-y: auto; border: 1px solid #ddd; border-radius: 4px;">
+						<table class="wp-list-table widefat fixed striped" style="margin:0;">
+							<thead>
+								<tr>
+									<th style="width:80px;"><?php esc_html_e( 'Type', 'flexible-minimum-order' ); ?></th>
+									<th><?php esc_html_e( 'Current URL (Cyrillic)', 'flexible-minimum-order' ); ?></th>
+									<th><?php esc_html_e( 'Transliterated URL', 'flexible-minimum-order' ); ?></th>
+									<th style="width:70px;"><?php esc_html_e( 'Status', 'flexible-minimum-order' ); ?></th>
+								</tr>
+							</thead>
+							<tbody id="flexmior-health-posts-body"></tbody>
+						</table>
+					</div>
+					<p class="description" style="margin-top:8px;">
+						<?php esc_html_e( 'Use the Manual Transliteration section below to fix these — select and apply.', 'flexible-minimum-order' ); ?>
+					</p>
+				</div>
+
+				<!-- Menu Items -->
+				<div id="flexmior-health-menus-section" style="display: none; margin-bottom: 20px;">
+					<h3 style="font-size: 14px; margin: 0 0 10px;"><?php esc_html_e( 'Menu Custom Links', 'flexible-minimum-order' ); ?></h3>
+					<div style="max-height: 300px; overflow-y: auto; border: 1px solid #ddd; border-radius: 4px;">
+						<table class="wp-list-table widefat fixed striped" style="margin:0;">
+							<thead>
+								<tr>
+									<th style="width:40px;"><input type="checkbox" id="flexmior-health-menu-select-all" /></th>
+									<th style="width:120px;"><?php esc_html_e( 'Menu / Label', 'flexible-minimum-order' ); ?></th>
+									<th><?php esc_html_e( 'Current URL (Cyrillic)', 'flexible-minimum-order' ); ?></th>
+									<th><?php esc_html_e( 'Transliterated URL', 'flexible-minimum-order' ); ?></th>
+								</tr>
+							</thead>
+							<tbody id="flexmior-health-menus-body"></tbody>
+						</table>
+					</div>
+					<div style="margin-top: 12px;">
+						<button type="button" id="flexmior-fix-menu-urls" class="fmo-btn fmo-btn-primary" style="margin:0;">
+							<?php esc_html_e( 'Fix Selected Menu Links', 'flexible-minimum-order' ); ?>
+						</button>
+						<span id="flexmior-fix-menu-result" style="margin-left: 12px; font-weight: 500;"></span>
+					</div>
+				</div>
+			</div>
+
+			<div style="margin-top: 10px; display: flex; gap: 10px; align-items: center;">
+				<button type="button" id="flexmior-health-rescan" class="fmo-btn fmo-btn-secondary" style="margin:0;">
+					<?php esc_html_e( 'Rescan', 'flexible-minimum-order' ); ?>
+				</button>
+				<button type="button" id="flexmior-health-fix-all" class="fmo-btn fmo-btn-primary" style="margin:0; display:none;">
+					<?php esc_html_e( 'Transliterate All', 'flexible-minimum-order' ); ?>
+				</button>
+				<span id="flexmior-health-fix-all-result" style="font-weight: 500;"></span>
+			</div>
+		</div>
+		<!-- ═══ END URL HEALTH STATUS ═══ -->
 
 		<!-- ═══ SETTINGS FORM (Basic Settings + Character Mapping) ═══ -->
 		<form method="post" action="" class="fmo-form">
@@ -413,6 +493,203 @@ if ( isset( $_POST['flexmior_save_url_transliteration'] ) ) {
 			var total = $('.flexmior-url-checkbox').length;
 			var checked = $('.flexmior-url-checkbox:checked').length;
 			$('#flexmior-select-all-urls, #flexmior-select-all-checkbox').prop('checked', total === checked);
+		});
+
+		// ─── URL Health Status ───
+		var healthNonce = '<?php echo esc_js( wp_create_nonce( 'flexmior_url_health_check' ) ); ?>';
+		var fixMenuNonce = '<?php echo esc_js( wp_create_nonce( 'flexmior_fix_menu_urls' ) ); ?>';
+
+		function esc(text) {
+			return $('<span>').text(text).html();
+		}
+
+		function typeLabel(type) {
+			var map = {
+				'product': '<?php echo esc_js( __( 'Product', 'flexible-minimum-order' ) ); ?>',
+				'product_variation': '<?php echo esc_js( __( 'Variation', 'flexible-minimum-order' ) ); ?>',
+				'page': '<?php echo esc_js( __( 'Page', 'flexible-minimum-order' ) ); ?>',
+				'post': '<?php echo esc_js( __( 'Post', 'flexible-minimum-order' ) ); ?>',
+				'menu_item': '<?php echo esc_js( __( 'Menu Link', 'flexible-minimum-order' ) ); ?>'
+			};
+			return map[type] || (type ? type.charAt(0).toUpperCase() + type.slice(1) : '<?php echo esc_js( __( 'Term', 'flexible-minimum-order' ) ); ?>');
+		}
+
+		function runHealthCheck() {
+			var $card    = $('#flexmior-health-card');
+			var $loading = $('#flexmior-health-loading');
+			var $ok      = $('#flexmior-health-ok');
+			var $issues  = $('#flexmior-health-issues');
+			var $badge   = $('#flexmior-health-badge');
+			var $icon    = $('#flexmior-health-icon');
+
+			$loading.show();
+			$ok.hide();
+			$issues.hide();
+			$badge.hide();
+			$card.css('border-left-color', '#ddd');
+			$icon.html('&#9679;').css('color', '#ddd');
+
+			$.post('<?php echo esc_js( admin_url( 'admin-ajax.php' ) ); ?>', {
+				action: 'flexmior_url_health_check',
+				nonce: healthNonce
+			}, function(res) {
+				$loading.hide();
+
+				if (!res || !res.success || !res.data) {
+					$icon.html('&#10007;').css('color', '#d63638');
+					$card.css('border-left-color', '#d63638');
+					$ok.hide();
+					$issues.show();
+					$('#flexmior-health-summary').text('<?php echo esc_js( __( 'Could not complete the scan. Try again.', 'flexible-minimum-order' ) ); ?>');
+					return;
+				}
+
+				var d     = res.data;
+				var total = d.total || 0;
+
+				if (total === 0) {
+					$icon.html('&#10003;').css('color', '#00a32a');
+					$card.css('border-left-color', '#00a32a');
+					$badge.text('<?php echo esc_js( __( 'OK', 'flexible-minimum-order' ) ); ?>').css({background:'#e6ffed',color:'#00a32a'}).show();
+					$ok.show();
+					$('#flexmior-health-fix-all').hide();
+					$('#flexmior-health-fix-all-result').text('');
+					return;
+				}
+
+				$icon.html('&#9888;').css('color', '#dba617');
+				$card.css('border-left-color', '#dba617');
+				$badge.text(total).css({background:'#fcf0e3',color:'#996800'}).show();
+				$('#flexmior-health-summary').text(
+					total === 1
+						? '<?php echo esc_js( __( '1 URL still contains Cyrillic characters.', 'flexible-minimum-order' ) ); ?>'
+						: '<?php echo esc_js( sprintf( /* translators: %s: placeholder replaced in JS */ __( '%s URLs still contain Cyrillic characters.', 'flexible-minimum-order' ), '{n}' ) ); ?>'.replace('{n}', total)
+				);
+				$issues.show();
+				$('#flexmior-health-fix-all').show();
+				$('#flexmior-health-fix-all-result').text('');
+
+				// Posts / terms table
+				var $postsSection = $('#flexmior-health-posts-section');
+				var $postsBody    = $('#flexmior-health-posts-body').empty();
+				if (d.posts && d.posts.length) {
+					d.posts.forEach(function(item) {
+						var statusBadge = '';
+						if (item.status && item.status !== 'publish') {
+							statusBadge = '<span style="background:#f0f0f1;color:#50575e;padding:2px 6px;border-radius:3px;font-size:11px;">' + esc(item.status) + '</span>';
+						}
+						$postsBody.append(
+							'<tr>' +
+							'<td><span style="font-size:11px;color:#666;">' + esc(typeLabel(item.type)) + '</span></td>' +
+							'<td><code style="word-break:break-all;font-size:12px;">' + esc(decodeURIComponent(item.original)) + '</code></td>' +
+							'<td><code style="word-break:break-all;font-size:12px;color:#2271b1;">' + esc(item.transliterated) + '</code></td>' +
+							'<td>' + statusBadge + '</td>' +
+							'</tr>'
+						);
+					});
+					$postsSection.show();
+				} else {
+					$postsSection.hide();
+				}
+
+				// Menu items table
+				var $menusSection = $('#flexmior-health-menus-section');
+				var $menusBody    = $('#flexmior-health-menus-body').empty();
+				if (d.menu_items && d.menu_items.length) {
+					d.menu_items.forEach(function(item) {
+						$menusBody.append(
+							'<tr>' +
+							'<td><input type="checkbox" class="flexmior-health-menu-cb" value="' + parseInt(item.menu_item_id, 10) + '" checked /></td>' +
+							'<td><span style="font-size:12px;">' + esc(item.menu_name) + '</span><br><span style="font-size:11px;color:#666;">' + esc(item.label) + '</span></td>' +
+							'<td><code style="word-break:break-all;font-size:12px;">' + esc(decodeURIComponent(item.original)) + '</code></td>' +
+							'<td><code style="word-break:break-all;font-size:12px;color:#2271b1;">' + esc(item.transliterated) + '</code></td>' +
+							'</tr>'
+						);
+					});
+					$menusSection.show();
+				} else {
+					$menusSection.hide();
+				}
+			});
+		}
+
+		// Auto-run on page load.
+		runHealthCheck();
+
+		$('#flexmior-health-rescan').on('click', function() {
+			runHealthCheck();
+		});
+
+		// Menu select-all checkbox.
+		$('#flexmior-health-menu-select-all').on('change', function() {
+			$('.flexmior-health-menu-cb').prop('checked', $(this).is(':checked'));
+		});
+
+		// Fix selected menu links.
+		$('#flexmior-fix-menu-urls').on('click', function() {
+			var ids = [];
+			$('.flexmior-health-menu-cb:checked').each(function() { ids.push($(this).val()); });
+			if (!ids.length) {
+				alert('<?php echo esc_js( __( 'Please select at least one menu item.', 'flexible-minimum-order' ) ); ?>');
+				return;
+			}
+			var $btn = $(this);
+			var $result = $('#flexmior-fix-menu-result');
+			$btn.prop('disabled', true).text('<?php echo esc_js( __( 'Fixing...', 'flexible-minimum-order' ) ); ?>');
+			$result.text('');
+
+			$.post('<?php echo esc_js( admin_url( 'admin-ajax.php' ) ); ?>', {
+				action: 'flexmior_fix_menu_urls',
+				nonce: fixMenuNonce,
+				menu_item_ids: ids
+			}, function(res) {
+				$btn.prop('disabled', false).text('<?php echo esc_js( __( 'Fix Selected Menu Links', 'flexible-minimum-order' ) ); ?>');
+				if (res && res.success && res.data) {
+					$result.css('color', '#00a32a').text(res.data.message);
+					setTimeout(function() { runHealthCheck(); }, 800);
+				} else {
+					var msg = (res && res.data && res.data.message) ? res.data.message : '<?php echo esc_js( __( 'Error fixing menu links.', 'flexible-minimum-order' ) ); ?>';
+					$result.css('color', '#d63638').text(msg);
+				}
+			});
+		});
+
+		// Transliterate All button (posts/terms + menu items in one click).
+		$('#flexmior-health-fix-all').on('click', function() {
+			var $btn = $(this);
+			var $result = $('#flexmior-health-fix-all-result');
+			$btn.prop('disabled', true).text('<?php echo esc_js( __( 'Transliterating...', 'flexible-minimum-order' ) ); ?>');
+			$result.text('');
+
+			$.post('<?php echo esc_js( admin_url( 'admin-ajax.php' ) ); ?>', {
+				action: 'flexmior_run_scan_now',
+				nonce: '<?php echo esc_js( wp_create_nonce( 'flexmior_run_scan_now' ) ); ?>'
+			}, function(res) {
+				var postsMsg = '';
+				if (res && res.success && res.data) {
+					postsMsg = res.data.message || '';
+				}
+
+				var menuIds = [];
+				$('.flexmior-health-menu-cb').each(function() { menuIds.push($(this).val()); });
+
+				if (menuIds.length) {
+					$.post('<?php echo esc_js( admin_url( 'admin-ajax.php' ) ); ?>', {
+						action: 'flexmior_fix_menu_urls',
+						nonce: fixMenuNonce,
+						menu_item_ids: menuIds
+					}, function(menuRes) {
+						$btn.prop('disabled', false).text('<?php echo esc_js( __( 'Transliterate All', 'flexible-minimum-order' ) ); ?>');
+						var menuMsg = (menuRes && menuRes.success && menuRes.data) ? menuRes.data.message : '';
+						$result.css('color', '#00a32a').text(postsMsg + (menuMsg ? ' ' + menuMsg : ''));
+						setTimeout(function() { runHealthCheck(); }, 800);
+					});
+				} else {
+					$btn.prop('disabled', false).text('<?php echo esc_js( __( 'Transliterate All', 'flexible-minimum-order' ) ); ?>');
+					$result.css('color', '#00a32a').text(postsMsg);
+					setTimeout(function() { runHealthCheck(); }, 800);
+				}
+			});
 		});
 	});
 	</script>
