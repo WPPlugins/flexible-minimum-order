@@ -51,6 +51,40 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 	}
 
 	/**
+	 * Flush WooCommerce caches for a product (and its variations) so price
+	 * changes are reflected immediately on the storefront.
+	 *
+	 * WC_Product::save() clears most transients, but stale prices can linger in
+	 * the object cache / price-lookup table / page cache after a sale price is
+	 * applied, removed, or its schedule changes — producing prices that only
+	 * correct themselves after the scheduled-sales cron runs or a hard refresh.
+	 * Clearing explicitly here keeps the displayed price in sync with checkout.
+	 *
+	 * @param WC_Product $product Product object.
+	 */
+	protected function flush_product_caches( $product ) {
+		if ( ! $product ) {
+			return;
+		}
+
+		$pid = $product->get_id();
+
+		if ( function_exists( 'wc_delete_product_transients' ) ) {
+			wc_delete_product_transients( $pid );
+		}
+		clean_post_cache( $pid );
+
+		if ( $product->is_type( 'variable' ) ) {
+			foreach ( $product->get_children() as $vid ) {
+				if ( function_exists( 'wc_delete_product_transients' ) ) {
+					wc_delete_product_transients( $vid );
+				}
+				clean_post_cache( $vid );
+			}
+		}
+	}
+
+	/**
 	 * Save current regular/sale prices once before bulk discount (only if no active backup).
 	 * Variable products: backup each variation in JSON on parent.
 	 *
@@ -508,8 +542,8 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 							if ( $curr > 0 ) {
 								$sale = $curr * ( 1 - $value_num / 100 );
 								$v->set_sale_price( max( 0, $sale ) );
-								$v->set_date_on_sale_from( $date_from ? $date_from : null );
-								$v->set_date_on_sale_to( $date_to ? $date_to : null );
+								$v->set_date_on_sale_from( $date_from ? $date_from . ' 00:00:00' : null );
+								$v->set_date_on_sale_to( $date_to ? $date_to . ' 23:59:59' : null );
 								$v->save();
 								$changed = true;
 							}
@@ -523,8 +557,8 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 							$this->maybe_backup_prices( $product );
 							$sale = $curr * ( 1 - $value_num / 100 );
 							$product->set_sale_price( max( 0, $sale ) );
-							$product->set_date_on_sale_from( $date_from ? $date_from : null );
-							$product->set_date_on_sale_to( $date_to ? $date_to : null );
+							$product->set_date_on_sale_from( $date_from ? $date_from . ' 00:00:00' : null );
+							$product->set_date_on_sale_to( $date_to ? $date_to . ' 23:59:59' : null );
 							$changed = true;
 						}
 					}
@@ -547,6 +581,10 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 				if ( 'sale_percent' === $action_type && $promotion_id ) {
 					update_post_meta( $pid, '_flexmior_promotion_id', $promotion_id );
 				}
+				// Flush WooCommerce price caches so the new/restored price is shown
+				// immediately everywhere (listings, cart, mini-cart) without waiting
+				// for the scheduled-sales cron or a hard refresh.
+				$this->flush_product_caches( $product );
 			}
 		}
 

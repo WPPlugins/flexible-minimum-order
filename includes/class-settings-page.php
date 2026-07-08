@@ -253,11 +253,22 @@ class FLEXMIOR_Settings_Page {
 		if ( $this->is_feature_enabled( 'bgn_eur' ) ) {
 			add_submenu_page(
 				'flexible-minimum-order-settings',
-				esc_html__( 'BGN → EUR', 'flexible-minimum-order' ),
-				esc_html__( 'BGN → EUR', 'flexible-minimum-order' ),
+				esc_html__( 'Secondary Currency', 'flexible-minimum-order' ),
+				esc_html__( 'Secondary Currency', 'flexible-minimum-order' ),
 				'manage_options',
 				'flexible-minimum-order-bgn-eur',
 				array( $this, 'bgn_eur_page_html' )
+			);
+		}
+
+		if ( $this->is_feature_enabled( 'bogo' ) ) {
+			add_submenu_page(
+				'flexible-minimum-order-settings',
+				esc_html__( 'Buy X Get Y Free', 'flexible-minimum-order' ),
+				esc_html__( 'Buy X Get Y Free', 'flexible-minimum-order' ),
+				'manage_options',
+				'flexible-minimum-order-bogo',
+				array( $this, 'bogo_page_html' )
 			);
 		}
 
@@ -378,6 +389,8 @@ class FLEXMIOR_Settings_Page {
 				return (bool) get_option( 'flexmior_feature_conditional_free_shipping_enabled', 0 );
 			case 'bgn_eur':
 				return (bool) get_option( 'flexmior_feature_bgn_eur_enabled', 0 );
+			case 'bogo':
+				return (bool) get_option( 'flexmior_feature_bogo_enabled', 0 );
 			default:
 				return false;
 		}
@@ -622,6 +635,13 @@ class FLEXMIOR_Settings_Page {
 	 */
 	public function bgn_eur_page_html() {
 		require FLEXMIOR_PLUGIN_DIR . 'includes/views/view-bgn-eur.php';
+	}
+
+	/**
+	 * Buy X Get Y Free page
+	 */
+	public function bogo_page_html() {
+		require FLEXMIOR_PLUGIN_DIR . 'includes/views/view-bogo.php';
 	}
 
 	/**

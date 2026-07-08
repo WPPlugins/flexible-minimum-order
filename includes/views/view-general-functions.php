@@ -35,6 +35,7 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 		$quick_order_enabled               = isset( $_POST['flexmior_feature_quick_order_enabled'] ) && $_POST['flexmior_feature_quick_order_enabled'] === '1' ? 1 : 0;
 		$conditional_free_shipping_enabled = isset( $_POST['flexmior_feature_conditional_free_shipping_enabled'] ) && $_POST['flexmior_feature_conditional_free_shipping_enabled'] === '1' ? 1 : 0;
 		$bgn_eur_enabled                   = isset( $_POST['flexmior_feature_bgn_eur_enabled'] ) && $_POST['flexmior_feature_bgn_eur_enabled'] === '1' ? 1 : 0;
+		$bogo_enabled                      = isset( $_POST['flexmior_feature_bogo_enabled'] ) && $_POST['flexmior_feature_bogo_enabled'] === '1' ? 1 : 0;
 
 		update_option( 'flexmior_feature_minimum_order_enabled', $minimum_order_enabled );
 		update_option( 'flexmior_feature_product_links_enabled', $product_links_enabled );
@@ -54,6 +55,7 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 		}
 		update_option( 'flexmior_feature_conditional_free_shipping_enabled', $conditional_free_shipping_enabled );
 		update_option( 'flexmior_feature_bgn_eur_enabled', $bgn_eur_enabled );
+		update_option( 'flexmior_feature_bogo_enabled', $bogo_enabled );
 
 		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Settings saved successfully! Please refresh the page to see the updated menu.', 'flexible-minimum-order' ) . '</p></div>';
 
@@ -77,6 +79,7 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 	$quick_order_enabled               = get_option( 'flexmior_feature_quick_order_enabled', 0 );
 	$conditional_free_shipping_enabled = get_option( 'flexmior_feature_conditional_free_shipping_enabled', 0 );
 	$bgn_eur_enabled                   = get_option( 'flexmior_feature_bgn_eur_enabled', 0 );
+	$bogo_enabled                      = get_option( 'flexmior_feature_bogo_enabled', 0 );
 ?>
 	<style>
 	.fmo-feature-grid {
@@ -584,12 +587,12 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 							</div>
 						</div>
 						
-						<!-- BGN → EUR Dual Currency -->
+						<!-- Secondary Currency Prices -->
 						<div class="fmo-feature-card-square <?php echo $bgn_eur_enabled ? 'active' : ''; ?>">
 							<div class="fmo-feature-header">
 								<div class="fmo-feature-content">
-									<h3 class="fmo-feature-title"><?php esc_html_e( 'BGN → EUR', 'flexible-minimum-order' ); ?></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'Show the EUR equivalent next to every BGN price — product pages, cart, orders, and emails. Uses the official fixed ECB rate (1 EUR = 1.95583 BGN).', 'flexible-minimum-order' ); ?></p>
+									<h3 class="fmo-feature-title"><?php esc_html_e( 'Secondary Currency', 'flexible-minimum-order' ); ?></h3>
+									<p class="fmo-feature-description"><?php esc_html_e( 'Show one or more secondary currencies next to every price — product pages, cart, orders, and emails. Set your own rate per currency; BGN↔EUR uses the fixed legal rate (1.95583).', 'flexible-minimum-order' ); ?></p>
 								</div>
 								<div class="fmo-feature-status">
 									<span class="fmo-status-badge <?php echo $bgn_eur_enabled ? 'enabled' : 'disabled'; ?>">
@@ -597,6 +600,25 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 									</span>
 									<label class="fmo-toggle-switch">
 										<input type="checkbox" name="flexmior_feature_bgn_eur_enabled" value="1" <?php checked( $bgn_eur_enabled, 1 ); ?>>
+										<span class="fmo-toggle-slider"></span>
+									</label>
+								</div>
+							</div>
+						</div>
+
+						<!-- Buy X Get Y Free -->
+						<div class="fmo-feature-card-square <?php echo $bogo_enabled ? 'active' : ''; ?>">
+							<div class="fmo-feature-header">
+								<div class="fmo-feature-content">
+									<h3 class="fmo-feature-title"><?php esc_html_e( 'Buy X Get Y Free', 'flexible-minimum-order' ); ?></h3>
+									<p class="fmo-feature-description"><?php esc_html_e( 'Reward quantity: for products in chosen categories, every N units of the same product add M free units to the cart (e.g. buy 4 → the 5th is free). Free items appear as a 0.00 gift line.', 'flexible-minimum-order' ); ?></p>
+								</div>
+								<div class="fmo-feature-status">
+									<span class="fmo-status-badge <?php echo $bogo_enabled ? 'enabled' : 'disabled'; ?>">
+										<?php echo $bogo_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
+									</span>
+									<label class="fmo-toggle-switch">
+										<input type="checkbox" name="flexmior_feature_bogo_enabled" value="1" <?php checked( $bogo_enabled, 1 ); ?>>
 										<span class="fmo-toggle-slider"></span>
 									</label>
 								</div>

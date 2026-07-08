@@ -5,7 +5,7 @@ Tags: woocommerce, minimum order, bulk edit, redirect, woocommerce checkout
 Requires at least: 6.1
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.7.4
+Stable tag: 1.7.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -101,6 +101,12 @@ Visit [wpsupporting.com/support](https://wpsupporting.com/support) to open a sup
 4. BGN ↔ EUR Dual Currency – configure where the secondary currency is displayed (product prices, cart, order totals, mini-cart, emails) and choose the display format (brackets or slash) with live preview. Uses the official fixed ECB rate (1 EUR = 1.95583 лв.).
 
 == Changelog ==
+
+= 1.7.5 =
+* **New Feature – Buy X Get Y Free:** Quantity-based reward for products in selected categories. For every N units of the same product in the cart, M free units are added automatically as a separate 0.00 line (e.g. buy 4 → the 5th is free; buy 8 → two free). The ratio (buy N / get M) and the eligible categories are configurable. Free items are recalculated on every cart change, locked from manual editing, and shown with a gift badge.
+* **Improvement – Secondary Currency (formerly "BGN → EUR"):** The dual-currency display is no longer limited to Bulgaria. It now works for any store currency and can show **multiple** secondary currencies at once (e.g. EUR + USD), each with its own manual conversion rate. The BGN ↔ EUR pair remains automatically locked to the fixed legal rate (1 EUR = 1.95583 BGN). Existing BGN/EUR stores are unaffected — the previous behaviour is preserved automatically when nothing new is configured.
+* **Architecture – Per-feature modules:** The monolithic main class has been split so each feature (Secondary Currency, Conditional Free Shipping, Redirect, Checkout Fields, Price Variation, Size Chart, Auto-Add Product, Buy X Get Y Free) lives in its own class under `includes/features/` and registers its hooks only when enabled. The core file shrank from ~5,000 to ~1,800 lines. No user-facing behaviour changes; every feature toggle and option key is unchanged.
+* **Fix – Bulk Edit Products: stale prices after edits:** Prices changed via Bulk Edit could linger on the storefront (object cache / price-lookup table / page cache) until the scheduled-sales cron ran or a hard refresh. Product (and variation) caches are now flushed explicitly after each change, so the displayed price stays in sync with checkout immediately.
 
 = 1.7.4 =
 * **Fix – URL Transliteration broke menu links:** Display-time filters (`wp_nav_menu_items`, `the_content`, `the_excerpt`) were transliterating URLs on output without checking whether the underlying slug had actually been changed — producing links to non-existent pages. Removed all three display-time hooks; transliteration now happens exclusively at save time and via the manual/auto scan, which is the correct approach.
@@ -297,6 +303,9 @@ Visit [wpsupporting.com/support](https://wpsupporting.com/support) to open a sup
 * Modern admin interface
 
 == Upgrade Notice ==
+
+= 1.7.5 =
+New Buy X Get Y Free feature and a redesigned Secondary Currency module (multiple currencies + custom rates, any store currency). Internal per-feature refactor and a Bulk Edit price-cache fix. All existing settings are preserved.
 
 = 1.5.2 =
 New Conditional Free Shipping custom checkout text option for uncalculated shipping labels, plus minor bug fixes for better stability.
