@@ -5,7 +5,7 @@ Tags: woocommerce, minimum order, bulk edit, redirect, woocommerce checkout
 Requires at least: 6.1
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.7.5
+Stable tag: 1.7.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -101,6 +101,10 @@ Visit [wpsupporting.com/support](https://wpsupporting.com/support) to open a sup
 4. BGN ↔ EUR Dual Currency – configure where the secondary currency is displayed (product prices, cart, order totals, mini-cart, emails) and choose the display format (brackets or slash) with live preview. Uses the official fixed ECB rate (1 EUR = 1.95583 лв.).
 
 == Changelog ==
+
+= 1.7.6 =
+* **Improvement – Buy X Get Y Free: target individual products:** The promotion is no longer limited to whole categories. Products can now be selected individually, by category, or both — a product qualifies if it is picked on its own **or** it belongs to a selected category. Existing category-only setups keep working exactly as before.
+* **Improvement – Buy X Get Y Free settings screen:** New "Eligible Products" card with a filterable product list and a selected-count, plus a filter and count for the category list. Products already selected but outside the displayed list are always rendered, so saving the form can never silently drop them.
 
 = 1.7.5 =
 * **New Feature – Buy X Get Y Free:** Quantity-based reward for products in selected categories. For every N units of the same product in the cart, M free units are added automatically as a separate 0.00 line (e.g. buy 4 → the 5th is free; buy 8 → two free). The ratio (buy N / get M) and the eligible categories are configurable. Free items are recalculated on every cart change, locked from manual editing, and shown with a gift badge.
@@ -303,6 +307,9 @@ Visit [wpsupporting.com/support](https://wpsupporting.com/support) to open a sup
 * Modern admin interface
 
 == Upgrade Notice ==
+
+= 1.7.6 =
+Buy X Get Y Free can now target individual products, not just whole categories. All existing settings are preserved.
 
 = 1.7.5 =
 New Buy X Get Y Free feature and a redesigned Secondary Currency module (multiple currencies + custom rates, any store currency). Internal per-feature refactor and a Bulk Edit price-cache fix. All existing settings are preserved.

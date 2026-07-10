@@ -2,11 +2,13 @@
 /**
  * Buy X Get Y Free (BOGO) feature.
  *
- * For products in the configured categories, every N purchased units of the SAME
- * product grant M free units of that product. The free units are added to the cart
- * as a separate line at price 0.00 (e.g. "buy 4 → the 5th is free"; buy 8 → 2 free).
+ * For targeted products, every N purchased units of the SAME product grant M free
+ * units of that product. The free units are added to the cart as a separate line at
+ * price 0.00 (e.g. "buy 4 → the 5th is free"; buy 8 → 2 free).
  *
- * Counting is per product line and the ratio (N buy / M get) is configurable.
+ * Targeting is additive: a product qualifies if it is individually selected OR it
+ * belongs to one of the selected categories. Counting is per product line and the
+ * ratio (N buy / M get) is configurable.
  * Free lines are flagged in cart item data, recomputed on every cart change behind
  * a re-entrancy guard, priced to zero, and shown as a locked "gift" line.
  *
@@ -89,17 +91,48 @@ class Flexmior_Feature_Bogo extends Flexmior_Feature {
 	}
 
 	/**
-	 * Whether a product belongs to at least one configured category.
+	 * Configured individual product ids the promotion applies to.
+	 *
+	 * @return int[]
+	 */
+	private function product_ids() {
+		$ids = get_option( 'flexmior_bogo_product_ids', array() );
+		return is_array( $ids ) ? array_map( 'absint', $ids ) : array();
+	}
+
+	/**
+	 * Whether the promotion is configured at all (at least one category or product).
+	 *
+	 * @return bool
+	 */
+	private function has_targets() {
+		return ! empty( $this->category_ids() ) || ! empty( $this->product_ids() );
+	}
+
+	/**
+	 * Whether a product is targeted by the promotion.
+	 *
+	 * A product qualifies when it is explicitly selected OR belongs to at least one
+	 * selected category. The two targeting modes are additive, so a store can use
+	 * categories only, individual products only, or a mix of both.
 	 *
 	 * @param int $product_id Product (parent) id.
 	 * @return bool
 	 */
 	private function product_eligible( $product_id ) {
-		$cats = $this->category_ids();
-		if ( empty( $cats ) ) {
-			return false;
+		$product_id = absint( $product_id );
+
+		$products = $this->product_ids();
+		if ( ! empty( $products ) && in_array( $product_id, $products, true ) ) {
+			return true;
 		}
-		return has_term( $cats, 'product_cat', $product_id );
+
+		$cats = $this->category_ids();
+		if ( ! empty( $cats ) && has_term( $cats, 'product_cat', $product_id ) ) {
+			return true;
+		}
+
+		return false;
 	}
 
 	/**
@@ -125,7 +158,7 @@ class Flexmior_Feature_Bogo extends Flexmior_Feature {
 		if ( ! function_exists( 'WC' ) || ! WC() || ! WC()->cart ) {
 			return;
 		}
-		if ( empty( $this->category_ids() ) ) {
+		if ( ! $this->has_targets() ) {
 			return;
 		}
 

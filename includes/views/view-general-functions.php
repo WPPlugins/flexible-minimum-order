@@ -611,7 +611,7 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 							<div class="fmo-feature-header">
 								<div class="fmo-feature-content">
 									<h3 class="fmo-feature-title"><?php esc_html_e( 'Buy X Get Y Free', 'flexible-minimum-order' ); ?></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'Reward quantity: for products in chosen categories, every N units of the same product add M free units to the cart (e.g. buy 4 → the 5th is free). Free items appear as a 0.00 gift line.', 'flexible-minimum-order' ); ?></p>
+									<p class="fmo-feature-description"><?php esc_html_e( 'Reward quantity: every N units of the same product add M free units to the cart (e.g. buy 4 → the 5th is free). Target whole categories, individual products, or both. Free items appear as a 0.00 gift line.', 'flexible-minimum-order' ); ?></p>
 								</div>
 								<div class="fmo-feature-status">
 									<span class="fmo-status-badge <?php echo $bogo_enabled ? 'enabled' : 'disabled'; ?>">
