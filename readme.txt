@@ -5,7 +5,7 @@ Tags: woocommerce, minimum order, bulk edit, redirect, woocommerce checkout
 Requires at least: 6.1
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.7.6
+Stable tag: 1.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -49,6 +49,9 @@ Automatically converts Cyrillic characters in product, category, and post slugs 
 
 = 🛍️ Bulk Edit Products =
 Edit prices and stock levels across your entire catalogue from a single table view. Apply mass discounts (percentage off, fixed reduction, or set price) to selected products at once. Original prices are backed up automatically — restore them with one click. Full support for variable products and product variations.
+
+= 📉 Price Tracking =
+Record every price change and show the history on the product page — as a tab and via the `[flexmior_price_history]` shortcode — with a clean inline chart and current/lowest/highest/average stats. Displays an EU **Omnibus** "lowest price in the last 30 days" badge on sale items (legally required in the EU), and lets customers subscribe to a **price-drop email alert** with a professionally designed notification. Target all products, categories, or specific products.
 
 = ⚡ Performance First =
 Every feature is fully gated behind its toggle. When a feature is disabled, zero hooks are registered — WordPress never even loops through them. Admin assets load only on plugin pages. Frontend CSS loads only on WooCommerce pages.
@@ -101,6 +104,12 @@ Visit [wpsupporting.com/support](https://wpsupporting.com/support) to open a sup
 4. BGN ↔ EUR Dual Currency – configure where the secondary currency is displayed (product prices, cart, order totals, mini-cart, emails) and choose the display format (brackets or slash) with live preview. Uses the official fixed ECB rate (1 EUR = 1.95583 лв.).
 
 == Changelog ==
+
+= 1.8.0 =
+* **New Feature – Price Tracking:** Records every price change and shows the history on the product page as a "Price history" tab and via the `[flexmior_price_history]` shortcode. Includes an inline SVG chart, current/lowest/highest/average stat tiles, and a 30/90/365-day range switch. No external chart libraries — fully self-contained.
+* **New Feature – Price Tracking: EU Omnibus badge:** When a product is on sale, a "lowest price in the last 30 days" badge is shown next to the price — the disclosure required by the EU Omnibus Directive. The reference price correctly excludes the current reduced price.
+* **New Feature – Price Tracking: price-drop email alerts:** Customers can subscribe to be notified when a product gets cheaper. A daily check emails them a professionally designed HTML notification (product image, old vs. new price, savings, call-to-action) with a one-click unsubscribe link. Built-in per-IP rate limiting on sign-up.
+* **New Feature – Price Tracking: targeting & styling:** Show it on all products, selected categories, or individual products (additive). Configurable tab title, default range, chart accent color, Omnibus badge text, and alert toggle.
 
 = 1.7.6 =
 * **Improvement – Buy X Get Y Free: target individual products:** The promotion is no longer limited to whole categories. Products can now be selected individually, by category, or both — a product qualifies if it is picked on its own **or** it belongs to a selected category. Existing category-only setups keep working exactly as before.
@@ -307,6 +316,9 @@ Visit [wpsupporting.com/support](https://wpsupporting.com/support) to open a sup
 * Modern admin interface
 
 == Upgrade Notice ==
+
+= 1.8.0 =
+New Price Tracking feature: price-history chart (tab + shortcode), EU Omnibus 30-day lowest-price badge, and price-drop email alerts for customers. All existing settings are preserved.
 
 = 1.7.6 =
 Buy X Get Y Free can now target individual products, not just whole categories. All existing settings are preserved.

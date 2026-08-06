@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Plugin Name: ShopBoost – WooCommerce Toolkit
  * Plugin URI: https://wpsupporting.com/plugins/flexible-minimum-order/
  * Description: Powerful WooCommerce toolkit with minimum order amounts, category-based rules, auto-add products, and direct checkout links. Increase your average order value with modern admin interface and full HPOS compatibility.
- * Version: 1.7.6
+ * Version: 1.8.0
  * Author: wpsupporting
  * Author URI: https://wpsupporting.com
  * Text Domain: flexible-minimum-order
@@ -60,7 +60,7 @@ define( 'FLEXIBLE_MINIMUM_ORDER_LOADED', true );
 
 // Дефинираме константи.
 // Важно: тази версия се използва за cache-busting на CSS/JS (admin.js/admin.css)
-define( 'FLEXMIOR_VERSION', '1.7.6' );
+define( 'FLEXMIOR_VERSION', '1.8.0' );
 define( 'FLEXMIOR_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FLEXMIOR_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
@@ -179,6 +179,7 @@ class FLEXMIOR_Plugin {
 		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-size-chart.php';
 		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-auto-add-product.php';
 		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-bogo.php';
+		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-price-tracking.php';
 
 		// Theme integrations.
 		require_once FLEXMIOR_PLUGIN_DIR . 'integrations/class-integration-manager.php';
@@ -305,6 +306,7 @@ class FLEXMIOR_Plugin {
 			'Flexmior_Feature_Size_Chart',
 			'Flexmior_Feature_Auto_Add_Product',
 			'Flexmior_Feature_Bogo',
+			'Flexmior_Feature_Price_Tracking',
 		);
 	}
 
@@ -1646,6 +1648,16 @@ function flexmior_activate() {
 		if ( file_exists( $qo_file ) ) {
 			require_once $qo_file;
 			Flexmior_Quick_Order::maybe_install_table();
+		}
+	}
+
+	// Price Tracking tables.
+	$pt_file = FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-price-tracking.php';
+	if ( file_exists( $pt_file ) ) {
+		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/abstract-class-flexmior-feature.php';
+		require_once $pt_file;
+		if ( class_exists( 'Flexmior_Feature_Price_Tracking' ) ) {
+			Flexmior_Feature_Price_Tracking::install_tables();
 		}
 	}
 }

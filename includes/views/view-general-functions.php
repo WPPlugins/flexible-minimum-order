@@ -36,6 +36,7 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 		$conditional_free_shipping_enabled = isset( $_POST['flexmior_feature_conditional_free_shipping_enabled'] ) && $_POST['flexmior_feature_conditional_free_shipping_enabled'] === '1' ? 1 : 0;
 		$bgn_eur_enabled                   = isset( $_POST['flexmior_feature_bgn_eur_enabled'] ) && $_POST['flexmior_feature_bgn_eur_enabled'] === '1' ? 1 : 0;
 		$bogo_enabled                      = isset( $_POST['flexmior_feature_bogo_enabled'] ) && $_POST['flexmior_feature_bogo_enabled'] === '1' ? 1 : 0;
+		$price_tracking_enabled            = isset( $_POST['flexmior_feature_price_tracking_enabled'] ) && $_POST['flexmior_feature_price_tracking_enabled'] === '1' ? 1 : 0;
 
 		update_option( 'flexmior_feature_minimum_order_enabled', $minimum_order_enabled );
 		update_option( 'flexmior_feature_product_links_enabled', $product_links_enabled );
@@ -56,6 +57,11 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 		update_option( 'flexmior_feature_conditional_free_shipping_enabled', $conditional_free_shipping_enabled );
 		update_option( 'flexmior_feature_bgn_eur_enabled', $bgn_eur_enabled );
 		update_option( 'flexmior_feature_bogo_enabled', $bogo_enabled );
+		update_option( 'flexmior_feature_price_tracking_enabled', $price_tracking_enabled );
+		// Lazily create the Price Tracking tables when the feature is first enabled.
+		if ( $price_tracking_enabled && class_exists( 'Flexmior_Feature_Price_Tracking' ) ) {
+			Flexmior_Feature_Price_Tracking::install_tables();
+		}
 
 		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Settings saved successfully! Please refresh the page to see the updated menu.', 'flexible-minimum-order' ) . '</p></div>';
 
@@ -80,6 +86,7 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 	$conditional_free_shipping_enabled = get_option( 'flexmior_feature_conditional_free_shipping_enabled', 0 );
 	$bgn_eur_enabled                   = get_option( 'flexmior_feature_bgn_eur_enabled', 0 );
 	$bogo_enabled                      = get_option( 'flexmior_feature_bogo_enabled', 0 );
+	$price_tracking_enabled            = get_option( 'flexmior_feature_price_tracking_enabled', 0 );
 ?>
 	<style>
 	.fmo-feature-grid {
@@ -625,6 +632,25 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 							</div>
 						</div>
 
+						<!-- Price Tracking -->
+						<div class="fmo-feature-card-square <?php echo $price_tracking_enabled ? 'active' : ''; ?>">
+							<div class="fmo-feature-header">
+								<div class="fmo-feature-content">
+									<h3 class="fmo-feature-title"><?php esc_html_e( 'Price Tracking', 'flexible-minimum-order' ); ?></h3>
+									<p class="fmo-feature-description"><?php esc_html_e( 'Record price changes and show a history chart on the product page (tab + shortcode), an EU Omnibus "lowest price in 30 days" badge, and a price-drop email alert for customers.', 'flexible-minimum-order' ); ?></p>
+								</div>
+								<div class="fmo-feature-status">
+									<span class="fmo-status-badge <?php echo $price_tracking_enabled ? 'enabled' : 'disabled'; ?>">
+										<?php echo $price_tracking_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
+									</span>
+									<label class="fmo-toggle-switch">
+										<input type="checkbox" name="flexmior_feature_price_tracking_enabled" value="1" <?php checked( $price_tracking_enabled, 1 ); ?>>
+										<span class="fmo-toggle-slider"></span>
+									</label>
+								</div>
+							</div>
+						</div>
+
 						<!-- Coming Soon Functions -->
 
 						<!-- Advent Calendar - Coming Soon -->
@@ -649,22 +675,6 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 								<div class="fmo-feature-content">
 									<h3 class="fmo-feature-title"><?php esc_html_e( 'Free Shipping Progress Bar', 'flexible-minimum-order' ); ?></h3>
 									<p class="fmo-feature-description"><?php esc_html_e( 'Show a progress bar that encourages customers to add more items to qualify for free shipping. Increase average order value with visual incentives.', 'flexible-minimum-order' ); ?></p>
-								</div>
-								<div class="fmo-feature-status">
-									<div class="fmo-coming-soon-icon">🚧</div>
-									<span class="fmo-status-badge coming-soon">
-										<?php esc_html_e( 'Coming Soon', 'flexible-minimum-order' ); ?>
-									</span>
-								</div>
-							</div>
-						</div>
-						
-						<!-- Price Tracking - Coming Soon -->
-						<div class="fmo-feature-card-square coming-soon">
-							<div class="fmo-feature-header">
-								<div class="fmo-feature-content">
-									<h3 class="fmo-feature-title"><?php esc_html_e( 'Price Tracking', 'flexible-minimum-order' ); ?></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'Track product price changes over time. Show price history graphs and notify customers about price drops. Help customers make informed purchasing decisions.', 'flexible-minimum-order' ); ?></p>
 								</div>
 								<div class="fmo-feature-status">
 									<div class="fmo-coming-soon-icon">🚧</div>

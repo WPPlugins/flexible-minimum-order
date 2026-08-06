@@ -272,6 +272,17 @@ class FLEXMIOR_Settings_Page {
 			);
 		}
 
+		if ( $this->is_feature_enabled( 'price_tracking' ) ) {
+			add_submenu_page(
+				'flexible-minimum-order-settings',
+				esc_html__( 'Price Tracking', 'flexible-minimum-order' ),
+				esc_html__( 'Price Tracking', 'flexible-minimum-order' ),
+				'manage_options',
+				'flexible-minimum-order-price-tracking',
+				array( $this, 'price_tracking_page_html' )
+			);
+		}
+
 		// Добавяме подменю "About" (винаги видимо)
 		add_submenu_page(
 			'flexible-minimum-order-settings',
@@ -391,6 +402,8 @@ class FLEXMIOR_Settings_Page {
 				return (bool) get_option( 'flexmior_feature_bgn_eur_enabled', 0 );
 			case 'bogo':
 				return (bool) get_option( 'flexmior_feature_bogo_enabled', 0 );
+			case 'price_tracking':
+				return (bool) get_option( 'flexmior_feature_price_tracking_enabled', 0 );
 			default:
 				return false;
 		}
@@ -642,6 +655,13 @@ class FLEXMIOR_Settings_Page {
 	 */
 	public function bogo_page_html() {
 		require FLEXMIOR_PLUGIN_DIR . 'includes/views/view-bogo.php';
+	}
+
+	/**
+	 * Price Tracking page
+	 */
+	public function price_tracking_page_html() {
+		require FLEXMIOR_PLUGIN_DIR . 'includes/views/view-price-tracking.php';
 	}
 
 	/**
