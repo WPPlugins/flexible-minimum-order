@@ -5,6 +5,10 @@
  */
 
 /* Reset and base styles */
+/* The element itself must be included: a bare `.fmo-admin *` matches only
+   descendants, leaving the wrapper as content-box — its 20px side padding then
+   added onto width:100% and pushed every admin screen 40px past the viewport. */
+.fmo-admin,
 .fmo-admin * {
     box-sizing: border-box;
 }

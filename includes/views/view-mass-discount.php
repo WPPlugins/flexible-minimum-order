@@ -81,6 +81,10 @@ $all_cats   = is_wp_error( $categories ) ? array() : array_map(
 /* ── Apply panel ── */
 .fmo-md-apply-panel { background: #fff; border: 1px solid #e2e4e7; border-radius: 8px; padding: 20px; }
 .fmo-md-apply-panel h3 { margin: 0 0 16px; font-size: 13px; font-weight: 600; color: #1d2327; }
+.fmo-md-saletools { margin-top: 14px; padding-top: 14px; border-top: 1px solid #e2e4e7; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.fmo-md-saletools-title { font-size: 12px; font-weight: 600; color: #1d2327; margin-right: 4px; }
+.fmo-md-saletools input { width: 110px; }
+.fmo-md-saletools-hint { flex-basis: 100%; font-size: 11px; color: #646970; }
 
 .fmo-md-context-bar {
 	display: flex; align-items: center; gap: 8px;
@@ -102,7 +106,15 @@ $all_cats   = is_wp_error( $categories ) ? array() : array_map(
 .fmo-md-sel-info { font-size: 12px; color: #646970; margin-bottom: 12px; }
 .fmo-md-sel-info strong { color: #1d2327; }
 
+.fmo-md-replace { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; font-size: 12px; color: #3c434a; }
+.fmo-md-replace input { margin-top: 2px; flex-shrink: 0; }
+.fmo-md-replace small { display: block; color: #646970; font-size: 11px; line-height: 1.5; margin-top: 2px; }
+
 .fmo-md-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.fmo-md-btn-danger { border-color: #d63638 !important; color: #d63638 !important; }
+.fmo-md-btn-danger:hover:not(:disabled) { background: #d63638 !important; color: #fff !important; }
+.fmo-md-btn-danger:disabled { border-color: #dcdcde !important; color: #a7aaad !important; background: #f6f7f7 !important; }
+.fmo-md-restore-all-hint { margin: 8px 0 0; font-size: 11px; color: #646970; }
 
 /* ── Table section ── */
 .fmo-md-table-section { background: #fff; border: 1px solid #e2e4e7; border-radius: 8px; overflow: hidden; }
@@ -194,6 +206,14 @@ $all_cats   = is_wp_error( $categories ) ? array() : array_map(
 					<strong id="fmo-md-sel-count">0</strong> <?php esc_html_e( 'products selected', 'flexible-minimum-order' ); ?>
 				</p>
 
+				<label class="fmo-md-replace">
+					<input type="checkbox" id="fmo-md-replace-existing">
+					<span>
+						<?php esc_html_e( 'Replace existing promotions', 'flexible-minimum-order' ); ?>
+						<small><?php esc_html_e( 'Off: products already in another promotion are skipped, so a 10% promotion is never quietly overwritten by a later 5% one.', 'flexible-minimum-order' ); ?></small>
+					</span>
+				</label>
+
 				<div class="fmo-md-actions">
 					<button type="button" id="fmo-md-apply" class="button button-primary" disabled>
 						<?php esc_html_e( 'Apply discount to selected', 'flexible-minimum-order' ); ?>
@@ -201,6 +221,22 @@ $all_cats   = is_wp_error( $categories ) ? array() : array_map(
 					<button type="button" id="fmo-md-restore" class="button" disabled>
 						<?php esc_html_e( 'Remove discount & restore prices', 'flexible-minimum-order' ); ?>
 					</button>
+					<button type="button" id="fmo-md-restore-all" class="button fmo-md-btn-danger" disabled>
+						<?php esc_html_e( 'Remove whole set', 'flexible-minimum-order' ); ?>
+					</button>
+				</div>
+				<p class="fmo-md-restore-all-hint" id="fmo-md-restore-all-hint"></p>
+
+				<div class="fmo-md-saletools">
+					<span class="fmo-md-saletools-title"><?php esc_html_e( 'Sale price tools', 'flexible-minimum-order' ); ?></span>
+					<input type="number" id="fmo-md-fixed-sale" min="0" step="0.01" placeholder="<?php esc_attr_e( 'e.g. 9.99', 'flexible-minimum-order' ); ?>">
+					<button type="button" id="fmo-md-set-sale" class="button" disabled>
+						<?php esc_html_e( 'Set this sale price', 'flexible-minimum-order' ); ?>
+					</button>
+					<button type="button" id="fmo-md-clear-sale" class="button" disabled>
+						<?php esc_html_e( 'Clear sale prices', 'flexible-minimum-order' ); ?>
+					</button>
+					<span class="fmo-md-saletools-hint"><?php esc_html_e( 'Applies the same sale price to every selected product, or clears their sale prices.', 'flexible-minimum-order' ); ?></span>
 				</div>
 			</div>
 		</div>
@@ -474,6 +510,13 @@ jQuery(document).ready(function($) {
 			payload.promotion_id = activePromoId;
 		}
 
+		appliedFilter = { search: search, category: category };
+		if (activePromoId === '__all__') {
+			appliedFilter.promotion_filter = 'active';
+		} else if (activePromoId) {
+			appliedFilter.filter_promotion_id = activePromoId;
+		}
+
 		$('#fmo-md-tbody').html('<tr><td colspan="7" style="text-align:center;padding:30px;">' + <?php echo wp_json_encode( __( 'Loading…', 'flexible-minimum-order' ) ); ?> + '</td></tr>');
 
 		$.post(ajaxurl, payload, function(res) {
@@ -517,6 +560,9 @@ jQuery(document).ready(function($) {
 			}
 			$('#fmo-md-tbody').html(html);
 
+			totalMatching = parseInt(d.total, 10) || 0;
+			updateRestoreAll();
+
 			/* Pagination */
 			if (d.total_pages) {
 				$('#fmo-md-pag-info').text(<?php echo wp_json_encode( __( 'Page', 'flexible-minimum-order' ) ); ?> + ' ' + d.page + ' ' + <?php echo wp_json_encode( __( 'of', 'flexible-minimum-order' ) ); ?> + ' ' + d.total_pages + ' (' + d.total + ' ' + <?php echo wp_json_encode( __( 'products', 'flexible-minimum-order' ) ); ?> + ')');
@@ -540,12 +586,145 @@ jQuery(document).ready(function($) {
 	function getSelected() {
 		return $('.fmo-md-check:checked').map(function(){ return $(this).val(); }).get();
 	}
+	var totalMatching = 0;
+
+	/* The filter that produced the rows currently on screen. Snapshotted by
+	   loadProducts() rather than read live, so the "(N)" on the button and the set
+	   the button acts on can never drift apart when an input is changed without
+	   pressing Apply. */
+	var appliedFilter = {};
+	function currentFilter() {
+		return $.extend({}, appliedFilter);
+	}
+
+	function hasFilter() {
+		var f = currentFilter();
+		return !!(f.search || f.category || f.promotion_filter || f.filter_promotion_id);
+	}
+
+	/* Name the exact scope, so "remove everything discounted" can never be mistaken
+	   for "remove this one promotion". */
+	function scopeLabel() {
+		var f = appliedFilter;
+		if (f.promotion_filter === 'active') {
+			return <?php echo wp_json_encode( __( 'every discounted product', 'flexible-minimum-order' ) ); ?>;
+		}
+		if (f.filter_promotion_id) {
+			var $it = $('.fmo-md-promo-item[data-id="' + f.filter_promotion_id + '"]');
+			var lbl = $it.data('label');
+			return <?php echo wp_json_encode( __( 'promotion', 'flexible-minimum-order' ) ); ?> + ' “' + (lbl || f.filter_promotion_id) + '”';
+		}
+		if (f.category) {
+			return <?php echo wp_json_encode( __( 'category', 'flexible-minimum-order' ) ); ?> + ' “' + $('#fmo-md-category option:selected').text() + '”';
+		}
+		if (f.search) {
+			return <?php echo wp_json_encode( __( 'search results for', 'flexible-minimum-order' ) ); ?> + ' “' + f.search + '”';
+		}
+		return '';
+	}
+
+	/* Label the "all filtered" button with what it will actually touch. */
+	function updateRestoreAll() {
+		var on    = hasFilter() && totalMatching > 0;
+		var scope = scopeLabel();
+		var $btn  = $('#fmo-md-restore-all').prop('disabled', !on);
+
+		if (on && appliedFilter.promotion_filter === 'active') {
+			$btn.text(<?php echo wp_json_encode( __( 'Remove ALL discounts', 'flexible-minimum-order' ) ); ?> + ' (' + totalMatching + ')');
+		} else if (on) {
+			$btn.text(<?php echo wp_json_encode( __( 'Remove whole set', 'flexible-minimum-order' ) ); ?> + ' (' + totalMatching + ')');
+		} else {
+			$btn.text(<?php echo wp_json_encode( __( 'Remove whole set', 'flexible-minimum-order' ) ); ?>);
+		}
+
+		$('#fmo-md-restore-all-hint').text(on
+			? <?php echo wp_json_encode( __( 'Restores original prices for', 'flexible-minimum-order' ) ); ?> + ' ' + scope + ' (' + totalMatching + ') — ' + <?php echo wp_json_encode( __( 'no need to tick them one by one.', 'flexible-minimum-order' ) ); ?>
+			: <?php echo wp_json_encode( __( 'Pick a promotion or a category first to enable removing the whole set at once.', 'flexible-minimum-order' ) ); ?>);
+	}
+
+	$('#fmo-md-restore-all').on('click', function(){
+		if (!hasFilter() || !totalMatching) return;
+		if (!confirm(<?php echo wp_json_encode( __( 'Remove the discount and restore original prices for:', 'flexible-minimum-order' ) ); ?> + '\n\n' + scopeLabel() + '\n' + totalMatching + ' ' + <?php echo wp_json_encode( __( 'products', 'flexible-minimum-order' ) ); ?>)) return;
+
+		var $btn = $(this).prop('disabled', true).text(txtRestoring);
+		var payload = $.extend({
+			action:              'flexmior_bulk_edit_save',
+			nonce:               nonce,
+			action_type:         'restore_bulk_discount',
+			value:               '',
+			select_all_matching: 1
+		}, currentFilter());
+
+		$.post(ajaxurl, payload, function(res){
+			if (res.success) {
+				/* clearPromoSelection() already reloads the table — calling loadProducts()
+				   again here fired a second, concurrent request whose response could land
+				   out of order and leave a stale count on the button. */
+				loadPromotions();
+				clearPromoSelection();
+				showNotice(res.data && res.data.message ? res.data.message : '', 'success');
+			} else {
+				alert(res.data && res.data.message ? res.data.message : <?php echo wp_json_encode( __( 'Error.', 'flexible-minimum-order' ) ); ?>);
+			}
+			updateRestoreAll();
+		}).fail(function(){
+			alert(<?php echo wp_json_encode( __( 'Server error.', 'flexible-minimum-order' ) ); ?>);
+			updateRestoreAll();
+		});
+	});
+
 	function updateButtons() {
 		var has = getSelected().length > 0;
 		$('#fmo-md-sel-count').text(getSelected().length);
 		$('#fmo-md-apply').prop('disabled', !has);
 		$('#fmo-md-restore').prop('disabled', !has);
+		$('#fmo-md-set-sale').prop('disabled', !has);
+		$('#fmo-md-clear-sale').prop('disabled', !has);
 	}
+
+	/* ── Sale price tools (fixed sale price / clear sale) ── */
+	function runSaleTool(actionType, value, $btn) {
+		var ids = getSelected();
+		if (!ids.length) return;
+		var original = $btn.text();
+		$btn.prop('disabled', true).text(txtSaving);
+		$.post(ajaxurl, {
+			action:      'flexmior_bulk_edit_save',
+			nonce:       nonce,
+			product_ids: ids,
+			action_type: actionType,
+			value:       value
+		}, function(res){
+			$btn.text(original);
+			updateButtons();
+			if (res.success) {
+				loadPromotions();
+				loadProducts();
+				showNotice(res.data && res.data.message ? res.data.message : '', 'success');
+			} else {
+				alert(res.data && res.data.message ? res.data.message : <?php echo wp_json_encode( __( 'Error saving.', 'flexible-minimum-order' ) ); ?>);
+			}
+		}).fail(function(){
+			$btn.text(original);
+			updateButtons();
+		});
+	}
+
+	$('#fmo-md-set-sale').on('click', function(){
+		var price = parseFloat($('#fmo-md-fixed-sale').val());
+		if (isNaN(price) || price < 0) {
+			alert(<?php echo wp_json_encode( __( 'Enter a valid sale price.', 'flexible-minimum-order' ) ); ?>);
+			return;
+		}
+		runSaleTool('add_sale', String(price), $(this));
+	});
+
+	$('#fmo-md-clear-sale').on('click', function(){
+		if (!window.confirm(<?php echo wp_json_encode( __( 'Clear the sale price of every selected product?', 'flexible-minimum-order' ) ); ?>)) {
+			return;
+		}
+		runSaleTool('remove_sale', '', $(this));
+	});
 
 	$('#fmo-md-select-all').on('change', function(){
 		$('.fmo-md-check').prop('checked', $(this).is(':checked'));
@@ -577,14 +756,17 @@ jQuery(document).ready(function($) {
 			promotion_label:  label || (pct + '% off'),
 			date_from:        $('#fmo-md-date-from').val(),
 			date_to:          $('#fmo-md-date-to').val(),
+			replace_existing: $('#fmo-md-replace-existing').is(':checked') ? 1 : 0,
 		}, function(res){
 			$btn.prop('disabled', false).text(txtApply);
 			updateButtons();
 			if (res.success) {
-				/* If new promotion was created, select it */
-				if (res.data && res.data.promotion_id && !promoId) {
-					$('#fmo-md-promo-id').val(res.data.promotion_id);
-					activePromoId = res.data.promotion_id;
+				if (!promoId) {
+					/* A brand-new promotion was just created. Reset the form so the next
+					   apply starts a new promotion instead of silently joining this one
+					   (which used to rename it and absorb its products). */
+					$('#fmo-md-promo-id').val('');
+					$('#fmo-md-label').val('');
 				}
 				loadPromotions();
 				loadProducts();

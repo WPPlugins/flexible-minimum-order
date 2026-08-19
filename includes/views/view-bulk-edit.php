@@ -91,16 +91,22 @@ if ( ! class_exists( 'WooCommerce' ) ) {
 					<strong style="margin-right: 10px;"><?php esc_html_e( 'Bulk actions:', 'flexible-minimum-order' ); ?></strong>
 					<select id="flexmior-bulk-action-type" style="padding: 6px 10px;">
 						<option value=""><?php esc_html_e( '— Select action —', 'flexible-minimum-order' ); ?></option>
-						<option value="set_price"><?php esc_html_e( 'Set price', 'flexible-minimum-order' ); ?></option>
-						<option value="increase_price"><?php esc_html_e( 'Increase price by %', 'flexible-minimum-order' ); ?></option>
-						<option value="decrease_price"><?php esc_html_e( 'Decrease price by %', 'flexible-minimum-order' ); ?></option>
+						<option value="set_price"><?php esc_html_e( 'Set regular price', 'flexible-minimum-order' ); ?></option>
+						<option value="increase_price"><?php esc_html_e( 'Increase regular price by %', 'flexible-minimum-order' ); ?></option>
+						<option value="decrease_price"><?php esc_html_e( 'Decrease regular price by %', 'flexible-minimum-order' ); ?></option>
 						<option value="set_stock"><?php esc_html_e( 'Set stock', 'flexible-minimum-order' ); ?></option>
-						<option value="add_sale"><?php esc_html_e( 'Add sale (set sale price)', 'flexible-minimum-order' ); ?></option>
-						<option value="remove_sale"><?php esc_html_e( 'Remove sale', 'flexible-minimum-order' ); ?></option>
-						<option value="sale_percent"><?php esc_html_e( 'Sale: X% off', 'flexible-minimum-order' ); ?></option>
 					</select>
 					<input type="text" id="flexmior-bulk-action-value" placeholder="<?php esc_attr_e( 'Value', 'flexible-minimum-order' ); ?>" style="width: 100px; padding: 6px 10px; display: none;">
 					<button type="button" id="flexmior-bulk-apply-action" class="button button-primary" disabled><?php esc_html_e( 'Apply to selected', 'flexible-minimum-order' ); ?></button>
+
+					<span style="flex: 1 1 240px; min-width: 0; font-size:12px; color:#646970;">
+						<?php esc_html_e( 'These change the catalogue price permanently — no sale badge.', 'flexible-minimum-order' ); ?>
+						<?php if ( get_option( 'flexmior_feature_mass_discount_enabled', 0 ) ) : ?>
+							<a href="<?php echo esc_url( admin_url( 'admin.php?page=flexible-minimum-order-mass-discount' ) ); ?>"><?php esc_html_e( 'Running a promotion? Use Mass Discount →', 'flexible-minimum-order' ); ?></a>
+						<?php else : ?>
+							<?php esc_html_e( 'For promotions with a sale badge and dates, enable the Mass Discount feature.', 'flexible-minimum-order' ); ?>
+						<?php endif; ?>
+					</span>
 				</div>
 				
 				<style>
@@ -334,7 +340,7 @@ if ( ! class_exists( 'WooCommerce' ) ) {
 		
 		$('#flexmior-bulk-action-type').on('change', function() {
 			var v = $(this).val();
-			var show = ['set_price','increase_price','decrease_price','set_stock','add_sale','sale_percent'].indexOf(v) >= 0;
+			var show = ['set_price','increase_price','decrease_price','set_stock'].indexOf(v) >= 0;
 			$('#flexmior-bulk-action-value').toggle(show);
 			updateApplyButton();
 		});
@@ -366,7 +372,7 @@ if ( ! class_exists( 'WooCommerce' ) ) {
 			var actionType = $('#flexmior-bulk-action-type').val();
 			var value = $('#flexmior-bulk-action-value').val();
 			if (!ids.length || !actionType) return;
-			if (['set_price','increase_price','decrease_price','set_stock','add_sale','sale_percent'].indexOf(actionType) >= 0 && !value) {
+			if (['set_price','increase_price','decrease_price','set_stock'].indexOf(actionType) >= 0 && !value) {
 				alert('<?php echo esc_js( __( 'Please enter a value.', 'flexible-minimum-order' ) ); ?>');
 				return;
 			}

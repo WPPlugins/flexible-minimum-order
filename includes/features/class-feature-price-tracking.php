@@ -208,7 +208,9 @@ class Flexmior_Feature_Price_Tracking extends Flexmior_Feature {
 				'regular_price' => ( '' !== $regular ) ? (float) $regular : null,
 				'sale_price'    => ( '' !== $sale ) ? (float) $sale : null,
 				'currency'      => function_exists( 'get_woocommerce_currency' ) ? get_woocommerce_currency() : '',
-				'recorded_at'   => current_time( 'mysql' ),
+				// Store UTC so it matches the gmdate()-based window queries in
+				// get_history()/lowest_30d() and strtotime() reads it back as UTC.
+				'recorded_at'   => current_time( 'mysql', true ),
 			),
 			array( '%d', '%f', '%f', '%f', '%s', '%s' )
 		);
@@ -621,7 +623,7 @@ class Flexmior_Feature_Price_Tracking extends Flexmior_Feature {
 		set_transient( $key, 1, 20 );
 
 		$product = wc_get_product( $product_id );
-		if ( ! $product ) {
+		if ( ! $product || ! $this->product_eligible( $product_id ) ) {
 			wp_send_json_error( array( 'message' => __( 'Product not found.', 'flexible-minimum-order' ) ) );
 		}
 
@@ -727,10 +729,14 @@ class Flexmior_Feature_Price_Tracking extends Flexmior_Feature {
 	 * @return void
 	 */
 	public function maybe_unsubscribe() {
+		// Token-based unsubscribe link from an email — the unguessable token is the
+		// credential (a nonce cannot be used: emails outlive the 24h nonce lifetime).
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended
 		if ( empty( $_GET['flexmior_pt_unsub'] ) ) {
 			return;
 		}
 		$token = sanitize_text_field( wp_unslash( $_GET['flexmior_pt_unsub'] ) );
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 		if ( '' === $token ) {
 			return;
 		}

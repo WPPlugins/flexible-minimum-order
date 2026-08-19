@@ -17,6 +17,14 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 	const NONCE_ACTION = 'flexmior_bulk_edit';
 
 	/**
+	 * How many products a single "apply to everything matching the filter" request
+	 * may touch. Each product is a full WC_Product save plus a cache flush, so an
+	 * uncapped run over a large catalogue would exhaust the PHP time limit and leave
+	 * the operation half-applied. The caller is told what is left and can re-run.
+	 */
+	const MAX_BULK_SCOPE = 200;
+
+	/**
 	 * Register AJAX hooks.
 	 */
 	public function register() {
@@ -82,6 +90,21 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 				clean_post_cache( $vid );
 			}
 		}
+	}
+
+	/**
+	 * Round a computed price to the store's configured number of decimals.
+	 *
+	 * Percentage actions produce values like 39.096, which WooCommerce displays
+	 * rounded but stores raw — leaving odd values in the admin and cent-level
+	 * drift between the shown and stored price. Round once, at the source.
+	 *
+	 * @param float $amount Raw computed amount.
+	 * @return float
+	 */
+	protected function round_price( $amount ) {
+		$decimals = function_exists( 'wc_get_price_decimals' ) ? wc_get_price_decimals() : 2;
+		return round( (float) $amount, (int) $decimals );
 	}
 
 	/**
@@ -186,6 +209,67 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 	}
 
 	/**
+	 * Build the WP_Query args that express the product-list filters.
+	 *
+	 * Shared by the product listing and by bulk actions that target "everything
+	 * matching the current filter", so both always resolve the same set.
+	 *
+	 * @param string $search           Search term.
+	 * @param int    $category         Product category term id (0 = any).
+	 * @param string $promotion_filter 'active', 'none' or ''.
+	 * @param string $promotion_id     Specific promotion id.
+	 * @return array WP_Query args without pagination.
+	 */
+	protected function build_product_filter_args( $search, $category, $promotion_filter, $promotion_id ) {
+		$args = array(
+			'post_type'   => 'product',
+			'post_status' => 'publish',
+			'fields'      => 'ids',
+		);
+
+		if ( $search ) {
+			$args['s'] = $search;
+		}
+
+		if ( $category ) {
+			$args['tax_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+				array(
+					'taxonomy' => 'product_cat',
+					'field'    => 'term_id',
+					'terms'    => array( absint( $category ) ),
+				),
+			);
+		}
+
+		if ( $promotion_id ) {
+			$args['meta_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+				array(
+					'key'     => '_flexmior_promotion_id',
+					'value'   => sanitize_text_field( $promotion_id ),
+					'compare' => '=',
+				),
+			);
+		} elseif ( 'active' === $promotion_filter ) {
+			$args['meta_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+				array(
+					'key'     => '_flexmior_bulk_discount_active',
+					'value'   => '1',
+					'compare' => '=',
+				),
+			);
+		} elseif ( 'none' === $promotion_filter ) {
+			$args['meta_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+				array(
+					'key'     => '_flexmior_bulk_discount_active',
+					'compare' => 'NOT EXISTS',
+				),
+			);
+		}
+
+		return $args;
+	}
+
+	/**
 	 * AJAX: Get products for bulk edit.
 	 */
 	public function ajax_get_products() {
@@ -201,52 +285,9 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 
 		// Use WP_Query directly — wc_get_products() does not reliably support
 		// meta_query or post__in when combined with paginate => true.
-		$wp_args = array(
-			'post_type'      => 'product',
-			'post_status'    => 'publish',
-			'posts_per_page' => $per_page,
-			'paged'          => $page,
-			'fields'         => 'ids',
-		);
-
-		if ( $search ) {
-			$wp_args['s'] = $search;
-		}
-
-		if ( $category ) {
-			$wp_args['tax_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
-				array(
-					'taxonomy' => 'product_cat',
-					'field'    => 'term_id',
-					'terms'    => array( absint( $category ) ),
-				),
-			);
-		}
-
-		if ( $promotion_id ) {
-			$wp_args['meta_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-				array(
-					'key'     => '_flexmior_promotion_id',
-					'value'   => sanitize_text_field( $promotion_id ),
-					'compare' => '=',
-				),
-			);
-		} elseif ( 'active' === $promotion_filter ) {
-			$wp_args['meta_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-				array(
-					'key'     => '_flexmior_bulk_discount_active',
-					'value'   => '1',
-					'compare' => '=',
-				),
-			);
-		} elseif ( 'none' === $promotion_filter ) {
-			$wp_args['meta_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-				array(
-					'key'     => '_flexmior_bulk_discount_active',
-					'compare' => 'NOT EXISTS',
-				),
-			);
-		}
+		$wp_args                   = $this->build_product_filter_args( $search, $category, $promotion_filter, $promotion_id );
+		$wp_args['posts_per_page'] = $per_page;
+		$wp_args['paged']          = $page;
 
 		$query    = new WP_Query( $wp_args );
 		$products = array();
@@ -350,6 +391,8 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 		$value            = $this->post_text( 'value' );
 		$promotion_id     = $this->post_text( 'promotion_id' );
 		$promotion_label  = $this->post_text( 'promotion_label' );
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
+		$replace_existing = ! empty( $_POST['replace_existing'] );
 		$date_from        = $this->post_text( 'date_from' );
 		$date_to          = $this->post_text( 'date_to' );
 		// Validate date format YYYY-MM-DD; clear if invalid.
@@ -360,17 +403,73 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 			$date_to = '';
 		}
 
+		// A promotion is identified by its name. The admin screen keeps the last used
+		// promotion in a hidden field, so without this guard typing a new name would
+		// silently rename the previous promotion and absorb its products into it.
+		if ( 'sale_percent' === $action_type && $promotion_id && $promotion_label ) {
+			$known = get_option( 'flexmior_promotions', array() );
+			if ( isset( $known[ $promotion_id ]['label'] )
+				&& sanitize_text_field( $promotion_label ) !== $known[ $promotion_id ]['label'] ) {
+				$promotion_id = '';
+			}
+		}
+
 		// Generate a promotion ID for new promotions created via sale_percent.
 		if ( 'sale_percent' === $action_type && empty( $promotion_id ) ) {
 			$promotion_id = 'promo_' . time() . '_' . wp_rand( 1000, 9999 );
+		}
+
+		// "Apply to everything matching the current filter": the browser only knows
+		// the products on the visible page, so resolve the full set server-side from
+		// the same filters the listing uses. Requires at least one filter, so this can
+		// never silently target the entire catalogue.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
+		if ( ! empty( $_POST['select_all_matching'] ) ) {
+			// Only the restore action may run filter-wide. It is the one action whose
+			// processed products stop matching the filter, so repeated batches always
+			// converge; applying a discount this way would keep re-selecting the same
+			// first batch and never progress past the cap.
+			if ( 'restore_bulk_discount' !== $action_type ) {
+				wp_send_json_error( array( 'message' => __( 'This action cannot be applied filter-wide. Select the products instead.', 'flexible-minimum-order' ) ) );
+			}
+
+			$f_search    = $this->post_text( 'search' );
+			$f_category  = $this->post_int( 'category' );
+			$f_promo_flt = $this->post_text( 'promotion_filter' );
+			$f_promo_id  = $this->post_text( 'filter_promotion_id' );
+
+			if ( ! $f_search && ! $f_category && ! $f_promo_flt && ! $f_promo_id ) {
+				wp_send_json_error( array( 'message' => __( 'Choose a filter first — this would otherwise affect every product.', 'flexible-minimum-order' ) ) );
+			}
+
+			/**
+			 * Filter the per-request cap for filter-wide bulk actions.
+			 *
+			 * @param int $limit Maximum products processed in one request.
+			 */
+			$scope_limit = (int) apply_filters( 'flexmior_bulk_scope_limit', self::MAX_BULK_SCOPE );
+			$scope_limit = max( 1, $scope_limit );
+
+			$scope_args                   = $this->build_product_filter_args( $f_search, $f_category, $f_promo_flt, $f_promo_id );
+			$scope_args['posts_per_page'] = $scope_limit;
+			$scope_query                  = new WP_Query( $scope_args );
+			$product_ids                  = array_map( 'absint', (array) $scope_query->posts );
+			$scope_total                  = (int) $scope_query->found_posts;
+			$scope_remaining              = max( 0, $scope_total - count( $product_ids ) );
+
+			if ( empty( $product_ids ) ) {
+				wp_send_json_error( array( 'message' => __( 'Nothing left to remove — no products match this filter any more.', 'flexible-minimum-order' ) ) );
+			}
 		}
 
 		if ( empty( $product_ids ) || ! $action_type ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid request', 'flexible-minimum-order' ) ) );
 		}
 
-		$updated   = 0;
-		$skipped   = 0;
+		$updated         = 0;
+		$skipped         = 0;
+		$conflicted      = 0;
+		$scope_remaining = isset( $scope_remaining ) ? $scope_remaining : 0;
 		$value_num = floatval( $value );
 
 		foreach ( $product_ids as $pid ) {
@@ -409,7 +508,7 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 							}
 							$curr = (float) $v->get_regular_price();
 							if ( $curr > 0 ) {
-								$v->set_regular_price( $curr * ( 1 + $value_num / 100 ) );
+								$v->set_regular_price( $this->round_price( $curr * ( 1 + $value_num / 100 ) ) );
 								$v->save();
 								$changed = true;
 							}
@@ -420,24 +519,17 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 					} else {
 						$curr = (float) $product->get_regular_price();
 						if ( $curr > 0 ) {
-							$product->set_regular_price( $curr * ( 1 + $value_num / 100 ) );
+							$product->set_regular_price( $this->round_price( $curr * ( 1 + $value_num / 100 ) ) );
 							$changed = true;
 						}
 					}
 					break;
 				case 'decrease_price':
+					// A permanent catalogue price change — deliberately NOT recorded as a
+					// promotion. Promotions (sale price, badge, dates, restore) live in the
+					// Mass Discount module; flagging here would list plain price cuts as
+					// "active promotions".
 					if ( $is_var ) {
-						$will_discount = false;
-						foreach ( $product->get_children() as $vid ) {
-							$v = wc_get_product( $vid );
-							if ( $v && $v->is_type( 'variation' ) && (float) $v->get_regular_price() > 0 ) {
-								$will_discount = true;
-								break;
-							}
-						}
-						if ( $will_discount ) {
-							$this->maybe_backup_prices( $product );
-						}
 						foreach ( $product->get_children() as $vid ) {
 							$v = wc_get_product( $vid );
 							if ( ! $v || ! $v->is_type( 'variation' ) ) {
@@ -445,7 +537,7 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 							}
 							$curr = (float) $v->get_regular_price();
 							if ( $curr > 0 ) {
-								$v->set_regular_price( max( 0, $curr * ( 1 - $value_num / 100 ) ) );
+								$v->set_regular_price( $this->round_price( max( 0, $curr * ( 1 - $value_num / 100 ) ) ) );
 								$v->save();
 								$changed = true;
 							}
@@ -456,8 +548,7 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 					} else {
 						$curr = (float) $product->get_regular_price();
 						if ( $curr > 0 ) {
-							$this->maybe_backup_prices( $product );
-							$product->set_regular_price( max( 0, $curr * ( 1 - $value_num / 100 ) ) );
+							$product->set_regular_price( $this->round_price( max( 0, $curr * ( 1 - $value_num / 100 ) ) ) );
 							$changed = true;
 						}
 					}
@@ -508,6 +599,8 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 							$v = wc_get_product( $vid );
 							if ( $v && $v->is_type( 'variation' ) ) {
 								$v->set_sale_price( '' );
+								$v->set_date_on_sale_from( null );
+								$v->set_date_on_sale_to( null );
 								$v->save();
 								$changed = true;
 							}
@@ -517,10 +610,33 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 						}
 					} else {
 						$product->set_sale_price( '' );
+						$product->set_date_on_sale_from( null );
+						$product->set_date_on_sale_to( null );
 						$changed = true;
+					}
+					// The product is no longer on sale, so it must not stay listed as an
+					// active promotion (the stale flag also left Restore able to revert
+					// prices the admin had already cleared).
+					if ( $changed ) {
+						$pid_clear = $product->get_id();
+						delete_post_meta( $pid_clear, '_flexmior_bulk_discount_active' );
+						delete_post_meta( $pid_clear, '_flexmior_bulk_price_backup_regular' );
+						delete_post_meta( $pid_clear, '_flexmior_bulk_price_backup_sale' );
+						delete_post_meta( $pid_clear, '_flexmior_bulk_variation_backups' );
+						delete_post_meta( $pid_clear, '_flexmior_promotion_id' );
 					}
 					break;
 				case 'sale_percent':
+					// A product belongs to exactly one promotion. Applying a second one
+					// would silently move it — replacing the intended discount (e.g. 10%
+					// quietly becoming 5%) and shrinking the first promotion without any
+					// notice. Skip such products unless the admin explicitly opts in.
+					$existing_promo = (string) get_post_meta( $pid, '_flexmior_promotion_id', true );
+					if ( ! $replace_existing && '' !== $existing_promo && $existing_promo !== (string) $promotion_id ) {
+						++$conflicted;
+						continue 2;
+					}
+
 					if ( $is_var ) {
 						$will_discount = false;
 						foreach ( $product->get_children() as $vid ) {
@@ -541,7 +657,7 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 							$curr = (float) $v->get_regular_price();
 							if ( $curr > 0 ) {
 								$sale = $curr * ( 1 - $value_num / 100 );
-								$v->set_sale_price( max( 0, $sale ) );
+								$v->set_sale_price( $this->round_price( max( 0, $sale ) ) );
 								$v->set_date_on_sale_from( $date_from ? $date_from . ' 00:00:00' : null );
 								$v->set_date_on_sale_to( $date_to ? $date_to . ' 23:59:59' : null );
 								$v->save();
@@ -556,7 +672,7 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 						if ( $curr > 0 ) {
 							$this->maybe_backup_prices( $product );
 							$sale = $curr * ( 1 - $value_num / 100 );
-							$product->set_sale_price( max( 0, $sale ) );
+							$product->set_sale_price( $this->round_price( max( 0, $sale ) ) );
 							$product->set_date_on_sale_from( $date_from ? $date_from . ' 00:00:00' : null );
 							$product->set_date_on_sale_to( $date_to ? $date_to . ' 23:59:59' : null );
 							$changed = true;
@@ -616,9 +732,31 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 				__( '%d product(s) updated.', 'flexible-minimum-order' ),
 				$updated
 			);
+			if ( $conflicted > 0 ) {
+				$msg .= ' ' . sprintf(
+					/* translators: %d: number of products already in another promotion */
+					__( '%d skipped — already in another promotion. Tick "Replace existing promotions" to move them.', 'flexible-minimum-order' ),
+					$conflicted
+				);
+			}
 		}
 
-		wp_send_json_success( array( 'message' => $msg, 'promotion_id' => $promotion_id ) );
+		if ( $scope_remaining > 0 ) {
+			$msg .= ' ' . sprintf(
+				/* translators: %d: number of products not processed yet */
+				__( '%d more still match — press the button again to continue.', 'flexible-minimum-order' ),
+				$scope_remaining
+			);
+		}
+
+		wp_send_json_success(
+			array(
+				'message'      => $msg,
+				'promotion_id' => $promotion_id,
+				'conflicted'   => $conflicted,
+				'remaining'    => $scope_remaining,
+			)
+		);
 	}
 
 	/**
@@ -723,7 +861,7 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 		$field      = $this->post_text( 'field' );
 
 		$value = '';
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce verified by verify_request() at the top of this method.
 		if ( isset( $_POST['value'] ) ) {
 			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Array is sanitized element-wise in the branch below.
 			$raw_value = wp_unslash( $_POST['value'] );
@@ -732,6 +870,7 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 			} else {
 				$value = sanitize_text_field( $raw_value );
 			}
+			// phpcs:enable WordPress.Security.NonceVerification.Missing
 		}
 
 		if ( ! $product_id || ! in_array( $field, array( 'price', 'sale_price', 'stock', 'categories', 'sku', 'name', 'slug' ), true ) ) {

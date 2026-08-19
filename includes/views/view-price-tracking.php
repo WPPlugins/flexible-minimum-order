@@ -29,7 +29,12 @@ if ( isset( $_POST['flexmior_save_pt'] ) ) {
 
 		update_option( 'flexmior_pt_show_tab', isset( $_POST['flexmior_pt_show_tab'] ) ? 1 : 0 );
 		update_option( 'flexmior_pt_omnibus', isset( $_POST['flexmior_pt_omnibus'] ) ? 1 : 0 );
-		update_option( 'flexmior_pt_notify', isset( $_POST['flexmior_pt_notify'] ) ? 1 : 0 );
+		$pt_notify = isset( $_POST['flexmior_pt_notify'] ) ? 1 : 0;
+		update_option( 'flexmior_pt_notify', $pt_notify );
+		// Stop the daily notification cron when alerts are turned off.
+		if ( ! $pt_notify ) {
+			wp_clear_scheduled_hook( 'flexmior_price_tracking_cron' );
+		}
 
 		update_option( 'flexmior_pt_tab_title', sanitize_text_field( wp_unslash( $_POST['flexmior_pt_tab_title'] ?? '' ) ) );
 		update_option( 'flexmior_pt_omnibus_text', sanitize_text_field( wp_unslash( $_POST['flexmior_pt_omnibus_text'] ?? '' ) ) );

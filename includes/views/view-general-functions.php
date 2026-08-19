@@ -62,6 +62,10 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 		if ( $price_tracking_enabled && class_exists( 'Flexmior_Feature_Price_Tracking' ) ) {
 			Flexmior_Feature_Price_Tracking::install_tables();
 		}
+		// Stop the daily notification cron when the feature is turned off.
+		if ( ! $price_tracking_enabled ) {
+			wp_clear_scheduled_hook( 'flexmior_price_tracking_cron' );
+		}
 
 		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Settings saved successfully! Please refresh the page to see the updated menu.', 'flexible-minimum-order' ) . '</p></div>';
 

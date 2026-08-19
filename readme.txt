@@ -5,11 +5,11 @@ Tags: woocommerce, minimum order, bulk edit, redirect, woocommerce checkout
 Requires at least: 6.1
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.8.0
+Stable tag: 1.8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-All-in-one WooCommerce toolkit: minimum orders, auto-add, bulk edit, redirects, BGN↔EUR, size charts, quick orders, checkout fields and more.
+All-in-one WooCommerce toolkit: minimum orders, bulk edit, promotions, price history, multi-currency, redirects, size charts, checkout fields.
 
 == Description ==
 
@@ -32,8 +32,8 @@ Manage 301, 302, and 410 redirects directly from the WordPress admin — no `.ht
 = 📝 Checkout Field Editor =
 Add custom fields to the WooCommerce checkout form (text, number, checkbox, select, textarea). Show or hide default WooCommerce fields. Drag-and-drop reordering. Custom field data is saved to the order and displayed in the admin order view and transactional emails.
 
-= 💱 BGN ↔ EUR Dual Currency =
-Display the secondary currency equivalent next to every price in your store — product listings, variable product ranges, cart, mini-cart, order totals, My Account, and emails. Works in both directions: BGN stores show EUR, EUR stores show лв. Uses the official fixed ECB conversion rate (1 EUR = 1.95583 лв.) which is set by EU law and cannot be changed. Configurable display format (brackets or slash) and position.
+= 💱 Secondary Currency =
+Display one or more secondary currencies next to every price in your store — product listings, variable product ranges, cart, mini-cart, order totals, My Account, and emails. Works with any store currency: add the currencies you want (for example EUR and USD side by side) and set your own conversion rate for each. The BGN ↔ EUR pair is locked to the official fixed rate (1 EUR = 1.95583 лв.), which is set by EU law and cannot be changed. Configurable display format (brackets or slash) and position.
 
 = 📊 Price Variation Display =
 Show all product variation prices in a structured table or visual layout directly on the product page — no more clicking through dropdowns. Choose from five display templates: Table, Cards, Badges, Pills, or Checkbox. Fully customisable colours, sizes, and highlight options.
@@ -48,7 +48,10 @@ Automatically hide specific shipping methods when certain products are in the ca
 Automatically converts Cyrillic characters in product, category, and post slugs to Latin on save — essential for SEO on Bulgarian-language stores. Also includes a manual transliteration tool for converting any text.
 
 = 🛍️ Bulk Edit Products =
-Edit prices and stock levels across your entire catalogue from a single table view. Apply mass discounts (percentage off, fixed reduction, or set price) to selected products at once. Original prices are backed up automatically — restore them with one click. Full support for variable products and product variations.
+Edit prices and stock levels across your entire catalogue from a single table view. Change names, slugs and SKUs inline, and apply permanent price or stock changes to selected products at once. Full support for variable products and product variations. (Promotions with a sale badge, dates and one-click restore live in the Mass Discount screen.)
+
+= 🏷️ Mass Discount =
+Run named promotions: pick the products, set a percentage and an optional start and end date, and the discount is applied as a real WooCommerce sale price. The promotions panel lists every campaign with a live product count — click one to filter and manage its products. Original prices are backed up automatically, so a promotion (or a whole category) can be removed and the original prices restored in one click. A product can only be in one promotion at a time, so an existing discount is never silently replaced.
 
 = 📉 Price Tracking =
 Record every price change and show the history on the product page — as a tab and via the `[flexmior_price_history]` shortcode — with a clean inline chart and current/lowest/highest/average stats. Displays an EU **Omnibus** "lowest price in the last 30 days" badge on sale items (legally required in the EU), and lets customers subscribe to a **price-drop email alert** with a professionally designed notification. Target all products, categories, or specific products.
@@ -104,6 +107,19 @@ Visit [wpsupporting.com/support](https://wpsupporting.com/support) to open a sup
 4. BGN ↔ EUR Dual Currency – configure where the secondary currency is displayed (product prices, cart, order totals, mini-cart, emails) and choose the display format (brackets or slash) with live preview. Uses the official fixed ECB rate (1 EUR = 1.95583 лв.).
 
 == Changelog ==
+
+= 1.8.1 =
+* **Fix – Admin screens ran 40px off the right edge of the window:** The plugin's admin wrapper applied `box-sizing: border-box` to its children but not to itself, so its own side padding was added on top of `width: 100%`. Every ShopBoost screen overflowed horizontally, clipping content against the right edge. Affected all admin pages; fixed in one place.
+* **Change – Promotions now live only in Mass Discount:** "Sale: X% off", "Add sale" and "Remove sale" have been removed from Bulk Edit's bulk actions, which now covers permanent catalogue changes only (set / increase / decrease the regular price, set stock). Bulk Edit no longer marks a plain price cut as an "active promotion". Promotional actions moved to Mass Discount, which gained **Sale price tools** for setting one fixed sale price across the selection or clearing sale prices. This removes the trap where "Decrease price by %" (a silent price change, no sale badge) sat next to "Sale: X% off" (a real promotion) in the same dropdown.
+* **Fix – Creating a promotion could overwrite the previous one:** The apply panel kept the last used promotion in a hidden field, so entering a new promotion name silently reused that promotion — renaming it, changing its percentage, and absorbing its products. A promotion is now identified by its name, so a different name always creates a separate promotion.
+* **New – Protection against a product landing in two promotions:** Applying a promotion now skips products that already belong to a different one and reports how many were skipped, so an intended 10% discount can no longer be quietly replaced by a later 5% one. A "Replace existing promotions" checkbox opts in to moving them; the original pre-promotion price is preserved either way, so Restore always returns the genuine price.
+* **New – Remove a whole promotion or category in one click:** A "Remove whole set" button restores original prices for every product matching the current filter, instead of requiring each product to be ticked page by page. The button, its hint and its confirmation name the exact scope (a promotion, a category, or every discounted product). Work is processed in batches of 200 per request, reporting how many remain, so large catalogues cannot hit a PHP timeout mid-operation.
+* **Fix – Percentage actions stored unrounded prices:** Applying a percentage produced values such as 39.096, which WooCommerce displayed rounded but stored raw, causing cent-level drift between the shown and stored price. Results are now rounded to the store's decimal setting.
+* **Fix – "Remove sale" left stale promotion data:** Clearing a sale price kept the product flagged as having an active promotion, so it stayed listed as promoted and Restore could revert prices the admin had already cleared. All promotion data and sale dates are now cleared with it.
+* **Fix – Price Tracking recorded timestamps in the site timezone** while the 30/90/365-day windows were calculated in UTC, shifting the window — including the legally significant Omnibus 30-day period — by the store's UTC offset. History is now recorded in UTC.
+* **Fix – Price Tracking currency symbol in emails and the Omnibus badge:** `wc_price()` returns an entity-encoded symbol, so the Bulgarian "лв." appeared as `&#1083;&#1074;.` in the price-drop email subject and in the badge. Both now decode it.
+* **Fix – Price-drop notification cron was never unscheduled** when the feature or its alerts were switched off, or when the plugin was deactivated.
+* **Fix – Price-drop subscriptions accepted any product**, even ones the feature was not configured to display on.
 
 = 1.8.0 =
 * **New Feature – Price Tracking:** Records every price change and shows the history on the product page as a "Price history" tab and via the `[flexmior_price_history]` shortcode. Includes an inline SVG chart, current/lowest/highest/average stat tiles, and a 30/90/365-day range switch. No external chart libraries — fully self-contained.
@@ -316,6 +332,9 @@ Visit [wpsupporting.com/support](https://wpsupporting.com/support) to open a sup
 * Modern admin interface
 
 == Upgrade Notice ==
+
+= 1.8.1 =
+Fixes admin screens overflowing past the right edge of the window. Promotions now live only in Mass Discount (Bulk Edit keeps permanent price/stock changes), with protection against a product ending up in two promotions and a one-click way to remove a whole promotion or category. Also fixes unrounded percentage prices and several Price Tracking issues. All existing settings are preserved.
 
 = 1.8.0 =
 New Price Tracking feature: price-history chart (tab + shortcode), EU Omnibus 30-day lowest-price badge, and price-drop email alerts for customers. All existing settings are preserved.
