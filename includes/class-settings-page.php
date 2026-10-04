@@ -283,6 +283,39 @@ class FLEXMIOR_Settings_Page {
 			);
 		}
 
+		if ( $this->is_feature_enabled( 'advent_calendar' ) ) {
+			add_submenu_page(
+				'flexible-minimum-order-settings',
+				esc_html__( 'Advent Calendar', 'flexible-minimum-order' ),
+				esc_html__( 'Advent Calendar', 'flexible-minimum-order' ),
+				'manage_options',
+				'flexible-minimum-order-advent-calendar',
+				array( $this, 'advent_calendar_page_html' )
+			);
+		}
+
+		if ( $this->is_feature_enabled( 'email_capture' ) ) {
+			add_submenu_page(
+				'flexible-minimum-order-settings',
+				esc_html__( 'Email Capture', 'flexible-minimum-order' ),
+				esc_html__( 'Email Capture', 'flexible-minimum-order' ),
+				'manage_options',
+				'flexible-minimum-order-email-capture',
+				array( $this, 'email_capture_page_html' )
+			);
+		}
+
+		if ( $this->is_feature_enabled( 'perf_monitor' ) ) {
+			add_submenu_page(
+				'flexible-minimum-order-settings',
+				esc_html__( 'Health & Load', 'flexible-minimum-order' ),
+				esc_html__( 'Health & Load', 'flexible-minimum-order' ),
+				'manage_options',
+				'flexible-minimum-order-health',
+				array( $this, 'health_page_html' )
+			);
+		}
+
 		// Добавяме подменю "About" (винаги видимо)
 		add_submenu_page(
 			'flexible-minimum-order-settings',
@@ -404,6 +437,14 @@ class FLEXMIOR_Settings_Page {
 				return (bool) get_option( 'flexmior_feature_bogo_enabled', 0 );
 			case 'price_tracking':
 				return (bool) get_option( 'flexmior_feature_price_tracking_enabled', 0 );
+			case 'advent_calendar':
+				// Locked / "Coming soon" — keep the submenu hidden regardless of any
+				// stored option. Restore the get_option() check to release it.
+				return false;
+			case 'email_capture':
+				return (bool) get_option( 'flexmior_feature_email_capture_enabled', 0 );
+			case 'perf_monitor':
+				return (bool) get_option( 'flexmior_feature_perf_monitor_enabled', 0 );
 			default:
 				return false;
 		}
@@ -662,6 +703,39 @@ class FLEXMIOR_Settings_Page {
 	 */
 	public function price_tracking_page_html() {
 		require FLEXMIOR_PLUGIN_DIR . 'includes/views/view-price-tracking.php';
+	}
+
+	/**
+	 * Advent Calendar page
+	 */
+	public function advent_calendar_page_html() {
+		// The door rows use the media library picker.
+		wp_enqueue_media();
+		// WooCommerce's select2-based product search (it localises its own nonce).
+		wp_enqueue_script( 'wc-enhanced-select' );
+		wp_enqueue_style( 'woocommerce_admin_styles' );
+		require FLEXMIOR_PLUGIN_DIR . 'includes/views/view-advent-calendar.php';
+	}
+
+	/**
+	 * Email Capture page
+	 */
+	public function health_page_html() {
+		wp_enqueue_script( 'flexmior-perf', FLEXMIOR_PLUGIN_URL . 'assets/perf-monitor.js', array( 'jquery' ), FLEXMIOR_VERSION, true );
+		wp_enqueue_style( 'flexmior-perf', FLEXMIOR_PLUGIN_URL . 'assets/perf-monitor.css', array(), FLEXMIOR_VERSION );
+		wp_localize_script(
+			'flexmior-perf',
+			'flexmiorPerf',
+			array(
+				'ajax'  => admin_url( 'admin-ajax.php' ),
+				'nonce' => wp_create_nonce( 'flexmior_perf' ),
+			)
+		);
+		require FLEXMIOR_PLUGIN_DIR . 'includes/views/view-perf-monitor.php';
+	}
+
+	public function email_capture_page_html() {
+		require FLEXMIOR_PLUGIN_DIR . 'includes/views/view-email-capture.php';
 	}
 
 	/**

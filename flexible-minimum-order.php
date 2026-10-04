@@ -14,13 +14,13 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Plugin Name: ShopBoost – WooCommerce Toolkit
  * Plugin URI: https://wpsupporting.com/plugins/flexible-minimum-order/
  * Description: Powerful WooCommerce toolkit with minimum order amounts, category-based rules, auto-add products, and direct checkout links. Increase your average order value with modern admin interface and full HPOS compatibility.
- * Version: 1.8.1
+ * Version: 1.8.5
  * Author: wpsupporting
  * Author URI: https://wpsupporting.com
  * Text Domain: flexible-minimum-order
  * Domain Path: /languages
  * Requires at least: 6.1
- * Tested up to: 7.0
+ * Tested up to: 7.1
  * Requires PHP: 7.4
  * WC requires at least: 5.0
  * WC tested up to: 8.5
@@ -60,7 +60,7 @@ define( 'FLEXIBLE_MINIMUM_ORDER_LOADED', true );
 
 // Дефинираме константи.
 // Важно: тази версия се използва за cache-busting на CSS/JS (admin.js/admin.css)
-define( 'FLEXMIOR_VERSION', '1.8.1' );
+define( 'FLEXMIOR_VERSION', '1.8.5' );
 define( 'FLEXMIOR_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FLEXMIOR_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
@@ -180,6 +180,23 @@ class FLEXMIOR_Plugin {
 		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-auto-add-product.php';
 		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-bogo.php';
 		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-price-tracking.php';
+		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-advent-calendar.php';
+
+		// Email marketing providers + the capture feature that uses them.
+		require_once FLEXMIOR_PLUGIN_DIR . 'includes/email/abstract-class-flexmior-email-provider.php';
+		require_once FLEXMIOR_PLUGIN_DIR . 'includes/email/class-flexmior-email-mailchimp.php';
+		require_once FLEXMIOR_PLUGIN_DIR . 'includes/email/class-flexmior-email-brevo.php';
+		require_once FLEXMIOR_PLUGIN_DIR . 'includes/email/class-flexmior-email-mailerlite.php';
+		require_once FLEXMIOR_PLUGIN_DIR . 'includes/email/class-flexmior-email-klaviyo.php';
+		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-email-capture.php';
+
+		// Health & Load Guard (performance monitor + overload protection).
+		require_once FLEXMIOR_PLUGIN_DIR . 'includes/perf/class-flexmior-perf-store.php';
+		require_once FLEXMIOR_PLUGIN_DIR . 'includes/perf/class-flexmior-perf-advisor.php';
+		require_once FLEXMIOR_PLUGIN_DIR . 'includes/perf/class-flexmior-perf-killswitch.php';
+		require_once FLEXMIOR_PLUGIN_DIR . 'includes/perf/class-flexmior-perf-guard.php';
+		require_once FLEXMIOR_PLUGIN_DIR . 'includes/perf/class-flexmior-perf-recorder.php';
+		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-perf-monitor.php';
 
 		// Theme integrations.
 		require_once FLEXMIOR_PLUGIN_DIR . 'integrations/class-integration-manager.php';
@@ -307,6 +324,9 @@ class FLEXMIOR_Plugin {
 			'Flexmior_Feature_Auto_Add_Product',
 			'Flexmior_Feature_Bogo',
 			'Flexmior_Feature_Price_Tracking',
+			'Flexmior_Feature_Advent_Calendar',
+			'Flexmior_Feature_Email_Capture',
+			'Flexmior_Feature_Perf_Monitor',
 		);
 	}
 
@@ -1658,6 +1678,15 @@ function flexmior_activate() {
 		require_once $pt_file;
 		if ( class_exists( 'Flexmior_Feature_Price_Tracking' ) ) {
 			Flexmior_Feature_Price_Tracking::install_tables();
+		}
+	}
+
+	// Health & Load Guard tables.
+	$perf_file = FLEXMIOR_PLUGIN_DIR . 'includes/perf/class-flexmior-perf-store.php';
+	if ( file_exists( $perf_file ) ) {
+		require_once $perf_file;
+		if ( class_exists( 'Flexmior_Perf_Store' ) ) {
+			Flexmior_Perf_Store::install();
 		}
 	}
 }

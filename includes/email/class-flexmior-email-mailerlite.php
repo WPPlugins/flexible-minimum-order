@@ -1,0 +1,88 @@
+<?php
+/**
+ * MailerLite provider.
+ *
+ * @package Flexible_Minimum_Order
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * MailerLite subscribers API.
+ */
+class Flexmior_Email_Mailerlite extends Flexmior_Email_Provider {
+
+	/**
+	 * Provider id.
+	 *
+	 * @return string
+	 */
+	public function id() {
+		return 'mailerlite';
+	}
+
+	/**
+	 * Provider label.
+	 *
+	 * @return string
+	 */
+	public function label() {
+		return 'MailerLite';
+	}
+
+	/**
+	 * Credential fields.
+	 *
+	 * @return array
+	 */
+	public function fields() {
+		return array(
+			'api_key'  => array(
+				'label' => __( 'API key', 'flexible-minimum-order' ),
+				'help'  => __( 'MailerLite → Integrations → MailerLite API.', 'flexible-minimum-order' ),
+			),
+			'group_id' => array(
+				'label' => __( 'Group ID', 'flexible-minimum-order' ),
+				'help'  => __( 'Subscribers → Groups. The id appears in the group URL.', 'flexible-minimum-order' ),
+			),
+		);
+	}
+
+	/**
+	 * Create or update a subscriber.
+	 *
+	 * @param string $email Email address.
+	 * @param array  $args  Extra data.
+	 * @return array
+	 */
+	public function subscribe( $email, $args = array() ) {
+		$name = isset( $args['name'] ) ? trim( (string) $args['name'] ) : '';
+
+		$body = array(
+			'email'  => $email,
+			'groups' => array( $this->setting( 'group_id' ) ),
+		);
+		if ( '' !== $name ) {
+			$body['fields'] = array( 'name' => $name );
+		}
+
+		$res = $this->request(
+			'https://connect.mailerlite.com/api/subscribers',
+			array( 'Authorization' => 'Bearer ' . $this->setting( 'api_key' ) ),
+			$body
+		);
+
+		if ( $res['ok'] ) {
+			return $this->ok();
+		}
+		if ( 0 === $res['code'] ) {
+			return $this->fail( $res['message'] );
+		}
+
+		$msg = isset( $res['data']['message'] ) ? $res['data']['message'] : '';
+		/* translators: 1: HTTP status code, 2: message from the service */
+		return $this->fail( sprintf( __( 'MailerLite returned %1$d: %2$s', 'flexible-minimum-order' ), $res['code'], $msg ) );
+	}
+}

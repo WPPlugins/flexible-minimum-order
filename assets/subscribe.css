@@ -1,0 +1,51 @@
+/* Email signup form. */
+.fmo-sub {
+	--fmo-sub-accent: #2271b1;
+	max-width: 520px;
+	margin: 0 auto;
+	padding: 20px;
+	border: 1px solid #e5e7eb;
+	border-radius: 12px;
+	background: #fff;
+}
+.fmo-sub-title { margin: 0 0 6px; font-size: 20px; }
+.fmo-sub-text { margin: 0 0 14px; color: #4b5563; font-size: 14px; line-height: 1.6; }
+
+.fmo-sub-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.fmo-sub-row input {
+	flex: 1;
+	min-width: 160px;
+	border: 1px solid #d1d5db;
+	border-radius: 8px;
+	padding: 10px 12px;
+	font-size: 14px;
+}
+.fmo-sub-btn {
+	background: var(--fmo-sub-accent);
+	color: #fff;
+	border: 0;
+	border-radius: 8px;
+	padding: 10px 22px;
+	font-size: 14px;
+	font-weight: 600;
+	cursor: pointer;
+	white-space: nowrap;
+}
+.fmo-sub-btn[disabled] { opacity: .6; cursor: default; }
+
+.fmo-sub-consent {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	margin-top: 12px;
+	font-size: 12px;
+	color: #6b7280;
+	line-height: 1.5;
+}
+.fmo-sub-consent input { margin-top: 2px; flex-shrink: 0; }
+
+.fmo-sub-msg { margin: 10px 0 0; font-size: 13px; min-height: 1em; }
+.fmo-sub-msg.ok { color: #15803d; }
+.fmo-sub-msg.err { color: #b91c1c; }
+.fmo-sub.is-done .fmo-sub-row,
+.fmo-sub.is-done .fmo-sub-consent { display: none; }

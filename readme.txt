@@ -3,9 +3,9 @@ Contributors: wpsupporting
 Donate link: https://paypal.me/gdimitrovbg
 Tags: woocommerce, minimum order, bulk edit, redirect, woocommerce checkout
 Requires at least: 6.1
-Tested up to: 7.0
+Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.8.1
+Stable tag: 1.8.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -107,6 +107,13 @@ Visit [wpsupporting.com/support](https://wpsupporting.com/support) to open a sup
 4. BGN ↔ EUR Dual Currency – configure where the secondary currency is displayed (product prices, cart, order totals, mini-cart, emails) and choose the display format (brackets or slash) with live preview. Uses the official fixed ECB rate (1 EUR = 1.95583 лв.).
 
 == Changelog ==
+
+= 1.8.5 =
+* **New – Health & Load Guard:** A built-in server-load monitor. See what every request costs — time, peak memory, database queries and external calls — and, where it can be measured safely, which plugin is responsible. A live indicator sits in the toolbar and a full dashboard covers the last 24 hours. Set thresholds and get warned before a slow-down becomes a "503 – maximum processes reached" outage; optionally let a sustained, non-protected culprit be disabled and quarantined automatically, with a recovery must-use plugin that keeps a crashing plugin from loading on the next request. Includes a tracked checklist of performance recommendations, several checked live (object cache, PHP version, OPcache, autoloaded options, the Action Scheduler backlog, and more).
+* **New – Email Capture:** Collect email addresses from the `[flexmior_subscribe]` form, price-drop alerts and Quick Order, and forward them to Mailchimp, Brevo, MailerLite or Klaviyo. Every address is stored locally first and synced on a schedule, so a slow or failing provider never delays the customer and nothing is lost during an outage. Each source has its own opt-in.
+* **Change – Advent Calendar is marked "Coming soon"** while it is being finished; it registers nothing and is not yet available.
+* **Fix – Signup form source toggle had no effect:** turning off the "Signup form" source now actually stops the form from collecting, and the form is hidden while that source is off.
+* **Code quality – WordPress Plugin Check pass:** added `translators:` comments to internationalised strings with placeholders, replaced `unlink()` with `wp_delete_file()`, tightened output escaping, ordered multi-placeholder strings, refreshed the "Tested up to" header, and cleaned up bundled file names.
 
 = 1.8.1 =
 * **Fix – Admin screens ran 40px off the right edge of the window:** The plugin's admin wrapper applied `box-sizing: border-box` to its children but not to itself, so its own side padding was added on top of `width: 100%`. Every ShopBoost screen overflowed horizontally, clipping content against the right edge. Affected all admin pages; fixed in one place.

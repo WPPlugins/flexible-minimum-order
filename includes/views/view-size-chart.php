@@ -417,7 +417,7 @@ if ( $current_chart && ! empty( $current_chart->product_ids ) ) {
 									$border_r   = ( $seg_value !== $last_key ) ? ' border-right: 1px solid #d1d5db;' : '';
 									?>
 									<label id="fmo-sc-type-label-<?php echo esc_attr( $seg_value ); ?>"
-										style="flex: 1; text-align: center; padding: 10px 8px; cursor: pointer; font-size: 13px; font-weight: 500; transition: background 0.15s, color 0.15s;<?php echo $border_r; ?> background: <?php echo $is_active ? '#2271b1' : '#fff'; ?>; color: <?php echo $is_active ? '#fff' : '#374151'; ?>;">
+										style="flex: 1; text-align: center; padding: 10px 8px; cursor: pointer; font-size: 13px; font-weight: 500; transition: background 0.15s, color 0.15s;<?php echo esc_attr( $border_r ); ?> background: <?php echo $is_active ? '#2271b1' : '#fff'; ?>; color: <?php echo $is_active ? '#fff' : '#374151'; ?>;">
 										<input type="radio" name="flexmior_size_chart_assignment_type"
 											value="<?php echo esc_attr( $seg_value ); ?>"
 											id="fmo-sc-type-<?php echo esc_attr( $seg_value ); ?>"

@@ -648,6 +648,10 @@ class Flexmior_Feature_Price_Tracking extends Flexmior_Feature {
 		);
 		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
+		if ( class_exists( 'Flexmior_Feature_Email_Capture' ) ) {
+			Flexmior_Feature_Email_Capture::collect( $email, array( 'source' => 'price_alert' ) );
+		}
+
 		wp_send_json_success( array( 'message' => __( 'Done! We will email you when the price drops.', 'flexible-minimum-order' ) ) );
 	}
 

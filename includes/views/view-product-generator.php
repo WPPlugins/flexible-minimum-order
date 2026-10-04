@@ -212,11 +212,11 @@ if ( isset( $_POST['flexmior_generate_products'] ) ) {
 								if ( $images_count > 0 ) {
 									printf(
 										/* translators: %d: Number of local product images found. */
-										esc_html__( 'Found %d images in assets/product-images/ folder. These will be used randomly. If no images found, placeholder.com will be used.', 'flexible-minimum-order' ),
+										esc_html__( 'Found %d images in the assets/product-images/ folder. These will be used randomly. If none are found, a generic placeholder image is used instead.', 'flexible-minimum-order' ),
 										absint( $images_count )
 									);
 								} else {
-									echo esc_html__( 'No images found in assets/product-images/ folder. Placeholder.com will be used. To use your own images, upload them to: wp-content/plugins/flexible-minimum-order/assets/product-images/', 'flexible-minimum-order' );
+									echo esc_html__( 'No images found in the assets/product-images/ folder, so a generic placeholder image is used instead. To use your own, upload them to: wp-content/plugins/flexible-minimum-order/assets/product-images/', 'flexible-minimum-order' );
 								}
 								?>
 							</p>

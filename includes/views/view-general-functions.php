@@ -37,6 +37,8 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 		$bgn_eur_enabled                   = isset( $_POST['flexmior_feature_bgn_eur_enabled'] ) && $_POST['flexmior_feature_bgn_eur_enabled'] === '1' ? 1 : 0;
 		$bogo_enabled                      = isset( $_POST['flexmior_feature_bogo_enabled'] ) && $_POST['flexmior_feature_bogo_enabled'] === '1' ? 1 : 0;
 		$price_tracking_enabled            = isset( $_POST['flexmior_feature_price_tracking_enabled'] ) && $_POST['flexmior_feature_price_tracking_enabled'] === '1' ? 1 : 0;
+		$email_capture_enabled             = isset( $_POST['flexmior_feature_email_capture_enabled'] ) && $_POST['flexmior_feature_email_capture_enabled'] === '1' ? 1 : 0;
+		$perf_monitor_enabled              = isset( $_POST['flexmior_feature_perf_monitor_enabled'] ) && $_POST['flexmior_feature_perf_monitor_enabled'] === '1' ? 1 : 0;
 
 		update_option( 'flexmior_feature_minimum_order_enabled', $minimum_order_enabled );
 		update_option( 'flexmior_feature_product_links_enabled', $product_links_enabled );
@@ -58,6 +60,14 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 		update_option( 'flexmior_feature_bgn_eur_enabled', $bgn_eur_enabled );
 		update_option( 'flexmior_feature_bogo_enabled', $bogo_enabled );
 		update_option( 'flexmior_feature_price_tracking_enabled', $price_tracking_enabled );
+		update_option( 'flexmior_feature_email_capture_enabled', $email_capture_enabled );
+		// Create the subscribers table the first time the feature is switched on.
+		if ( $email_capture_enabled && class_exists( 'Flexmior_Feature_Email_Capture' ) ) {
+			Flexmior_Feature_Email_Capture::install_table();
+		}
+		if ( ! $email_capture_enabled ) {
+			wp_clear_scheduled_hook( 'flexmior_email_sync' );
+		}
 		// Lazily create the Price Tracking tables when the feature is first enabled.
 		if ( $price_tracking_enabled && class_exists( 'Flexmior_Feature_Price_Tracking' ) ) {
 			Flexmior_Feature_Price_Tracking::install_tables();
@@ -65,6 +75,16 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 		// Stop the daily notification cron when the feature is turned off.
 		if ( ! $price_tracking_enabled ) {
 			wp_clear_scheduled_hook( 'flexmior_price_tracking_cron' );
+		}
+
+		update_option( 'flexmior_feature_perf_monitor_enabled', $perf_monitor_enabled );
+		// Create the monitoring tables the first time Health & Load is switched on.
+		if ( $perf_monitor_enabled && class_exists( 'Flexmior_Perf_Store' ) ) {
+			Flexmior_Perf_Store::install();
+		}
+		// Stop the daily cleanup cron when the feature is turned off.
+		if ( ! $perf_monitor_enabled ) {
+			wp_clear_scheduled_hook( 'flexmior_perf_prune' );
 		}
 
 		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Settings saved successfully! Please refresh the page to see the updated menu.', 'flexible-minimum-order' ) . '</p></div>';
@@ -91,6 +111,8 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 	$bgn_eur_enabled                   = get_option( 'flexmior_feature_bgn_eur_enabled', 0 );
 	$bogo_enabled                      = get_option( 'flexmior_feature_bogo_enabled', 0 );
 	$price_tracking_enabled            = get_option( 'flexmior_feature_price_tracking_enabled', 0 );
+	$email_capture_enabled             = get_option( 'flexmior_feature_email_capture_enabled', 0 );
+	$perf_monitor_enabled              = get_option( 'flexmior_feature_perf_monitor_enabled', 0 );
 ?>
 	<style>
 	.fmo-feature-grid {
@@ -655,14 +677,12 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 							</div>
 						</div>
 
-						<!-- Coming Soon Functions -->
-
 						<!-- Advent Calendar - Coming Soon -->
 						<div class="fmo-feature-card-square coming-soon">
 							<div class="fmo-feature-header">
 								<div class="fmo-feature-content">
 									<h3 class="fmo-feature-title"><?php esc_html_e( 'Advent Calendar', 'flexible-minimum-order' ); ?></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'Display a beautiful calendar widget for date selection and scheduling. Perfect for booking systems and appointment-based stores.', 'flexible-minimum-order' ); ?></p>
+									<p class="fmo-feature-description"><?php esc_html_e( 'A countdown calendar of daily surprises, shown with the [flexmior_advent_calendar] shortcode. One door unlocks per day from your start date — put a coupon, a featured product or a message behind each one. Missed days stay open.', 'flexible-minimum-order' ); ?></p>
 								</div>
 								<div class="fmo-feature-status">
 									<div class="fmo-coming-soon-icon">🚧</div>
@@ -672,7 +692,48 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 								</div>
 							</div>
 						</div>
-						
+
+						<!-- Email Capture -->
+						<div class="fmo-feature-card-square <?php echo $email_capture_enabled ? 'active' : ''; ?>">
+							<div class="fmo-feature-header">
+								<div class="fmo-feature-content">
+									<h3 class="fmo-feature-title"><?php esc_html_e( 'Email Capture', 'flexible-minimum-order' ); ?></h3>
+									<p class="fmo-feature-description"><?php esc_html_e( 'Collect email addresses with the [flexmior_subscribe] form, from price-drop alerts, Quick Order and the Advent Calendar — and send them straight to Mailchimp, Brevo, MailerLite or Klaviyo. Addresses are stored locally first, so nothing is lost if the service is down.', 'flexible-minimum-order' ); ?></p>
+								</div>
+								<div class="fmo-feature-status">
+									<span class="fmo-status-badge <?php echo $email_capture_enabled ? 'enabled' : 'disabled'; ?>">
+										<?php echo $email_capture_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
+									</span>
+									<label class="fmo-toggle-switch">
+										<input type="checkbox" name="flexmior_feature_email_capture_enabled" value="1" <?php checked( $email_capture_enabled, 1 ); ?>>
+										<span class="fmo-toggle-slider"></span>
+									</label>
+								</div>
+							</div>
+						</div>
+
+						<!-- Health & Load Guard -->
+						<div class="fmo-feature-card-square <?php echo $perf_monitor_enabled ? 'active' : ''; ?>">
+							<div class="fmo-feature-header">
+								<div class="fmo-feature-content">
+									<h3 class="fmo-feature-title"><?php esc_html_e( 'Health & Load Guard', 'flexible-minimum-order' ); ?></h3>
+									<p class="fmo-feature-description"><?php esc_html_e( 'See what loads your server: time, memory, database and external calls per request, and which plugin is responsible. Get a warning before a slow-down becomes a crash — and, if you allow it, have a culprit plugin disabled and quarantined automatically, with a recovery guard that keeps a crashing plugin from loading again.', 'flexible-minimum-order' ); ?></p>
+								</div>
+								<div class="fmo-feature-status">
+									<span class="fmo-status-badge <?php echo $perf_monitor_enabled ? 'enabled' : 'disabled'; ?>">
+										<?php echo $perf_monitor_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
+									</span>
+									<label class="fmo-toggle-switch">
+										<input type="checkbox" name="flexmior_feature_perf_monitor_enabled" value="1" <?php checked( $perf_monitor_enabled, 1 ); ?>>
+										<span class="fmo-toggle-slider"></span>
+									</label>
+								</div>
+							</div>
+						</div>
+
+						<!-- Coming Soon Functions -->
+
+
 						<!-- Free Shipping Progress Bar - Coming Soon -->
 						<div class="fmo-feature-card-square coming-soon">
 							<div class="fmo-feature-header">

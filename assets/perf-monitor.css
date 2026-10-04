@@ -1,0 +1,182 @@
+/* Health & Load Guard — styled to match the ShopBoost admin (white 14px cards,
+   soft shadow, #111827 ink, #6b7280 muted, #46b450 accent, dark buttons). */
+
+/* ── Toolbar live indicator ─────────────────────────────────────────────── */
+#wpadminbar #wp-admin-bar-flexmior-perf .fmo-perf-dot {
+	display: inline-block;
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	margin-right: 6px;
+	vertical-align: middle;
+	background: #46b450;
+}
+#wpadminbar #wp-admin-bar-flexmior-perf .fmo-perf-warn { background: #f0ad4e; }
+#wpadminbar #wp-admin-bar-flexmior-perf .fmo-perf-crit { background: #dc3545; }
+#wpadminbar #wp-admin-bar-flexmior-perf .fmo-perf-bar-label { font-variant-numeric: tabular-nums; }
+
+/* ── Page ───────────────────────────────────────────────────────────────── */
+/* Fill the whole admin content area end to end, no empty gutter on the right. */
+.fmo-perf-wrap { max-width: none; width: 100%; padding-top: 8px; padding-right: 20px; box-sizing: border-box; }
+.fmo-perf-wrap h1 { font-size: 26px; font-weight: 700; color: #111827; margin: 0 0 4px; }
+.fmo-perf-intro { font-size: 14px; color: #6b7280; margin: 0 0 20px; }
+
+/* A small button size that still reads as one of our buttons. */
+.fmo-admin .fmo-btn-sm { min-height: 30px; padding: 5px 12px; font-size: 13px; border-radius: 8px; }
+
+.fmo-perf-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 22px; }
+.fmo-perf-msg { font-size: 13px; }
+.fmo-perf-msg.ok { color: #157347; }
+.fmo-perf-msg.err { color: #b02a37; }
+
+/* ── Snapshot cards ─────────────────────────────────────────────────────── */
+.fmo-perf-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 20px; }
+.fmo-perf-card {
+	background: #fff; border: 1px solid #e5e7eb; border-radius: 14px;
+	padding: 20px 22px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+	display: flex; flex-direction: column; gap: 3px;
+}
+.fmo-perf-card.is-warn { border-color: #f0ad4e; background: #fff9f0; }
+.fmo-perf-card-num { font-size: 30px; font-weight: 700; color: #111827; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.fmo-perf-card-num small { font-size: 15px; color: #6b7280; font-weight: 500; }
+.fmo-perf-card-lbl { font-size: 13.5px; font-weight: 600; color: #111827; margin-top: 6px; }
+.fmo-perf-card-sub { font-size: 12px; color: #9ca3af; }
+
+/* ── Panels (our card) ──────────────────────────────────────────────────── */
+.fmo-perf-panel {
+	background: #fff; border: 1px solid #e5e7eb; border-radius: 14px;
+	padding: 24px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+.fmo-perf-panel h2 { margin: 0 0 6px; font-size: 18px; font-weight: 600; color: #111827; }
+.fmo-perf-panel h3 { margin: 22px 0 10px; font-size: 14px; font-weight: 600; color: #111827; }
+.fmo-perf-note { font-size: 12.5px; color: #6b7280; line-height: 1.6; margin: 2px 0 14px; }
+.fmo-perf-empty { font-size: 13.5px; color: #9ca3af; padding: 14px 0; }
+
+.fmo-perf-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.fmo-perf-grid2 .fmo-perf-panel { margin-bottom: 0; }
+.fmo-perf-chart { width: 100%; height: 76px; display: block; background: #f9fafb; border: 1px solid #f0f1f3; border-radius: 10px; }
+
+/* ── Tables (house look, no WP widefat) ─────────────────────────────────── */
+.fmo-perf-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+.fmo-perf-table thead th {
+	text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase;
+	letter-spacing: .03em; color: #6b7280; padding: 0 14px 10px; border-bottom: 1px solid #e5e7eb;
+}
+.fmo-perf-table tbody td { font-size: 13.5px; color: #111827; padding: 12px 14px; border-bottom: 1px solid #f0f1f3; vertical-align: middle; }
+.fmo-perf-table tbody tr:last-child td { border-bottom: none; }
+.fmo-perf-table tbody tr:hover { background: #fafbfc; }
+.fmo-perf-table code { font-size: 12px; background: #f3f4f6; color: #374151; padding: 2px 7px; border-radius: 6px; }
+.fmo-perf-barcell { display: block; height: 5px; border-radius: 3px; background: #eef0f2; margin-top: 5px; overflow: hidden; max-width: 220px; }
+.fmo-perf-barcell span { display: block; height: 100%; background: #111827; }
+
+/* ── Pills ──────────────────────────────────────────────────────────────── */
+.fmo-perf-action { font-size: 11.5px; font-weight: 500; text-transform: capitalize; padding: 3px 10px; border-radius: 20px; background: #f3f4f6; color: #374151; }
+.fmo-perf-action-disabled { background: #fbe9ea; color: #b02a37; }
+.fmo-perf-action-alerted { background: #fdf3e0; color: #9a6a00; }
+.fmo-perf-tag { font-size: 11.5px; font-weight: 500; padding: 3px 10px; border-radius: 20px; background: #f3f4f6; color: #6b7280; }
+.fmo-perf-tag-on { background: #d4edda; color: #155724; }
+
+.fmo-perf-quar { border-color: #f0ad4e; background: #fff9f0; }
+.fmo-perf-quar-list { margin: 0; }
+.fmo-perf-quar-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #f0f1f3; }
+.fmo-perf-quar-list li:last-child { border-bottom: none; }
+.fmo-perf-quar-list strong { color: #111827; }
+
+/* ── Settings ───────────────────────────────────────────────────────────── */
+.fmo-perf-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px 20px; }
+.fmo-perf-fields label { display: flex; flex-direction: column; font-size: 13px; font-weight: 600; color: #111827; gap: 6px; }
+.fmo-perf-fields input[type="number"],
+.fmo-perf-fields input[type="email"],
+.fmo-perf-fields input[type="text"],
+.fmo-perf-fields select {
+	font-weight: 400; max-width: 240px; border: 1px solid #e5e7eb; border-radius: 10px;
+	padding: 8px 11px; font-size: 13.5px; color: #111827; background: #fff; min-height: 40px;
+}
+.fmo-perf-fields input:focus, .fmo-perf-fields select:focus { border-color: #111827; outline: none; box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.08); }
+.fmo-perf-fields label.fmo-perf-check { flex-direction: row; align-items: center; gap: 8px; font-weight: 400; }
+.fmo-perf-fields label.fmo-perf-check input[type="checkbox"] { min-height: 0; max-width: none; }
+.fmo-perf-inline { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: #111827; margin: 8px 0 0; }
+.fmo-perf-inline input { width: 90px; border: 1px solid #e5e7eb; border-radius: 10px; padding: 8px 11px; min-height: 40px; }
+
+.fmo-perf-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin: 8px 0; }
+.fmo-perf-modes label {
+	display: flex; align-items: flex-start; gap: 10px; cursor: pointer; margin: 0;
+	border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px 15px; background: #fff;
+	transition: border-color .15s, background .15s;
+}
+.fmo-perf-modes label:hover { border-color: #d1d5db; }
+.fmo-perf-modes label.is-picked { border-color: #111827; background: #f9fafb; }
+.fmo-perf-modes label.fmo-perf-mode-auto.is-picked { border-color: #dc3545; background: #fff6f6; }
+.fmo-perf-modes input { margin-top: 2px; flex-shrink: 0; }
+.fmo-perf-modes strong { display: block; font-size: 13.5px; font-weight: 600; color: #111827; }
+.fmo-perf-modes em { display: block; font-style: normal; font-size: 12px; color: #6b7280; line-height: 1.55; margin-top: 3px; }
+
+.fmo-perf-protected {
+	display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 6px 16px;
+	max-height: 230px; overflow: auto; padding: 14px; border: 1px solid #e5e7eb; border-radius: 12px; background: #fafbfc;
+}
+.fmo-perf-protected label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #111827; margin: 0; }
+.fmo-perf-protected label.is-locked { color: #9ca3af; }
+.fmo-perf-protected em { font-style: normal; color: #b6bcc4; }
+
+.fmo-perf-settings .fmo-btn { margin-top: 6px; }
+
+/* ── Two-column layout: dashboard + recommendations ─────────────────────── */
+.fmo-perf-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
+.fmo-perf-main { min-width: 0; }
+.fmo-perf-aside { position: sticky; top: 42px; }
+.fmo-perf-aside .fmo-perf-panel { margin-bottom: 0; }
+@media screen and (max-width: 1100px) {
+	.fmo-perf-layout { grid-template-columns: 1fr; }
+	.fmo-perf-aside { position: static; }
+}
+
+/* ── Recommendations ────────────────────────────────────────────────────── */
+.fmo-perf-reco-progress { display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; }
+.fmo-perf-reco-bar { flex: 1; height: 8px; border-radius: 6px; background: #eef0f2; overflow: hidden; }
+.fmo-perf-reco-bar span { display: block; height: 100%; background: #46b450; transition: width .25s ease; }
+.fmo-perf-reco-count { font-size: 12.5px; color: #6b7280; white-space: nowrap; }
+.fmo-perf-reco-count strong { color: #111827; font-size: 14px; }
+
+.fmo-perf-reco-list { margin: 0; list-style: none; }
+.fmo-perf-reco-item {
+	display: flex; gap: 11px; padding: 14px 0; border-top: 1px solid #f0f1f3;
+}
+.fmo-perf-reco-item:first-child { border-top: none; padding-top: 4px; }
+
+.fmo-perf-reco-check { position: relative; flex: 0 0 20px; cursor: pointer; margin-top: 1px; }
+.fmo-perf-reco-check input { position: absolute; opacity: 0; width: 20px; height: 20px; margin: 0; cursor: pointer; }
+.fmo-perf-reco-tick {
+	display: block; width: 20px; height: 20px; border: 1.5px solid #c3c4c7; border-radius: 6px; background: #fff;
+	transition: background .15s, border-color .15s;
+}
+.fmo-perf-reco-check input:checked + .fmo-perf-reco-tick { background: #46b450; border-color: #46b450; }
+.fmo-perf-reco-check input:checked + .fmo-perf-reco-tick::after {
+	content: ""; position: absolute; left: 7px; top: 3px; width: 5px; height: 10px;
+	border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.fmo-perf-reco-check input:focus-visible + .fmo-perf-reco-tick { box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.12); }
+
+.fmo-perf-reco-body { min-width: 0; flex: 1; }
+.fmo-perf-reco-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.fmo-perf-reco-title { font-size: 13.5px; font-weight: 600; color: #111827; }
+.fmo-perf-reco-why { font-size: 12px; color: #6b7280; line-height: 1.55; margin: 3px 0 0; }
+.fmo-perf-reco-detail { font-size: 11.5px; color: #374151; margin: 5px 0 0; padding: 4px 9px; background: #f6f7f8; border-radius: 7px; display: inline-block; }
+
+.fmo-perf-reco-badge { font-size: 10.5px; font-weight: 600; padding: 2px 8px; border-radius: 20px; white-space: nowrap; }
+.fmo-perf-reco-badge.is-good { background: #d4edda; color: #155724; }
+.fmo-perf-reco-badge.is-warn { background: #fdf3e0; color: #9a6a00; }
+.fmo-perf-reco-item.is-warn .fmo-perf-reco-detail { background: #fff8ec; color: #8a6100; }
+
+/* A satisfied item recedes so the eye lands on what still needs doing. */
+.fmo-perf-reco-item.is-satisfied .fmo-perf-reco-title { color: #6b7280; }
+.fmo-perf-reco-item.is-satisfied .fmo-perf-reco-why { opacity: .8; }
+
+/* When "Review" in the warning banner jumps here, don't hide the heading under
+   the toolbar, and flash the panel so the eye finds it. */
+#fmo-perf-events { scroll-margin-top: 50px; }
+#fmo-perf-events:target { animation: fmo-perf-flash 1.6s ease; }
+@keyframes fmo-perf-flash {
+	0%, 100% { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); }
+	15%      { box-shadow: 0 0 0 3px #f0ad4e; }
+}

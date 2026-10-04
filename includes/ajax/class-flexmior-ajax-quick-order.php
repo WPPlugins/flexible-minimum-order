@@ -110,6 +110,7 @@ class Flexmior_Ajax_Quick_Order extends Flexmior_Ajax_Handler {
 			$value    = isset( $raw_fields[ $k ] ) ? $raw_fields[ $k ] : '';
 
 			if ( $required && ( $value === '' || ( is_array( $value ) && empty( $value ) ) ) ) {
+				/* translators: %s: form field label */
 				wp_send_json_error( array( 'message' => sprintf( __( 'Field "%s" is required.', 'flexible-minimum-order' ), $f['label'] ) ) );
 			}
 
@@ -117,6 +118,7 @@ class Flexmior_Ajax_Quick_Order extends Flexmior_Ajax_Handler {
 				case 'email':
 					$value = sanitize_email( $value );
 					if ( $required && ! is_email( $value ) ) {
+						/* translators: %s: form field label */
 						wp_send_json_error( array( 'message' => sprintf( __( 'Field "%s" must be a valid email.', 'flexible-minimum-order' ), $f['label'] ) ) );
 					}
 					break;
@@ -176,6 +178,24 @@ class Flexmior_Ajax_Quick_Order extends Flexmior_Ajax_Handler {
 
 		$entry_id = (int) $wpdb->insert_id;
 		$this->mark_submission_for_rate_limit( $ip );
+
+		// Offer the address to the mailing list, if that capture point is enabled.
+		// The field builder is user-defined, so look for the first value that is an
+		// email rather than assuming a particular field key exists.
+		if ( class_exists( 'Flexmior_Feature_Email_Capture' ) ) {
+			foreach ( (array) $clean_fields as $qo_value ) {
+				if ( is_string( $qo_value ) && is_email( $qo_value ) ) {
+					Flexmior_Feature_Email_Capture::collect(
+						$qo_value,
+						array(
+							'source' => 'quick_order',
+							'name'   => $customer_name,
+						)
+					);
+					break;
+				}
+			}
+		}
 
 		// Notifications (admin + customer).
 		Flexmior_Quick_Order::send_notifications(

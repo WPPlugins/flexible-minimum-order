@@ -573,6 +573,7 @@ class Flexmior_Quick_Order {
 		$prod_name = $product ? $product->get_name() : '#' . (int) $data['product_id'];
 
 		$lines = array();
+		/* translators: %d: order number */
 		$lines[] = sprintf( __( 'New Quick Order #%d', 'flexible-minimum-order' ), $entry_id );
 		$lines[] = '';
 		$lines[] = __( 'Product:', 'flexible-minimum-order' ) . ' ' . $prod_name;
@@ -600,12 +601,14 @@ class Flexmior_Quick_Order {
 			if ( empty( $to ) ) {
 				$to = get_option( 'admin_email' );
 			}
-			$subject = sprintf( __( '[%s] New Quick Order #%d', 'flexible-minimum-order' ), wp_specialchars_decode( get_option( 'blogname' ), ENT_QUOTES ), $entry_id );
+			/* translators: 1: site name, 2: order number */
+			$subject = sprintf( __( '[%1$s] New Quick Order #%2$d', 'flexible-minimum-order' ), wp_specialchars_decode( get_option( 'blogname' ), ENT_QUOTES ), $entry_id );
 			wp_mail( $to, $subject, $body );
 		}
 
 		// Customer confirmation.
 		if ( get_option( self::OPT_EMAIL_CUSTOMER, 1 ) && ! empty( $data['fields']['email'] ) && is_email( $data['fields']['email'] ) ) {
+			/* translators: %s: site name */
 			$cust_subject = sprintf( __( '[%s] Order received', 'flexible-minimum-order' ), wp_specialchars_decode( get_option( 'blogname' ), ENT_QUOTES ) );
 			$cust_body    = __( 'Thank you for your order! We have received the following request:', 'flexible-minimum-order' ) . "\n\n" . $body;
 			wp_mail( $data['fields']['email'], $cust_subject, $cust_body );
