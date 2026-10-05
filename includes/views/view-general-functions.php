@@ -87,6 +87,9 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 			wp_clear_scheduled_hook( 'flexmior_perf_prune' );
 		}
 
+		// Whether deleting the plugin should also remove everything it stored.
+		update_option( 'flexmior_remove_data_on_uninstall', isset( $_POST['flexmior_remove_data_on_uninstall'] ) ? 1 : 0 );
+
 		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Settings saved successfully! Please refresh the page to see the updated menu.', 'flexible-minimum-order' ) . '</p></div>';
 
 		// Презареждаме страницата за да се обновят менютата.
@@ -783,7 +786,17 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 						</div>
 					</div>
 					
-					<div class="fmo-actions" style="margin-top: 30px; padding: 20px; background: #f8f9fa; border-radius: 8px;">
+					<div class="fmo-uninstall-note" style="margin-top: 30px; padding: 18px 20px; background: #fff; border: 1px solid #e5e7eb; border-left: 4px solid #dc3545; border-radius: 8px;">
+						<label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer; margin: 0;">
+							<input type="checkbox" name="flexmior_remove_data_on_uninstall" value="1" style="margin-top: 3px; flex-shrink: 0;" <?php checked( (bool) get_option( 'flexmior_remove_data_on_uninstall', 0 ) ); ?>>
+							<span>
+								<strong style="display: block; font-size: 13.5px; color: #111827;"><?php esc_html_e( 'Delete all ShopBoost data when the plugin is deleted', 'flexible-minimum-order' ); ?></strong>
+								<em style="display: block; font-style: normal; font-size: 12px; color: #6b7280; line-height: 1.55; margin-top: 3px;"><?php esc_html_e( 'Off by default: deleting the plugin keeps your settings, redirects, checkout fields, size charts, quick orders and collected addresses, so reinstalling restores everything. Tick this only if you want it all removed permanently on deletion — it cannot be undone. Scheduled jobs and the recovery guard are always cleaned up either way.', 'flexible-minimum-order' ); ?></em>
+							</span>
+						</label>
+					</div>
+
+					<div class="fmo-actions" style="margin-top: 20px; padding: 20px; background: #f8f9fa; border-radius: 8px;">
 						<button type="submit" name="flexmior_save_general_functions" class="fmo-btn fmo-btn-primary"><?php esc_html_e( 'Save Changes', 'flexible-minimum-order' ); ?></button>
 					</div>
 				</div>

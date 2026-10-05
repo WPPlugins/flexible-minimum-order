@@ -81,6 +81,15 @@ class Flexmior_Perf_Recorder {
 	 * @return void
 	 */
 	public function boot() {
+		// WP-CLI is not what this feature protects: it consumes no PHP-FPM worker,
+		// runs with no memory limit by default, and is meant to run long (imports,
+		// cron batches, backups). Measuring it would skew the figures and could
+		// raise slow/query warnings — or, in automatic mode, disable a plugin —
+		// because of a nightly batch job. Leave CLI alone entirely.
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			return;
+		}
+
 		$this->plugins_dir = wp_normalize_path( WP_PLUGIN_DIR ) . '/';
 		$this->profiling   = $this->decide_profiling();
 

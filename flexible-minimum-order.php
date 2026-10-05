@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Plugin Name: ShopBoost – WooCommerce Toolkit
  * Plugin URI: https://wpsupporting.com/plugins/flexible-minimum-order/
  * Description: Powerful WooCommerce toolkit with minimum order amounts, category-based rules, auto-add products, and direct checkout links. Increase your average order value with modern admin interface and full HPOS compatibility.
- * Version: 1.8.5
+ * Version: 1.8.6
  * Author: wpsupporting
  * Author URI: https://wpsupporting.com
  * Text Domain: flexible-minimum-order
@@ -60,7 +60,7 @@ define( 'FLEXIBLE_MINIMUM_ORDER_LOADED', true );
 
 // Дефинираме константи.
 // Важно: тази версия се използва за cache-busting на CSS/JS (admin.js/admin.css)
-define( 'FLEXMIOR_VERSION', '1.8.5' );
+define( 'FLEXMIOR_VERSION', '1.8.6' );
 define( 'FLEXMIOR_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FLEXMIOR_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
@@ -1839,5 +1839,23 @@ register_deactivation_hook( __FILE__, 'flexmior_deactivate' );
 function flexmior_deactivate() {
 	// Clear the Price Tracking daily cron so no orphaned event remains scheduled.
 	wp_clear_scheduled_hook( 'flexmior_price_tracking_cron' );
+
+	// Leave no scheduled work behind from the other features either.
+	wp_clear_scheduled_hook( 'flexmior_perf_prune' );
+	wp_clear_scheduled_hook( 'flexmior_email_sync' );
+
+	// Health & Load Guard: remove the recovery must-use plugin and release the
+	// quarantine. Nothing of ours should keep running — or keep another plugin
+	// invisibly held down — once the user has switched this plugin off. Anything
+	// the guard disabled simply stays deactivated in the normal way, visible and
+	// fixable on the Plugins screen.
+	$flexmior_ks_file = FLEXMIOR_PLUGIN_DIR . 'includes/perf/class-flexmior-perf-killswitch.php';
+	if ( file_exists( $flexmior_ks_file ) ) {
+		require_once $flexmior_ks_file;
+		if ( class_exists( 'Flexmior_Perf_Killswitch' ) ) {
+			Flexmior_Perf_Killswitch::remove();
+		}
+	}
+	delete_option( 'flexmior_perf_quarantine' );
 }
 

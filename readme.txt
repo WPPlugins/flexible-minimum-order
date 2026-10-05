@@ -5,7 +5,7 @@ Tags: woocommerce, minimum order, bulk edit, redirect, woocommerce checkout
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.8.5
+Stable tag: 1.8.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -107,6 +107,11 @@ Visit [wpsupporting.com/support](https://wpsupporting.com/support) to open a sup
 4. BGN ↔ EUR Dual Currency – configure where the secondary currency is displayed (product prices, cart, order totals, mini-cart, emails) and choose the display format (brackets or slash) with live preview. Uses the official fixed ECB rate (1 EUR = 1.95583 лв.).
 
 == Changelog ==
+
+= 1.8.6 =
+* **Fix – Health & Load Guard measured WP-CLI commands as front-end requests:** WP-CLI runs with no memory limit and is meant to run long, so an import, a `wp cron` batch or a backup was logged as a multi-second, thousands-of-query "front request". That skewed the dashboard averages and could raise slow/query warnings against a plugin — in automatic mode a nightly batch job could have disabled one. WP-CLI consumes no PHP-FPM worker, which is what the feature protects, so it is no longer measured at all.
+* **Fix – Deactivating the plugin left the recovery guard running:** the must-use recovery plugin and the quarantine list survived deactivation, so a quarantined plugin could stay disabled with no interface left to release it. Deactivation now removes the recovery guard, releases the quarantine (anything it disabled simply stays normally deactivated and visible on the Plugins screen) and clears every scheduled job the plugin created.
+* **New – Proper uninstall handling:** deleting the plugin now always stops its scheduled jobs, removes the recovery guard and clears its transients. A new "Delete all ShopBoost data when the plugin is deleted" option in General Functions — **off by default** — additionally removes every table, setting and stored record, so deleting and reinstalling no longer risks your redirects, checkout fields, size charts, quick orders or collected addresses unless you ask for it.
 
 = 1.8.5 =
 * **New – Health & Load Guard:** A built-in server-load monitor. See what every request costs — time, peak memory, database queries and external calls — and, where it can be measured safely, which plugin is responsible. A live indicator sits in the toolbar and a full dashboard covers the last 24 hours. Set thresholds and get warned before a slow-down becomes a "503 – maximum processes reached" outage; optionally let a sustained, non-protected culprit be disabled and quarantined automatically, with a recovery must-use plugin that keeps a crashing plugin from loading on the next request. Includes a tracked checklist of performance recommendations, several checked live (object cache, PHP version, OPcache, autoloaded options, the Action Scheduler backlog, and more).
