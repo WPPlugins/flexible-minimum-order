@@ -33,6 +33,15 @@ class Flexmior_Email_Mailchimp extends Flexmior_Email_Provider {
 	}
 
 	/**
+	 * Mailchimp.
+	 *
+	 * @return string
+	 */
+	public function site_url() {
+		return 'https://mailchimp.com/';
+	}
+
+	/**
 	 * Credential fields.
 	 *
 	 * @return array
@@ -42,10 +51,12 @@ class Flexmior_Email_Mailchimp extends Flexmior_Email_Provider {
 			'api_key' => array(
 				'label' => __( 'API key', 'flexible-minimum-order' ),
 				'help'  => __( 'Mailchimp → Account → Extras → API keys. It ends with a data-centre suffix such as -us21.', 'flexible-minimum-order' ),
+				'url'   => 'https://admin.mailchimp.com/account/api/',
 			),
 			'list_id' => array(
 				'label' => __( 'Audience ID', 'flexible-minimum-order' ),
 				'help'  => __( 'Audience → Settings → Audience name and defaults → Audience ID.', 'flexible-minimum-order' ),
+				'url'   => 'https://admin.mailchimp.com/lists/',
 			),
 		);
 	}

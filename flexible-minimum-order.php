@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Plugin Name: ShopBoost – WooCommerce Toolkit
  * Plugin URI: https://wpsupporting.com/plugins/flexible-minimum-order/
  * Description: Powerful WooCommerce toolkit with minimum order amounts, category-based rules, auto-add products, and direct checkout links. Increase your average order value with modern admin interface and full HPOS compatibility.
- * Version: 1.8.6
+ * Version: 1.8.7
  * Author: wpsupporting
  * Author URI: https://wpsupporting.com
  * Text Domain: flexible-minimum-order
@@ -60,7 +60,7 @@ define( 'FLEXIBLE_MINIMUM_ORDER_LOADED', true );
 
 // Дефинираме константи.
 // Важно: тази версия се използва за cache-busting на CSS/JS (admin.js/admin.css)
-define( 'FLEXMIOR_VERSION', '1.8.6' );
+define( 'FLEXMIOR_VERSION', '1.8.7' );
 define( 'FLEXMIOR_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FLEXMIOR_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
@@ -189,6 +189,8 @@ class FLEXMIOR_Plugin {
 		require_once FLEXMIOR_PLUGIN_DIR . 'includes/email/class-flexmior-email-mailerlite.php';
 		require_once FLEXMIOR_PLUGIN_DIR . 'includes/email/class-flexmior-email-klaviyo.php';
 		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-email-capture.php';
+		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-withdrawal.php';
+		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-product-photo.php';
 
 		// Health & Load Guard (performance monitor + overload protection).
 		require_once FLEXMIOR_PLUGIN_DIR . 'includes/perf/class-flexmior-perf-store.php';
@@ -327,6 +329,8 @@ class FLEXMIOR_Plugin {
 			'Flexmior_Feature_Advent_Calendar',
 			'Flexmior_Feature_Email_Capture',
 			'Flexmior_Feature_Perf_Monitor',
+			'Flexmior_Feature_Withdrawal',
+			'Flexmior_Feature_Product_Photo',
 		);
 	}
 
@@ -1681,6 +1685,16 @@ function flexmior_activate() {
 		}
 	}
 
+	// Withdrawal requests table.
+	$wd_file = FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-withdrawal.php';
+	if ( file_exists( $wd_file ) ) {
+		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/abstract-class-flexmior-feature.php';
+		require_once $wd_file;
+		if ( class_exists( 'Flexmior_Feature_Withdrawal' ) ) {
+			Flexmior_Feature_Withdrawal::install_table();
+		}
+	}
+
 	// Health & Load Guard tables.
 	$perf_file = FLEXMIOR_PLUGIN_DIR . 'includes/perf/class-flexmior-perf-store.php';
 	if ( file_exists( $perf_file ) ) {
@@ -1842,6 +1856,7 @@ function flexmior_deactivate() {
 
 	// Leave no scheduled work behind from the other features either.
 	wp_clear_scheduled_hook( 'flexmior_perf_prune' );
+	wp_clear_scheduled_hook( 'flexmior_photo_cleanup' );
 	wp_clear_scheduled_hook( 'flexmior_email_sync' );
 
 	// Health & Load Guard: remove the recovery must-use plugin and release the

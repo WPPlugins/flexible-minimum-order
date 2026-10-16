@@ -5,7 +5,7 @@ Tags: woocommerce, minimum order, bulk edit, redirect, woocommerce checkout
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.8.6
+Stable tag: 1.8.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -107,6 +107,14 @@ Visit [wpsupporting.com/support](https://wpsupporting.com/support) to open a sup
 4. BGN ↔ EUR Dual Currency – configure where the secondary currency is displayed (product prices, cart, order totals, mini-cart, emails) and choose the display format (brackets or slash) with live preview. Uses the official fixed ECB rate (1 EUR = 1.95583 лв.).
 
 == Changelog ==
+
+= 1.8.7 =
+* **New – Right of withdrawal ("Withdrawal from contract"):** A compliant way for a customer to exercise the 14-day EU/Bulgarian distance-selling right of withdrawal. They look an order up by its number and the email used at checkout (so it works for guests with no account), choose which items and quantities they are returning, and confirm in a separate step. The declaration is recorded on the order (a red banner, a per-line "withdrawn" column and an orders-list badge), both sides are emailed, and nothing is refunded automatically — returning money stays a deliberate action in WooCommerce. The public lookup is deliberately unhelpful to strangers: one identical message for every failure and per-IP rate limiting, so no one can probe which orders exist. Shown via the `[flexmior_withdrawal]` shortcode, an optional My Account button and a link in order emails; each entry point has its own toggle.
+* **New – Product Photo Upload:** Let customers attach a photo to a product — for printing, engraving or photo gifts. Turn it on per product (optionally required); the image is validated, saved with the order with a download link for you, and shown in the order email. Pick the accepted formats (JPG, PNG, GIF, WebP), the size limit and an accent colour, reword every customer-facing text, and set different wording per language. Uploads are handled through WordPress's own upload API, stored under a random name in a folder that refuses script execution, size-capped and rate-limited.
+* **Change – Advent Calendar is now available as Beta:** the daily-surprise calendar (the `[flexmior_advent_calendar]` shortcode) is unlocked and can be switched on; it is off by default while it settles in.
+* **Change – General Functions page:** features now save the moment you flip a switch — the Save button is gone — and a search box and All / Enabled / Disabled / Coming soon filters make the growing feature list easy to scan. Long descriptions collapse behind "Show more" so two wordy features no longer stretch the grid.
+* **New – Email Capture quick links:** each mailing-list service (Mailchimp, Brevo, MailerLite, Klaviyo) now links straight to the screen where its API key and list ID live, so setup is one click away.
+* **Fix – A stray arrow and notch appeared beside the Advent Calendar status:** the plugin's generic `arrow` class collided with WordPress's own admin-pointer styling, which positioned it absolutely and drew a decorative triangle. The class was renamed so it no longer inherits those styles.
 
 = 1.8.6 =
 * **Fix – Health & Load Guard measured WP-CLI commands as front-end requests:** WP-CLI runs with no memory limit and is meant to run long, so an import, a `wp cron` batch or a backup was logged as a multi-second, thousands-of-query "front request". That skewed the dashboard averages and could raise slow/query warnings against a plugin — in automatic mode a nightly batch job could have disabled one. WP-CLI consumes no PHP-FPM worker, which is what the feature protects, so it is no longer measured at all.
@@ -344,6 +352,9 @@ Visit [wpsupporting.com/support](https://wpsupporting.com/support) to open a sup
 * Modern admin interface
 
 == Upgrade Notice ==
+
+= 1.8.7 =
+Adds a right-of-withdrawal tool, customer photo uploads on products, and releases the Advent Calendar as Beta. The General Functions page now auto-saves and has search and filters. All existing settings are preserved.
 
 = 1.8.1 =
 Fixes admin screens overflowing past the right edge of the window. Promotions now live only in Mass Discount (Bulk Edit keeps permanent price/stock changes), with protection against a product ending up in two promotions and a one-click way to remove a whole promotion or category. Also fixes unrounded percentage prices and several Price Tracking issues. All existing settings are preserved.

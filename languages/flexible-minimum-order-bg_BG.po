@@ -345,3 +345,213 @@ msgstr "Проверката за сигурност не беше успешн�
 
 #~ msgid "Compatibility:"
 #~ msgstr "Съвместимост:"
+
+msgid "Order number"
+msgstr "Номер на поръчката"
+
+msgid "Email used for the order"
+msgstr "Имейл, използван за поръчката"
+
+msgid "your@email.com"
+msgstr "your@email.com"
+
+msgid "Find my order"
+msgstr "Намери поръчката ми"
+
+msgid "Which items are you withdrawing from?"
+msgstr "От кои артикули се отказвате?"
+
+msgid "Reason (optional)"
+msgstr "Причина (по желание)"
+
+msgid "You do not have to give a reason."
+msgstr "Не сте длъжни да посочвате причина."
+
+msgid "Back"
+msgstr "Назад"
+
+msgid "Continue"
+msgstr "Продължи"
+
+msgid "Submitting this sends a formal withdrawal from the contract for the items listed above. It cannot be taken back here."
+msgstr "С подаването изпращате официално заявление за отказ от договора за посочените по-горе артикули. Оттук то не може да бъде оттеглено."
+
+msgid "Confirm withdrawal"
+msgstr "Потвърди отказа"
+
+msgid "Withdraw from contract"
+msgstr "Отказ от договора"
+
+msgid "Order"
+msgstr "Поръчка"
+
+msgid "Placed"
+msgstr "Направена"
+
+msgid "Total"
+msgstr "Общо"
+
+msgid "You may withdraw until"
+msgstr "Може да се откажете до"
+
+msgid "Quantity"
+msgstr "Количество"
+
+msgid "Withdrawing"
+msgstr "Отказвате се от"
+
+msgid "Something went wrong. Please try again."
+msgstr "Нещо се обърка. Моля, опитайте отново."
+
+msgid "Please wait…"
+msgstr "Моля, изчакайте…"
+
+msgid "Please select at least one item."
+msgstr "Моля, изберете поне един артикул."
+
+msgid "We could not find an order matching those details that can still be withdrawn from. Please check the order number and email address."
+msgstr "Не намерихме поръчка с тези данни, от която все още може да се направи отказ. Моля, проверете номера на поръчката и имейл адреса."
+
+msgid "Too many attempts. Please wait a few minutes and try again."
+msgstr "Твърде много опити. Моля, изчакайте няколко минути и опитайте отново."
+
+msgid "Security check failed. Please refresh the page."
+msgstr "Проверката за сигурност не премина. Моля, презаредете страницата."
+
+msgid "Please confirm the withdrawal to submit it."
+msgstr "Моля, потвърдете отказа, за да бъде подаден."
+
+msgid "This request has expired. Please look up your order again."
+msgstr "Заявката изтече. Моля, намерете поръчката си отново."
+
+msgid "Please tell us the reason for the withdrawal."
+msgstr "Моля, посочете причината за отказа."
+
+msgid "Your withdrawal has been submitted. We have emailed you a confirmation and the shop has been notified."
+msgstr "Заявлението за отказ е подадено. Изпратихме ви потвърждение по имейл, а магазинът е уведомен."
+
+msgid "Changed your mind? You may withdraw from this purchase until %s."
+msgstr "Размислихте ли? Може да се откажете от тази покупка до %s."
+
+msgid "Withdrawal from the contract for order %s"
+msgstr "Отказ от договора за поръчка %s"
+
+msgid "Items:"
+msgstr "Артикули:"
+
+msgid "Reason: %s"
+msgstr "Причина: %s"
+
+msgid "Submitted: %s"
+msgstr "Подадено на: %s"
+
+msgid "[%1$s] Withdrawal received for order %2$s"
+msgstr "[%1$s] Получено заявление за отказ по поръчка %2$s"
+
+msgid "[%1$s] Withdrawal request for order %2$s"
+msgstr "[%1$s] Заявление за отказ по поръчка %2$s"
+
+msgid "We have received your withdrawal from the contract. We will be in touch about the refund."
+msgstr "Получихме вашето заявление за отказ от договора. Ще се свържем с вас относно възстановяването на сумата."
+
+msgid "Customer withdrew from the contract. Items: %1$s. Reason: %2$s"
+msgstr "Клиентът се отказа от договора. Артикули: %1$s. Причина: %2$s"
+
+msgid "Unavailable."
+msgstr "Недостъпно."
+
+msgid "The customer withdrew from this contract"
+msgstr "Клиентът се отказа от този договор"
+
+msgid "Withdrawn"
+msgstr "Отказани"
+
+msgid "Withdrawal"
+msgstr "Отказ"
+
+msgid "Withdrawal from contract"
+msgstr "Отказ от договора"
+
+msgid "New"
+msgstr "Ново"
+
+msgid "Accepted"
+msgstr "Прието"
+
+msgid "Rejected"
+msgstr "Отхвърлено"
+
+msgid "Refunded / closed"
+msgstr "Възстановено / приключено"
+
+msgid "No withdrawal requested."
+msgstr "Няма подадено заявление за отказ."
+
+msgid "No withdrawal requested. The customer may withdraw until %s."
+msgstr "Няма подадено заявление за отказ. Клиентът може да се откаже до %s."
+
+msgid "Manage requests"
+msgstr "Управление на заявленията"
+
+msgid "You withdrew from this contract on %s."
+msgstr "Отказахте се от този договор на %s."
+
+msgid "Status: %s"
+msgstr "Състояние: %s"
+
+msgid "Upload your photo"
+msgstr "Качете вашата снимка"
+
+msgid "Choose an image"
+msgstr "Изберете изображение"
+
+msgid "JPG, PNG, GIF or WebP, up to %s MB."
+msgstr "JPG, PNG, GIF или WebP, до %s MB."
+
+msgid "Remove"
+msgstr "Премахни"
+
+msgid "Add your photo"
+msgstr "Добавете снимка"
+
+msgid "Please upload a photo for this product before adding it to the cart."
+msgstr "Моля, качете снимка за този продукт, преди да го добавите в количката."
+
+msgid "Photo"
+msgstr "Снимка"
+
+msgid "That file could not be uploaded. Please choose a JPG, PNG, GIF or WebP image."
+msgstr "Файлът не можа да бъде качен. Изберете изображение JPG, PNG, GIF или WebP."
+
+msgid "That image is too large. The limit is %s MB."
+msgstr "Изображението е твърде голямо. Лимитът е %s MB."
+
+msgid "Your session expired — please reload the page."
+msgstr "Сесията изтече — презаредете страницата."
+
+msgid "Too many uploads. Please wait a few minutes."
+msgstr "Твърде много качвания. Изчакайте няколко минути."
+
+msgid "Please log in to upload a photo for this product."
+msgstr "Моля, влезте в профила си, за да качите снимка за този продукт."
+
+msgid "That image is too large."
+msgstr "Изображението е твърде голямо."
+
+msgid "Please choose a JPG, PNG, GIF or WebP image."
+msgstr "Изберете изображение JPG, PNG, GIF или WebP."
+
+msgid "Uploading…"
+msgstr "Качване…"
+
+msgid "Upload failed. Please try again."
+msgstr "Качването не бе успешно. Опитайте пак."
+
+msgid "Please upload a photo first."
+msgstr "Моля, първо качете снимка."
+
+msgid "%1$s, up to %2$s MB."
+msgstr "%1$s, до %2$s MB."
+
+msgid "Please choose an image in an accepted format."
+msgstr "Изберете изображение в позволен формат."

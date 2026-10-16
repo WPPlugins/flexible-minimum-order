@@ -34,6 +34,7 @@ class FLEXMIOR_Settings_Page {
 		add_action( 'admin_bar_menu', array( $this, 'add_admin_bar_menu' ), 80 );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
 		add_action( 'admin_notices', array( $this, 'admin_notices' ) );
+		add_action( 'wp_ajax_flexmior_toggle_feature', array( $this, 'ajax_toggle_feature' ) );
 		// Order Progress admin-post action премахнато.
 
 		// URL Transliteration AJAX + cron hooks are registered by Flexmior_Url_Transliterator and Flexmior_Ajax_Url_Transliteration.
@@ -43,6 +44,88 @@ class FLEXMIOR_Settings_Page {
 		// Checkout Field Editor AJAX handlers are registered by Flexmior_Ajax_Checkout_Fields.
 		// Bulk Edit AJAX handlers are registered by Flexmior_Ajax_Bulk_Edit.
 		// Product Generator AJAX handler is registered by Flexmior_Ajax_Product_Generator.
+	}
+
+	/**
+	 * Persist a single feature toggle (or the uninstall preference) over AJAX.
+	 *
+	 * The General Functions page saves each switch the moment it is flipped
+	 * instead of behind a Save button, so this mirrors the side effects the old
+	 * form save performed: create a feature's table the first time it is turned
+	 * on, and stop its background cron when it is turned off.
+	 *
+	 * @return void
+	 */
+	public function ajax_toggle_feature() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'You are not allowed to do this.', 'flexible-minimum-order' ) ), 403 );
+		}
+		check_ajax_referer( 'flexmior_toggle_feature', 'nonce' );
+
+		$key     = isset( $_POST['feature'] ) ? sanitize_key( wp_unslash( $_POST['feature'] ) ) : '';
+		$enabled = isset( $_POST['enabled'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['enabled'] ) ) ? 1 : 0;
+
+		// The "delete data on uninstall" preference travels the same channel but
+		// is not a feature, so it has its own option and no side effects.
+		if ( 'remove_data_on_uninstall' === $key ) {
+			update_option( 'flexmior_remove_data_on_uninstall', $enabled );
+			wp_send_json_success( array( 'saved' => true ) );
+		}
+
+		$features = array(
+			'minimum_order',
+			'product_links',
+			'auto_add_product',
+			'url_transliteration',
+			'redirect',
+			'checkout_field_editor',
+			'price_variation',
+			'size_chart',
+			'product_generator',
+			'bulk_edit',
+			'mass_discount',
+			'quick_order',
+			'conditional_free_shipping',
+			'bgn_eur',
+			'bogo',
+			'price_tracking',
+			'email_capture',
+			'perf_monitor',
+			'withdrawal',
+			'advent_calendar',
+			'product_photo',
+		);
+		if ( ! in_array( $key, $features, true ) ) {
+			wp_send_json_error( array( 'message' => __( 'Unknown feature.', 'flexible-minimum-order' ) ), 400 );
+		}
+
+		update_option( 'flexmior_feature_' . $key . '_enabled', $enabled );
+
+		// First time on: make sure the feature's storage exists.
+		if ( $enabled && 'quick_order' === $key && class_exists( 'Flexmior_Quick_Order' ) ) {
+			Flexmior_Quick_Order::maybe_install_table();
+		} elseif ( $enabled && 'email_capture' === $key && class_exists( 'Flexmior_Feature_Email_Capture' ) ) {
+			Flexmior_Feature_Email_Capture::install_table();
+		} elseif ( $enabled && 'price_tracking' === $key && class_exists( 'Flexmior_Feature_Price_Tracking' ) ) {
+			Flexmior_Feature_Price_Tracking::install_tables();
+		} elseif ( $enabled && 'perf_monitor' === $key && class_exists( 'Flexmior_Perf_Store' ) ) {
+			Flexmior_Perf_Store::install();
+		} elseif ( $enabled && 'withdrawal' === $key && class_exists( 'Flexmior_Feature_Withdrawal' ) ) {
+			Flexmior_Feature_Withdrawal::install_table();
+		}
+
+		// Turned off: stop the feature's recurring work.
+		if ( ! $enabled && 'email_capture' === $key ) {
+			wp_clear_scheduled_hook( 'flexmior_email_sync' );
+		} elseif ( ! $enabled && 'price_tracking' === $key ) {
+			wp_clear_scheduled_hook( 'flexmior_price_tracking_cron' );
+		} elseif ( ! $enabled && 'perf_monitor' === $key ) {
+			wp_clear_scheduled_hook( 'flexmior_perf_prune' );
+		} elseif ( ! $enabled && 'product_photo' === $key ) {
+			wp_clear_scheduled_hook( 'flexmior_photo_cleanup' );
+		}
+
+		wp_send_json_success( array( 'saved' => true ) );
 	}
 
 	/**
@@ -305,6 +388,28 @@ class FLEXMIOR_Settings_Page {
 			);
 		}
 
+		if ( $this->is_feature_enabled( 'withdrawal' ) ) {
+			add_submenu_page(
+				'flexible-minimum-order-settings',
+				esc_html__( 'Withdrawal', 'flexible-minimum-order' ),
+				esc_html__( 'Withdrawal', 'flexible-minimum-order' ),
+				'manage_options',
+				'flexible-minimum-order-withdrawal',
+				array( $this, 'withdrawal_page_html' )
+			);
+		}
+
+		if ( $this->is_feature_enabled( 'product_photo' ) ) {
+			add_submenu_page(
+				'flexible-minimum-order-settings',
+				esc_html__( 'Product Photo Upload', 'flexible-minimum-order' ),
+				esc_html__( 'Product Photo', 'flexible-minimum-order' ),
+				'manage_options',
+				'flexible-minimum-order-product-photo',
+				array( $this, 'product_photo_page_html' )
+			);
+		}
+
 		if ( $this->is_feature_enabled( 'perf_monitor' ) ) {
 			add_submenu_page(
 				'flexible-minimum-order-settings',
@@ -438,13 +543,15 @@ class FLEXMIOR_Settings_Page {
 			case 'price_tracking':
 				return (bool) get_option( 'flexmior_feature_price_tracking_enabled', 0 );
 			case 'advent_calendar':
-				// Locked / "Coming soon" — keep the submenu hidden regardless of any
-				// stored option. Restore the get_option() check to release it.
-				return false;
+				return (bool) get_option( 'flexmior_feature_advent_calendar_enabled', 0 );
 			case 'email_capture':
 				return (bool) get_option( 'flexmior_feature_email_capture_enabled', 0 );
 			case 'perf_monitor':
 				return (bool) get_option( 'flexmior_feature_perf_monitor_enabled', 0 );
+			case 'withdrawal':
+				return (bool) get_option( 'flexmior_feature_withdrawal_enabled', 0 );
+			case 'product_photo':
+				return (bool) get_option( 'flexmior_feature_product_photo_enabled', 0 );
 			default:
 				return false;
 		}
@@ -720,6 +827,19 @@ class FLEXMIOR_Settings_Page {
 	/**
 	 * Email Capture page
 	 */
+	public function withdrawal_page_html() {
+		require FLEXMIOR_PLUGIN_DIR . 'includes/views/view-withdrawal.php';
+	}
+
+	/**
+	 * Product Photo Upload settings page.
+	 *
+	 * @return void
+	 */
+	public function product_photo_page_html() {
+		require FLEXMIOR_PLUGIN_DIR . 'includes/views/view-product-photo.php';
+	}
+
 	public function health_page_html() {
 		wp_enqueue_script( 'flexmior-perf', FLEXMIOR_PLUGIN_URL . 'assets/perf-monitor.js', array( 'jquery' ), FLEXMIOR_VERSION, true );
 		wp_enqueue_style( 'flexmior-perf', FLEXMIOR_PLUGIN_URL . 'assets/perf-monitor.css', array(), FLEXMIOR_VERSION );

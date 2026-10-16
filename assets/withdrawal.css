@@ -1,0 +1,77 @@
+/* Withdrawal from contract — front-end form.
+   Deliberately plain and theme-friendly: inherits the theme's font and colours,
+   and only sets structure, spacing and the states the flow needs. */
+
+.fmo-wd { max-width: 640px; margin: 0 0 24px; }
+.fmo-wd-heading { margin: 0 0 6px; }
+.fmo-wd-intro { margin: 0 0 18px; opacity: .85; line-height: 1.6; }
+
+.fmo-wd-fields { display: grid; gap: 14px; margin-bottom: 16px; }
+@media (min-width: 540px) { .fmo-wd-fields { grid-template-columns: 1fr 1fr; } }
+.fmo-wd-fields label { display: flex; flex-direction: column; gap: 6px; }
+.fmo-wd-fields label > span { font-weight: 600; font-size: .92em; }
+.fmo-wd input[type="text"],
+.fmo-wd input[type="email"],
+.fmo-wd input[type="number"],
+.fmo-wd textarea {
+	width: 100%; padding: 10px 12px; border: 1px solid currentColor;
+	border-color: rgba(0, 0, 0, .22); border-radius: 8px;
+	font: inherit; color: inherit; background: transparent; box-sizing: border-box;
+}
+.fmo-wd textarea { resize: vertical; }
+.fmo-wd input:focus, .fmo-wd textarea:focus { outline: 2px solid currentColor; outline-offset: 1px; }
+
+/* Buttons stay neutral so the theme's own button styling can take over. */
+.fmo-wd-btn {
+	display: inline-block; padding: 11px 20px; border-radius: 8px; cursor: pointer;
+	font: inherit; font-weight: 600; border: 1px solid rgba(0, 0, 0, .22);
+	background: transparent; color: inherit;
+}
+.fmo-wd-btn:disabled { opacity: .55; cursor: default; }
+.fmo-wd-primary { background: #111827; border-color: #111827; color: #fff; }
+.fmo-wd-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+
+/* Order summary card, shown on both the picking and the confirm step. */
+.fmo-wd-order-card {
+	display: grid; gap: 4px 18px; padding: 14px 16px; margin-bottom: 18px;
+	border: 1px solid rgba(0, 0, 0, .12); border-radius: 10px; font-size: .95em;
+}
+@media (min-width: 540px) { .fmo-wd-order-card { grid-template-columns: 1fr 1fr; } }
+.fmo-wd-deadline { opacity: .85; }
+
+.fmo-wd-pick-label { font-weight: 600; margin: 0 0 10px; }
+
+/* One row per order line; ticking it reveals the quantity. */
+.fmo-wd-item {
+	display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 8px;
+	border: 1px solid rgba(0, 0, 0, .12); border-radius: 10px; cursor: pointer;
+}
+.fmo-wd-item.is-picked { border-color: currentColor; background: rgba(0, 0, 0, .03); }
+.fmo-wd-item input[type="checkbox"] { flex: 0 0 auto; width: 18px; height: 18px; margin: 0; }
+.fmo-wd-item-body { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.fmo-wd-item-name { font-weight: 600; }
+.fmo-wd-item-meta { font-size: .88em; opacity: .7; }
+.fmo-wd-qty { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; font-size: .85em; }
+.fmo-wd-qty span { opacity: .7; }
+.fmo-wd-qty input { width: 76px; padding: 7px 9px; }
+
+.fmo-wd-reason-wrap { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }
+.fmo-wd-reason-wrap > span { font-weight: 600; font-size: .92em; }
+
+/* The confirm step must read as a decision, not another form. */
+.fmo-wd-sum-label { margin: 4px 0 6px; }
+.fmo-wd-sum-list { margin: 0 0 12px; padding-left: 20px; }
+.fmo-wd-sum-reason { margin: 0 0 12px; font-style: italic; opacity: .85; }
+.fmo-wd-warning {
+	padding: 12px 14px; border-radius: 10px; line-height: 1.55; margin: 0;
+	border: 1px solid rgba(220, 53, 69, .35); background: rgba(220, 53, 69, .06);
+}
+
+.fmo-wd-success {
+	padding: 14px 16px; border-radius: 10px; margin: 0; line-height: 1.6;
+	border: 1px solid rgba(70, 180, 80, .4); background: rgba(70, 180, 80, .08);
+}
+
+.fmo-wd-msg { margin: 12px 0 0; min-height: 1.4em; }
+.fmo-wd-msg.err { color: #b02a37; }
+.fmo-wd-msg.ok { color: #157347; }

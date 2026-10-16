@@ -38,6 +38,15 @@ class Flexmior_Email_Klaviyo extends Flexmior_Email_Provider {
 	}
 
 	/**
+	 * Klaviyo.
+	 *
+	 * @return string
+	 */
+	public function site_url() {
+		return 'https://www.klaviyo.com/';
+	}
+
+	/**
 	 * Credential fields.
 	 *
 	 * @return array
@@ -47,10 +56,12 @@ class Flexmior_Email_Klaviyo extends Flexmior_Email_Provider {
 			'api_key' => array(
 				'label' => __( 'Private API key', 'flexible-minimum-order' ),
 				'help'  => __( 'Klaviyo → Settings → API keys. Starts with pk_.', 'flexible-minimum-order' ),
+				'url'   => 'https://www.klaviyo.com/settings/account/api-keys',
 			),
 			'list_id' => array(
 				'label' => __( 'List ID', 'flexible-minimum-order' ),
 				'help'  => __( 'Audience → Lists & Segments. The id is in the list URL.', 'flexible-minimum-order' ),
+				'url'   => 'https://www.klaviyo.com/lists',
 			),
 		);
 	}

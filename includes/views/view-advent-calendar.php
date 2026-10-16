@@ -141,9 +141,10 @@ $adv_coupons = get_posts(
 <style>
 /* Settings row — this screen opts out of the global two-column .fmo-field grid,
    which puts help text in the label column, away from the input it describes. */
-.fmo-advset { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; align-items: start; margin-top: 24px; }
-@media (max-width: 1400px) { .fmo-advset { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 900px)  { .fmo-advset { grid-template-columns: 1fr; } }
+.fmo-advset { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(300px, 1fr); gap: 20px; align-items: start; margin-top: 24px; }
+.fmo-advset-main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.fmo-advset-side { display: flex; flex-direction: column; gap: 20px; position: sticky; top: 32px; }
+@media (max-width: 960px) { .fmo-advset { grid-template-columns: 1fr; } .fmo-advset-side { position: static; } }
 .fmo-advset-card .fmo-card-body { display: flex; flex-direction: column; gap: 18px; }
 
 .fmo-advset-f { display: flex; flex-direction: column; gap: 6px; }
@@ -176,12 +177,27 @@ $adv_coupons = get_posts(
 .fmo-advset-rule-group { border: 1px solid #f0f0f1; border-radius: 10px; padding: 14px; transition: border-color .15s, background .15s; }
 .fmo-advset-rule-group.is-on { border-color: #c3d9f0; background: #f8fbff; }
 
-/* The streak count belongs to the bonus toggle, so it lives inside it and dims
-   when the bonus is off instead of floating as an unrelated field. */
-.fmo-advset-nested { margin: 12px 0 0 28px; display: flex; flex-direction: column; gap: 5px; }
+/* Accordion: a group's detail panel is folded away until its toggle is on, so
+   an unused rule (the whole email gate) takes one line instead of a screenful.
+   A caret on the header says it opens. */
+.fmo-advset-rule-group > .fmo-advset-rule { position: relative; padding-right: 26px; }
+.fmo-advset-rule-group > .fmo-advset-rule::after {
+	content: ""; position: absolute; right: 3px; top: 4px;
+	width: 8px; height: 8px;
+	border-right: 2px solid #8a94a6; border-bottom: 2px solid #8a94a6;
+	transform: rotate(-45deg); transition: transform .2s ease;
+}
+.fmo-advset-rule-group.is-on > .fmo-advset-rule::after { transform: rotate(45deg); }
+
+.fmo-advset-nested {
+	display: flex; flex-direction: column; gap: 5px;
+	margin: 0 0 0 28px;
+	max-height: 0; overflow: hidden; opacity: 0;
+	transition: max-height .28s ease, opacity .2s ease, margin-top .28s ease;
+}
+.fmo-advset-rule-group.is-on .fmo-advset-nested { max-height: 1600px; opacity: 1; margin-top: 12px; }
 .fmo-advset-nested > label { font-size: 12px; font-weight: 600; color: #1d2327; }
 .fmo-advset-nested input[type="number"] { width: 90px; }
-.fmo-advset-rule-group:not(.is-on) .fmo-advset-nested { opacity: .45; pointer-events: none; }
 
 .fmo-adv-iconrow { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
 .fmo-adv-iconprev { position: relative; display: inline-flex; align-items: center; justify-content: center;
@@ -238,7 +254,7 @@ $adv_coupons = get_posts(
 .fmo-advset-runs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
 .fmo-advset-runs .k { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #646970; }
 .fmo-advset-runs .v { font-weight: 600; color: #1d2327; }
-.fmo-advset-runs .arrow { color: #646970; }
+.fmo-advset-runs .fmo-advset-arrow { color: #646970; }
 
 .fmo-advset-state { margin: 0; font-size: 12px; padding: 7px 11px; border-radius: 8px; }
 .fmo-advset-state.is-live { background: #edfaef; color: #1c6b2b; }
@@ -320,6 +336,7 @@ $adv_coupons = get_posts(
 
 		<div class="fmo-settings-container">
 			<div class="fmo-advset">
+				<div class="fmo-advset-main">
 
 				<div class="fmo-card fmo-advset-card">
 					<h2 class="fmo-card-title"><?php esc_html_e( 'Calendar', 'flexible-minimum-order' ); ?></h2>
@@ -538,6 +555,9 @@ $adv_coupons = get_posts(
 					</div>
 				</div>
 
+				</div><!-- /.fmo-advset-main -->
+
+				<aside class="fmo-advset-side">
 				<div class="fmo-card fmo-advset-card">
 					<h2 class="fmo-card-title"><?php esc_html_e( 'How to show it', 'flexible-minimum-order' ); ?></h2>
 					<div class="fmo-card-body">
@@ -555,7 +575,7 @@ $adv_coupons = get_posts(
 							<div class="fmo-advset-runs">
 								<span class="k"><?php esc_html_e( 'Runs', 'flexible-minimum-order' ); ?></span>
 								<span class="v"><?php echo esc_html( $flexmior_adv->door_date( 1 ) ); ?></span>
-								<span class="arrow">&rarr;</span>
+								<span class="fmo-advset-arrow">&rarr;</span>
 								<span class="v"><?php echo esc_html( $flexmior_adv->door_date( $adv_days ) ); ?></span>
 							</div>
 							<?php
@@ -576,6 +596,7 @@ $adv_coupons = get_posts(
 
 					</div>
 				</div>
+				</aside>
 
 			</div>
 

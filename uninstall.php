@@ -40,6 +40,7 @@ function flexmior_uninstall_site() {
 		'flexmior_email_sync',
 		'flexmior_auto_scan_urls',
 		'flexmior_perf_prune',
+		'flexmior_photo_cleanup',
 	) as $flexmior_hook ) {
 		wp_clear_scheduled_hook( $flexmior_hook );
 	}
@@ -81,6 +82,7 @@ function flexmior_uninstall_site() {
 		'flexmior_perf_samples',
 		'flexmior_perf_plugins',
 		'flexmior_perf_events',
+		'flexmior_withdrawals',
 	) as $flexmior_table ) {
 		$flexmior_name = $wpdb->prefix . $flexmior_table;
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is built from $wpdb->prefix and a fixed list.
@@ -93,10 +95,43 @@ function flexmior_uninstall_site() {
 	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->postmeta} WHERE meta_key LIKE %s", $wpdb->esc_like( '_flexmior_' ) . '%' ) );
 	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->usermeta} WHERE meta_key LIKE %s", $wpdb->esc_like( 'flexmior_' ) . '%' ) );
 	// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+	// Customer-uploaded product photos live as files, not rows.
+	$flexmior_uploads = wp_upload_dir();
+	flexmior_rrmdir( trailingslashit( $flexmior_uploads['basedir'] ) . 'flexmior-photos' );
+}
+
+/**
+ * Recursively delete a directory inside wp-content/uploads.
+ *
+ * @param string $dir Absolute path.
+ * @return void
+ */
+function flexmior_rrmdir( $dir ) {
+	if ( '' === $dir || ! is_dir( $dir ) ) {
+		return;
+	}
+	$items = glob( trailingslashit( $dir ) . '*' );
+	if ( is_array( $items ) ) {
+		foreach ( $items as $item ) {
+			if ( is_dir( $item ) ) {
+				flexmior_rrmdir( $item );
+			} else {
+				wp_delete_file( $item );
+			}
+		}
+	}
+	// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- removing our own emptied upload folder.
+	@rmdir( $dir );
 }
 
 if ( is_multisite() ) {
-	foreach ( get_sites( array( 'fields' => 'ids', 'number' => 0 ) ) as $flexmior_site_id ) {
+	foreach ( get_sites(
+		array(
+			'fields' => 'ids',
+			'number' => 0,
+		)
+	) as $flexmior_site_id ) {
 		switch_to_blog( $flexmior_site_id );
 		flexmior_uninstall_site();
 		restore_current_blog();

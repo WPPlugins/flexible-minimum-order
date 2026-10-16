@@ -38,11 +38,26 @@ abstract class Flexmior_Email_Provider {
 	abstract public function label();
 
 	/**
-	 * Credential fields this provider needs: key => array( label, help ).
+	 * Credential fields this provider needs: key => array( label, help, url ).
 	 *
-	 * @return array<string,array{label:string,help:string}>
+	 * `url` is optional and points at the exact screen in the service where the
+	 * credential is found, so the merchant does not have to hunt for it.
+	 *
+	 * @return array<string,array{label:string,help:string,url?:string}>
 	 */
 	abstract public function fields();
+
+	/**
+	 * The service's own site, for merchants who do not have an account yet.
+	 *
+	 * Not abstract: a provider added from outside the plugin stays valid without
+	 * one, and the admin simply shows no link.
+	 *
+	 * @return string
+	 */
+	public function site_url() {
+		return '';
+	}
 
 	/**
 	 * Send a contact to the provider.

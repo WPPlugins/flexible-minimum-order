@@ -33,6 +33,15 @@ class Flexmior_Email_Brevo extends Flexmior_Email_Provider {
 	}
 
 	/**
+	 * Brevo.
+	 *
+	 * @return string
+	 */
+	public function site_url() {
+		return 'https://www.brevo.com/';
+	}
+
+	/**
 	 * Credential fields.
 	 *
 	 * @return array
@@ -42,10 +51,12 @@ class Flexmior_Email_Brevo extends Flexmior_Email_Provider {
 			'api_key' => array(
 				'label' => __( 'API key (v3)', 'flexible-minimum-order' ),
 				'help'  => __( 'Brevo → SMTP & API → API keys.', 'flexible-minimum-order' ),
+				'url'   => 'https://app.brevo.com/settings/keys/api',
 			),
 			'list_id' => array(
 				'label' => __( 'List ID', 'flexible-minimum-order' ),
 				'help'  => __( 'Contacts → Lists. Use the numeric id shown for the list.', 'flexible-minimum-order' ),
+				'url'   => 'https://app.brevo.com/contact/list-listing',
 			),
 		);
 	}

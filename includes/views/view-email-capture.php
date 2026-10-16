@@ -98,6 +98,8 @@ if ( $fmo_have ) {
 .fmo-em-prov-body input { width: 100%; }
 .fmo-em-prov-body .help { font-size: 11px; color: #646970; margin-top: 2px; line-height: 1.5; }
 .fmo-em-badge { margin-left: auto; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #f0f0f1; color: #646970; }
+.fmo-em-link { font-size: 11px; text-decoration: none; white-space: nowrap; }
+.fmo-em-link span { font-size: 10px; }
 .fmo-em-badge.ready { background: #d4edda; color: #155724; }
 .fmo-em-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .fmo-em-stat { border: 1px solid #e2e4e7; border-radius: 10px; padding: 12px; text-align: center; }
@@ -128,12 +130,27 @@ if ( $fmo_have ) {
 					<div class="fmo-card">
 						<h2 class="fmo-card-title"><?php esc_html_e( 'Mailing list services', 'flexible-minimum-order' ); ?></h2>
 						<div class="fmo-card-body">
+							<p class="fmo-section-subtitle" style="margin-top:0;">
+								<?php esc_html_e( 'Switch on the service you already use. If you have none, the links below open each one — you only need an account and the two values asked for here.', 'flexible-minimum-order' ); ?>
+							</p>
 							<?php foreach ( $fmo_providers as $pid => $provider ) : ?>
 								<?php $on = (bool) get_option( 'flexmior_email_' . $pid . '_enabled', 0 ); ?>
 								<div class="fmo-em-prov <?php echo $on ? 'is-on' : ''; ?>">
 									<div class="fmo-em-prov-head">
 										<input type="checkbox" name="enable_<?php echo esc_attr( $pid ); ?>" value="1" <?php checked( $on ); ?>>
 										<strong><?php echo esc_html( $provider->label() ); ?></strong>
+										<?php if ( '' !== $provider->site_url() ) : ?>
+										<a class="fmo-em-link" href="<?php echo esc_url( $provider->site_url() ); ?>" target="_blank" rel="noopener noreferrer">
+											<?php
+											printf(
+												/* translators: %s: name of the email marketing service, e.g. Mailchimp. */
+												esc_html__( 'Open %s', 'flexible-minimum-order' ),
+												esc_html( $provider->label() )
+											);
+											?>
+											<span aria-hidden="true">&#8599;</span>
+										</a>
+										<?php endif; ?>
 										<span class="fmo-em-badge <?php echo $provider->is_configured() ? 'ready' : ''; ?>">
 											<?php echo $provider->is_configured() ? esc_html__( 'configured', 'flexible-minimum-order' ) : esc_html__( 'not set up', 'flexible-minimum-order' ); ?>
 										</span>
@@ -147,7 +164,12 @@ if ( $fmo_have ) {
 													value="<?php echo esc_attr( '' !== $val && 'api_key' === $key ? str_repeat( '•', 8 ) . substr( $val, -4 ) : $val ); ?>"
 													autocomplete="off" spellcheck="false">
 											</label>
-											<p class="help"><?php echo esc_html( $field['help'] ); ?></p>
+											<p class="help">
+												<?php echo esc_html( $field['help'] ); ?>
+												<?php if ( ! empty( $field['url'] ) ) : ?>
+													<a class="fmo-em-link" href="<?php echo esc_url( $field['url'] ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Where to find it', 'flexible-minimum-order' ); ?> <span aria-hidden="true">&#8599;</span></a>
+												<?php endif; ?>
+											</p>
 										<?php endforeach; ?>
 									</div>
 								</div>

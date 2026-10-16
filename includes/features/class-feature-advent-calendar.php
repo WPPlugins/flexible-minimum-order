@@ -51,20 +51,6 @@ class Flexmior_Feature_Advent_Calendar extends Flexmior_Feature {
 	}
 
 	/**
-	 * Locked — the Advent Calendar is not released yet and shows as "Coming soon".
-	 *
-	 * While this returns false the feature registers no hooks and its shortcode
-	 * degrades to nothing, regardless of any stored option. To release it, delete
-	 * this override (the master toggle in General Functions takes over again) and
-	 * restore the feature card + submenu gate.
-	 *
-	 * @return bool
-	 */
-	public function is_enabled() {
-		return false;
-	}
-
-	/**
 	 * The shortcode stays registered even when the feature is off, so a page
 	 * containing it degrades to nothing instead of printing raw shortcode text.
 	 *

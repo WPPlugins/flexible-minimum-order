@@ -33,6 +33,15 @@ class Flexmior_Email_Mailerlite extends Flexmior_Email_Provider {
 	}
 
 	/**
+	 * MailerLite.
+	 *
+	 * @return string
+	 */
+	public function site_url() {
+		return 'https://www.mailerlite.com/';
+	}
+
+	/**
 	 * Credential fields.
 	 *
 	 * @return array
@@ -42,10 +51,12 @@ class Flexmior_Email_Mailerlite extends Flexmior_Email_Provider {
 			'api_key'  => array(
 				'label' => __( 'API key', 'flexible-minimum-order' ),
 				'help'  => __( 'MailerLite → Integrations → MailerLite API.', 'flexible-minimum-order' ),
+				'url'   => 'https://dashboard.mailerlite.com/integrations/api',
 			),
 			'group_id' => array(
 				'label' => __( 'Group ID', 'flexible-minimum-order' ),
 				'help'  => __( 'Subscribers → Groups. The id appears in the group URL.', 'flexible-minimum-order' ),
+				'url'   => 'https://dashboard.mailerlite.com/groups',
 			),
 		);
 	}
