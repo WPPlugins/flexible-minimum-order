@@ -72,34 +72,22 @@ class FLEXMIOR_Settings_Page {
 			wp_send_json_success( array( 'saved' => true ) );
 		}
 
-		$features = array(
-			'minimum_order',
-			'product_links',
-			'auto_add_product',
-			'url_transliteration',
-			'redirect',
-			'checkout_field_editor',
-			'price_variation',
-			'size_chart',
-			'product_generator',
-			'bulk_edit',
-			'mass_discount',
-			'quick_order',
-			'conditional_free_shipping',
-			'bgn_eur',
-			'bogo',
-			'price_tracking',
-			'email_capture',
-			'perf_monitor',
-			'withdrawal',
-			'advent_calendar',
-			'product_photo',
-		);
-		if ( ! in_array( $key, $features, true ) ) {
+		if ( ! in_array( $key, self::feature_ids(), true ) ) {
 			wp_send_json_error( array( 'message' => __( 'Unknown feature.', 'flexible-minimum-order' ) ), 400 );
 		}
 
 		update_option( 'flexmior_feature_' . $key . '_enabled', $enabled );
+
+		// Feature modules load on demand, so a just-enabled one is not in memory
+		// yet on this request — load its class and dependencies before touching
+		// its storage.
+		if ( $enabled && class_exists( 'FLEXMIOR_Plugin' ) ) {
+			$fmo_plugin = FLEXMIOR_Plugin::get_instance();
+			if ( $fmo_plugin ) {
+				$fmo_plugin->load_feature_class( $key );
+				$fmo_plugin->load_feature_deps( $key );
+			}
+		}
 
 		// First time on: make sure the feature's storage exists.
 		if ( $enabled && 'quick_order' === $key && class_exists( 'Flexmior_Quick_Order' ) ) {
@@ -131,6 +119,186 @@ class FLEXMIOR_Settings_Page {
 	/**
 	 * Добавяне на меню в админ панела
 	 */
+	/**
+	 * Admin submenu pages, in display order. Each row is one page; "feature"
+	 * null means always shown, otherwise the page appears only when that
+	 * feature is enabled.
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function menu_items() {
+		return array(
+			array(
+				'feature'    => null,
+				'page_title' => esc_html__( 'General Functions', 'flexible-minimum-order' ),
+				'menu_title' => esc_html__( 'General Functions', 'flexible-minimum-order' ),
+				'slug'       => 'flexible-minimum-order-settings',
+				'callback'   => 'general_functions_page_html',
+			),
+			array(
+				'feature'    => 'minimum_order',
+				'page_title' => esc_html__( 'Minimum Order', 'flexible-minimum-order' ),
+				'menu_title' => esc_html__( 'Minimum Order', 'flexible-minimum-order' ),
+				'slug'       => 'flexmior-minimum-order-settings',
+				'callback'   => 'main_settings_page_html',
+			),
+			array(
+				'feature'    => 'product_links',
+				'page_title' => esc_html__( 'Product Links', 'flexible-minimum-order' ),
+				'menu_title' => esc_html__( 'Product Links', 'flexible-minimum-order' ),
+				'slug'       => 'flexmior-product-links',
+				'callback'   => 'product_links_page_html',
+			),
+			array(
+				'feature'    => 'auto_add_product',
+				'page_title' => esc_html__( 'Auto Add Product', 'flexible-minimum-order' ),
+				'menu_title' => esc_html__( 'Auto Add Product', 'flexible-minimum-order' ),
+				'slug'       => 'flexmior-auto-add-product',
+				'callback'   => 'auto_add_product_page_html',
+			),
+			array(
+				'feature'    => 'url_transliteration',
+				'page_title' => esc_html__( 'URL Transliteration', 'flexible-minimum-order' ),
+				'menu_title' => esc_html__( 'URL Transliteration', 'flexible-minimum-order' ),
+				'slug'       => 'flexmior-url-transliteration',
+				'callback'   => 'url_transliteration_page_html',
+			),
+			array(
+				'feature'    => 'redirect',
+				'page_title' => esc_html__( 'Redirect', 'flexible-minimum-order' ),
+				'menu_title' => esc_html__( 'Redirect', 'flexible-minimum-order' ),
+				'slug'       => 'flexmior-redirect',
+				'callback'   => 'redirect_page_html',
+			),
+			array(
+				'feature'    => 'checkout_field_editor',
+				'page_title' => esc_html__( 'Checkout Field Editor', 'flexible-minimum-order' ),
+				'menu_title' => esc_html__( 'Checkout Field Editor', 'flexible-minimum-order' ),
+				'slug'       => 'flexmior-checkout-field-editor',
+				'callback'   => 'checkout_field_editor_page_html',
+			),
+			array(
+				'feature'    => 'price_variation',
+				'page_title' => esc_html__( 'Price Variation', 'flexible-minimum-order' ),
+				'menu_title' => esc_html__( 'Price Variation', 'flexible-minimum-order' ),
+				'slug'       => 'flexmior-price-variation',
+				'callback'   => 'price_variation_page_html',
+			),
+			array(
+				'feature'    => 'size_chart',
+				'page_title' => esc_html__( 'Size Chart', 'flexible-minimum-order' ),
+				'menu_title' => esc_html__( 'Size Chart', 'flexible-minimum-order' ) . ' (Beta)',
+				'slug'       => 'flexible-minimum-order-size-chart',
+				'callback'   => 'size_chart_page_html',
+			),
+			array(
+				'feature'    => 'product_generator',
+				'page_title' => esc_html__( 'Product Generator', 'flexible-minimum-order' ),
+				'menu_title' => esc_html__( 'Product Generator', 'flexible-minimum-order' ),
+				'slug'       => 'flexible-minimum-order-product-generator',
+				'callback'   => 'product_generator_page_html',
+			),
+			array(
+				'feature'    => 'bulk_edit',
+				'page_title' => esc_html__( 'Bulk Edit Products', 'flexible-minimum-order' ),
+				'menu_title' => esc_html__( 'Bulk Edit Products', 'flexible-minimum-order' ),
+				'slug'       => 'flexible-minimum-order-bulk-edit',
+				'callback'   => 'bulk_edit_page_html',
+			),
+			array(
+				'feature'    => 'mass_discount',
+				'page_title' => esc_html__( 'Mass Discount', 'flexible-minimum-order' ),
+				'menu_title' => esc_html__( 'Mass Discount', 'flexible-minimum-order' ),
+				'slug'       => 'flexible-minimum-order-mass-discount',
+				'callback'   => 'mass_discount_page_html',
+			),
+			array(
+				'feature'    => 'quick_order',
+				'page_title' => esc_html__( 'Quick Orders', 'flexible-minimum-order' ),
+				'menu_title' => esc_html__( 'Quick Orders', 'flexible-minimum-order' ),
+				'slug'       => 'flexmior-quick-orders',
+				'callback'   => 'quick_orders_list_page_html',
+			),
+			array(
+				'feature'    => 'quick_order',
+				'page_title' => esc_html__( 'Quick Order Settings', 'flexible-minimum-order' ),
+				'menu_title' => esc_html__( 'Quick Order Settings', 'flexible-minimum-order' ),
+				'slug'       => 'flexmior-quick-order',
+				'callback'   => 'quick_order_settings_page_html',
+			),
+			array(
+				'feature'    => 'conditional_free_shipping',
+				'page_title' => esc_html__( 'Conditional Free Shipping', 'flexible-minimum-order' ),
+				'menu_title' => esc_html__( 'Conditional Free Shipping', 'flexible-minimum-order' ),
+				'slug'       => 'flexible-minimum-order-conditional-free-shipping',
+				'callback'   => 'conditional_free_shipping_page_html',
+			),
+			array(
+				'feature'    => 'bgn_eur',
+				'page_title' => esc_html__( 'Secondary Currency', 'flexible-minimum-order' ),
+				'menu_title' => esc_html__( 'Secondary Currency', 'flexible-minimum-order' ),
+				'slug'       => 'flexible-minimum-order-bgn-eur',
+				'callback'   => 'bgn_eur_page_html',
+			),
+			array(
+				'feature'    => 'bogo',
+				'page_title' => esc_html__( 'Buy X Get Y Free', 'flexible-minimum-order' ),
+				'menu_title' => esc_html__( 'Buy X Get Y Free', 'flexible-minimum-order' ),
+				'slug'       => 'flexible-minimum-order-bogo',
+				'callback'   => 'bogo_page_html',
+			),
+			array(
+				'feature'    => 'price_tracking',
+				'page_title' => esc_html__( 'Price Tracking', 'flexible-minimum-order' ),
+				'menu_title' => esc_html__( 'Price Tracking', 'flexible-minimum-order' ),
+				'slug'       => 'flexible-minimum-order-price-tracking',
+				'callback'   => 'price_tracking_page_html',
+			),
+			array(
+				'feature'    => 'advent_calendar',
+				'page_title' => esc_html__( 'Advent Calendar', 'flexible-minimum-order' ),
+				'menu_title' => esc_html__( 'Advent Calendar', 'flexible-minimum-order' ),
+				'slug'       => 'flexible-minimum-order-advent-calendar',
+				'callback'   => 'advent_calendar_page_html',
+			),
+			array(
+				'feature'    => 'email_capture',
+				'page_title' => esc_html__( 'Email Capture', 'flexible-minimum-order' ),
+				'menu_title' => esc_html__( 'Email Capture', 'flexible-minimum-order' ),
+				'slug'       => 'flexible-minimum-order-email-capture',
+				'callback'   => 'email_capture_page_html',
+			),
+			array(
+				'feature'    => 'withdrawal',
+				'page_title' => esc_html__( 'Withdrawal', 'flexible-minimum-order' ),
+				'menu_title' => esc_html__( 'Withdrawal', 'flexible-minimum-order' ),
+				'slug'       => 'flexible-minimum-order-withdrawal',
+				'callback'   => 'withdrawal_page_html',
+			),
+			array(
+				'feature'    => 'product_photo',
+				'page_title' => esc_html__( 'Product Photo Upload', 'flexible-minimum-order' ),
+				'menu_title' => esc_html__( 'Product Photo', 'flexible-minimum-order' ),
+				'slug'       => 'flexible-minimum-order-product-photo',
+				'callback'   => 'product_photo_page_html',
+			),
+			array(
+				'feature'    => 'perf_monitor',
+				'page_title' => esc_html__( 'Health & Load', 'flexible-minimum-order' ),
+				'menu_title' => esc_html__( 'Health & Load', 'flexible-minimum-order' ),
+				'slug'       => 'flexible-minimum-order-health',
+				'callback'   => 'health_page_html',
+			),
+			array(
+				'feature'    => null,
+				'page_title' => esc_html__( 'About', 'flexible-minimum-order' ),
+				'menu_title' => esc_html__( 'About', 'flexible-minimum-order' ),
+				'slug'       => 'flexible-minimum-order-about',
+				'callback'   => 'about_page_html',
+			),
+		);
+	}
+
 	public function add_menu() {
 
 		// Определяме пътя към иконата за dashboard менюто.
@@ -163,273 +331,21 @@ class FLEXMIOR_Settings_Page {
 			56
 		);
 
-		// Добавяме подменю "General Functions" (първо подменю)
-		add_submenu_page(
-			'flexible-minimum-order-settings',
-			esc_html__( 'General Functions', 'flexible-minimum-order' ),
-			esc_html__( 'General Functions', 'flexible-minimum-order' ),
-			'manage_options',
-			'flexible-minimum-order-settings',
-			array( $this, 'general_functions_page_html' )
-		);
-
-		// Добавяме подменю "Minimum Order" - само ако е активирано.
-		if ( $this->is_feature_enabled( 'minimum_order' ) ) {
+		// Submenu pages — one data row each in menu_items(). Feature-gated rows show
+		// only when enabled; General Functions and About are always present.
+		foreach ( $this->menu_items() as $fmo_item ) {
+			if ( null !== $fmo_item['feature'] && ! $this->is_feature_enabled( $fmo_item['feature'] ) ) {
+				continue;
+			}
 			add_submenu_page(
 				'flexible-minimum-order-settings',
-				esc_html__( 'Minimum Order', 'flexible-minimum-order' ),
-				esc_html__( 'Minimum Order', 'flexible-minimum-order' ),
+				$fmo_item['page_title'],
+				$fmo_item['menu_title'],
 				'manage_options',
-				'flexmior-minimum-order-settings',
-				array( $this, 'main_settings_page_html' )
+				$fmo_item['slug'],
+				array( $this, $fmo_item['callback'] )
 			);
 		}
-
-		// Добавяме подменю "Product Links" - само ако е активирано.
-		if ( $this->is_feature_enabled( 'product_links' ) ) {
-			add_submenu_page(
-				'flexible-minimum-order-settings',
-				'Product Links',
-				'Product Links',
-				'manage_options',
-				'flexmior-product-links',
-				array( $this, 'product_links_page_html' )
-			);
-		}
-
-		// Добавяме подменю "Auto Add Product" - само ако е активирано.
-		if ( $this->is_feature_enabled( 'auto_add_product' ) ) {
-			add_submenu_page(
-				'flexible-minimum-order-settings',
-				esc_html__( 'Auto Add Product', 'flexible-minimum-order' ),
-				esc_html__( 'Auto Add Product', 'flexible-minimum-order' ),
-				'manage_options',
-				'flexmior-auto-add-product',
-				array( $this, 'auto_add_product_page_html' )
-			);
-		}
-
-		// Добавяме подменю "URL Transliteration" - само ако е активирано.
-		if ( $this->is_feature_enabled( 'url_transliteration' ) ) {
-			add_submenu_page(
-				'flexible-minimum-order-settings',
-				esc_html__( 'URL Transliteration', 'flexible-minimum-order' ),
-				esc_html__( 'URL Transliteration', 'flexible-minimum-order' ),
-				'manage_options',
-				'flexmior-url-transliteration',
-				array( $this, 'url_transliteration_page_html' )
-			);
-		}
-
-		// Добавяме подменю "Redirect" - само ако е активирано.
-		if ( $this->is_feature_enabled( 'redirect' ) ) {
-			add_submenu_page(
-				'flexible-minimum-order-settings',
-				esc_html__( 'Redirect', 'flexible-minimum-order' ),
-				esc_html__( 'Redirect', 'flexible-minimum-order' ),
-				'manage_options',
-				'flexmior-redirect',
-				array( $this, 'redirect_page_html' )
-			);
-		}
-
-		// Добавяме подменю "Checkout Field Editor" - само ако е активирано.
-		if ( $this->is_feature_enabled( 'checkout_field_editor' ) ) {
-			add_submenu_page(
-				'flexible-minimum-order-settings',
-				esc_html__( 'Checkout Field Editor', 'flexible-minimum-order' ),
-				esc_html__( 'Checkout Field Editor', 'flexible-minimum-order' ),
-				'manage_options',
-				'flexmior-checkout-field-editor',
-				array( $this, 'checkout_field_editor_page_html' )
-			);
-		}
-
-		// Добавяме подменю "Price Variation" - само ако е активирано.
-		if ( $this->is_feature_enabled( 'price_variation' ) ) {
-			add_submenu_page(
-				'flexible-minimum-order-settings',
-				esc_html__( 'Price Variation', 'flexible-minimum-order' ),
-				esc_html__( 'Price Variation', 'flexible-minimum-order' ),
-				'manage_options',
-				'flexmior-price-variation',
-				array( $this, 'price_variation_page_html' )
-			);
-		}
-
-		// Добавяме подменю "Size Chart" - само ако е активирано.
-		if ( $this->is_feature_enabled( 'size_chart' ) ) {
-			add_submenu_page(
-				'flexible-minimum-order-settings',
-				esc_html__( 'Size Chart', 'flexible-minimum-order' ),
-				esc_html__( 'Size Chart', 'flexible-minimum-order' ) . ' (Beta)',
-				'manage_options',
-				'flexible-minimum-order-size-chart',
-				array( $this, 'size_chart_page_html' )
-			);
-		}
-
-		// Добавяме подменю "Product Generator" - само ако е активирано.
-		if ( $this->is_feature_enabled( 'product_generator' ) ) {
-			add_submenu_page(
-				'flexible-minimum-order-settings',
-				esc_html__( 'Product Generator', 'flexible-minimum-order' ),
-				esc_html__( 'Product Generator', 'flexible-minimum-order' ),
-				'manage_options',
-				'flexible-minimum-order-product-generator',
-				array( $this, 'product_generator_page_html' )
-			);
-		}
-
-		if ( $this->is_feature_enabled( 'bulk_edit' ) ) {
-			add_submenu_page(
-				'flexible-minimum-order-settings',
-				esc_html__( 'Bulk Edit Products', 'flexible-minimum-order' ),
-				esc_html__( 'Bulk Edit Products', 'flexible-minimum-order' ),
-				'manage_options',
-				'flexible-minimum-order-bulk-edit',
-				array( $this, 'bulk_edit_page_html' )
-			);
-		}
-
-		if ( $this->is_feature_enabled( 'mass_discount' ) ) {
-			add_submenu_page(
-				'flexible-minimum-order-settings',
-				esc_html__( 'Mass Discount', 'flexible-minimum-order' ),
-				esc_html__( 'Mass Discount', 'flexible-minimum-order' ),
-				'manage_options',
-				'flexible-minimum-order-mass-discount',
-				array( $this, 'mass_discount_page_html' )
-			);
-		}
-
-		if ( $this->is_feature_enabled( 'quick_order' ) ) {
-			add_submenu_page(
-				'flexible-minimum-order-settings',
-				esc_html__( 'Quick Orders', 'flexible-minimum-order' ),
-				esc_html__( 'Quick Orders', 'flexible-minimum-order' ),
-				'manage_options',
-				'flexmior-quick-orders',
-				array( $this, 'quick_orders_list_page_html' )
-			);
-			add_submenu_page(
-				'flexible-minimum-order-settings',
-				esc_html__( 'Quick Order Settings', 'flexible-minimum-order' ),
-				esc_html__( 'Quick Order Settings', 'flexible-minimum-order' ),
-				'manage_options',
-				'flexmior-quick-order',
-				array( $this, 'quick_order_settings_page_html' )
-			);
-		}
-
-		if ( $this->is_feature_enabled( 'conditional_free_shipping' ) ) {
-			add_submenu_page(
-				'flexible-minimum-order-settings',
-				esc_html__( 'Conditional Free Shipping', 'flexible-minimum-order' ),
-				esc_html__( 'Conditional Free Shipping', 'flexible-minimum-order' ),
-				'manage_options',
-				'flexible-minimum-order-conditional-free-shipping',
-				array( $this, 'conditional_free_shipping_page_html' )
-			);
-		}
-
-		if ( $this->is_feature_enabled( 'bgn_eur' ) ) {
-			add_submenu_page(
-				'flexible-minimum-order-settings',
-				esc_html__( 'Secondary Currency', 'flexible-minimum-order' ),
-				esc_html__( 'Secondary Currency', 'flexible-minimum-order' ),
-				'manage_options',
-				'flexible-minimum-order-bgn-eur',
-				array( $this, 'bgn_eur_page_html' )
-			);
-		}
-
-		if ( $this->is_feature_enabled( 'bogo' ) ) {
-			add_submenu_page(
-				'flexible-minimum-order-settings',
-				esc_html__( 'Buy X Get Y Free', 'flexible-minimum-order' ),
-				esc_html__( 'Buy X Get Y Free', 'flexible-minimum-order' ),
-				'manage_options',
-				'flexible-minimum-order-bogo',
-				array( $this, 'bogo_page_html' )
-			);
-		}
-
-		if ( $this->is_feature_enabled( 'price_tracking' ) ) {
-			add_submenu_page(
-				'flexible-minimum-order-settings',
-				esc_html__( 'Price Tracking', 'flexible-minimum-order' ),
-				esc_html__( 'Price Tracking', 'flexible-minimum-order' ),
-				'manage_options',
-				'flexible-minimum-order-price-tracking',
-				array( $this, 'price_tracking_page_html' )
-			);
-		}
-
-		if ( $this->is_feature_enabled( 'advent_calendar' ) ) {
-			add_submenu_page(
-				'flexible-minimum-order-settings',
-				esc_html__( 'Advent Calendar', 'flexible-minimum-order' ),
-				esc_html__( 'Advent Calendar', 'flexible-minimum-order' ),
-				'manage_options',
-				'flexible-minimum-order-advent-calendar',
-				array( $this, 'advent_calendar_page_html' )
-			);
-		}
-
-		if ( $this->is_feature_enabled( 'email_capture' ) ) {
-			add_submenu_page(
-				'flexible-minimum-order-settings',
-				esc_html__( 'Email Capture', 'flexible-minimum-order' ),
-				esc_html__( 'Email Capture', 'flexible-minimum-order' ),
-				'manage_options',
-				'flexible-minimum-order-email-capture',
-				array( $this, 'email_capture_page_html' )
-			);
-		}
-
-		if ( $this->is_feature_enabled( 'withdrawal' ) ) {
-			add_submenu_page(
-				'flexible-minimum-order-settings',
-				esc_html__( 'Withdrawal', 'flexible-minimum-order' ),
-				esc_html__( 'Withdrawal', 'flexible-minimum-order' ),
-				'manage_options',
-				'flexible-minimum-order-withdrawal',
-				array( $this, 'withdrawal_page_html' )
-			);
-		}
-
-		if ( $this->is_feature_enabled( 'product_photo' ) ) {
-			add_submenu_page(
-				'flexible-minimum-order-settings',
-				esc_html__( 'Product Photo Upload', 'flexible-minimum-order' ),
-				esc_html__( 'Product Photo', 'flexible-minimum-order' ),
-				'manage_options',
-				'flexible-minimum-order-product-photo',
-				array( $this, 'product_photo_page_html' )
-			);
-		}
-
-		if ( $this->is_feature_enabled( 'perf_monitor' ) ) {
-			add_submenu_page(
-				'flexible-minimum-order-settings',
-				esc_html__( 'Health & Load', 'flexible-minimum-order' ),
-				esc_html__( 'Health & Load', 'flexible-minimum-order' ),
-				'manage_options',
-				'flexible-minimum-order-health',
-				array( $this, 'health_page_html' )
-			);
-		}
-
-		// Добавяме подменю "About" (винаги видимо)
-		add_submenu_page(
-			'flexible-minimum-order-settings',
-			esc_html__( 'About', 'flexible-minimum-order' ),
-			esc_html__( 'About', 'flexible-minimum-order' ),
-			'manage_options',
-			'flexible-minimum-order-about',
-			array( $this, 'about_page_html' )
-		);
 	}
 
 	/**
@@ -506,55 +422,46 @@ class FLEXMIOR_Settings_Page {
 	}
 
 	/**
-	 * Проверява дали дадена функция е активирана
+	 * Ids of every toggleable feature — the single source of truth shared by the
+	 * enable check, the AJAX toggle and the settings menu.
+	 *
+	 * @return string[]
+	 */
+	public static function feature_ids() {
+		return array(
+			'minimum_order',
+			'product_links',
+			'auto_add_product',
+			'url_transliteration',
+			'redirect',
+			'checkout_field_editor',
+			'price_variation',
+			'size_chart',
+			'product_generator',
+			'bulk_edit',
+			'mass_discount',
+			'quick_order',
+			'conditional_free_shipping',
+			'bgn_eur',
+			'bogo',
+			'price_tracking',
+			'advent_calendar',
+			'email_capture',
+			'perf_monitor',
+			'withdrawal',
+			'product_photo',
+		);
+	}
+
+	/**
+	 * Whether a feature's master toggle is on.
+	 *
+	 * @param string $feature Feature id.
+	 * @return bool
 	 */
 	private function is_feature_enabled( $feature ) {
-		switch ( $feature ) {
-			case 'minimum_order':
-				return (bool) get_option( 'flexmior_feature_minimum_order_enabled', 0 );
-			case 'product_links':
-				return (bool) get_option( 'flexmior_feature_product_links_enabled', 0 );
-			case 'auto_add_product':
-				return (bool) get_option( 'flexmior_feature_auto_add_product_enabled', 0 );
-			case 'url_transliteration':
-				return (bool) get_option( 'flexmior_feature_url_transliteration_enabled', 0 );
-			case 'redirect':
-				return (bool) get_option( 'flexmior_feature_redirect_enabled', 0 );
-			case 'checkout_field_editor':
-				return (bool) get_option( 'flexmior_feature_checkout_field_editor_enabled', 0 );
-			case 'price_variation':
-				return (bool) get_option( 'flexmior_feature_price_variation_enabled', 0 );
-			case 'size_chart':
-				return (bool) get_option( 'flexmior_feature_size_chart_enabled', 0 );
-			case 'product_generator':
-				return (bool) get_option( 'flexmior_feature_product_generator_enabled', 0 );
-			case 'bulk_edit':
-				return (bool) get_option( 'flexmior_feature_bulk_edit_enabled', 0 );
-			case 'mass_discount':
-				return (bool) get_option( 'flexmior_feature_mass_discount_enabled', 0 );
-			case 'quick_order':
-				return (bool) get_option( 'flexmior_feature_quick_order_enabled', 0 );
-			case 'conditional_free_shipping':
-				return (bool) get_option( 'flexmior_feature_conditional_free_shipping_enabled', 0 );
-			case 'bgn_eur':
-				return (bool) get_option( 'flexmior_feature_bgn_eur_enabled', 0 );
-			case 'bogo':
-				return (bool) get_option( 'flexmior_feature_bogo_enabled', 0 );
-			case 'price_tracking':
-				return (bool) get_option( 'flexmior_feature_price_tracking_enabled', 0 );
-			case 'advent_calendar':
-				return (bool) get_option( 'flexmior_feature_advent_calendar_enabled', 0 );
-			case 'email_capture':
-				return (bool) get_option( 'flexmior_feature_email_capture_enabled', 0 );
-			case 'perf_monitor':
-				return (bool) get_option( 'flexmior_feature_perf_monitor_enabled', 0 );
-			case 'withdrawal':
-				return (bool) get_option( 'flexmior_feature_withdrawal_enabled', 0 );
-			case 'product_photo':
-				return (bool) get_option( 'flexmior_feature_product_photo_enabled', 0 );
-			default:
-				return false;
-		}
+		return in_array( $feature, self::feature_ids(), true )
+			&& (bool) get_option( 'flexmior_feature_' . $feature . '_enabled', 0 );
 	}
 
 	/**

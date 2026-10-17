@@ -1,22 +1,13 @@
 <?php
 /**
- * Withdrawal (right of withdrawal) feature.
+ * Withdrawal (14-day right of withdrawal).
  *
- * Lets a customer formally withdraw from a distance contract — the 14-day right
- * EU/Bulgarian consumer law gives online buyers — directly in the shop, without
- * needing an account. The order is identified by its number plus the email used
- * at purchase, so guest orders work too.
+ * Records a customer's withdrawal from a distance contract against the order and
+ * notifies the merchant; no refund is issued automatically. Orders are matched
+ * by number plus the checkout email, so guest orders work.
  *
- * The request is a declaration, not a money movement: it is recorded against the
- * order and the merchant is notified. Nothing is refunded automatically — that
- * stays a deliberate human action in WooCommerce, because reversing money on a
- * customer's say-so is not something a plugin should do on its own.
- *
- * Order lookup is a public endpoint, so it is deliberately unhelpful to anyone
- * guessing: the same generic message comes back whether the order does not
- * exist, the email does not match, or the order is out of its window, and
- * attempts are rate limited per IP. Nothing about another customer's order can
- * be learned from it.
+ * The lookup is a public endpoint: it returns one generic message for any
+ * failure and is rate limited per IP, so no order details can be probed.
  *
  * @package Flexible_Minimum_Order
  */

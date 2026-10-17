@@ -2,13 +2,9 @@
 /**
  * Base class for ShopBoost feature modules.
  *
- * Each feature (Minimum Order, BGN↔EUR, Auto-Add, …) lives in its own class that
- * extends this base and owns its front-end/admin hooks. The main plugin only asks
- * the registry which features exist, checks is_enabled(), and calls register_hooks().
- *
- * A disabled feature registers zero hooks — the same "truly inert when off" guarantee
- * the plugin had before, now expressed one class per feature instead of one giant
- * init_hooks() method.
+ * Each feature lives in its own class that owns its hooks. The registry checks
+ * is_enabled() and calls register_hooks() only for enabled features, so a
+ * disabled feature registers no hooks.
  *
  * @package Flexible_Minimum_Order
  */

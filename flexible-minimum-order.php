@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Plugin Name: ShopBoost – WooCommerce Toolkit
  * Plugin URI: https://wpsupporting.com/plugins/flexible-minimum-order/
  * Description: Powerful WooCommerce toolkit with minimum order amounts, category-based rules, auto-add products, and direct checkout links. Increase your average order value with modern admin interface and full HPOS compatibility.
- * Version: 1.8.7
+ * Version: 1.8.8
  * Author: wpsupporting
  * Author URI: https://wpsupporting.com
  * Text Domain: flexible-minimum-order
@@ -60,7 +60,7 @@ define( 'FLEXIBLE_MINIMUM_ORDER_LOADED', true );
 
 // Дефинираме константи.
 // Важно: тази версия се използва за cache-busting на CSS/JS (admin.js/admin.css)
-define( 'FLEXMIOR_VERSION', '1.8.7' );
+define( 'FLEXMIOR_VERSION', '1.8.8' );
 define( 'FLEXMIOR_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FLEXMIOR_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
@@ -79,6 +79,20 @@ class FLEXMIOR_Plugin {
 	 * Мениджър за интеграции
 	 */
 	private $integration_manager;
+
+	/**
+	 * The Minimum Order module, for the delegator methods the theme integrations use.
+	 *
+	 * @var Flexmior_Feature_Minimum_Order|null
+	 */
+	private $mo = null;
+
+	/**
+	 * The Product Links module, for the generate_direct_checkout_link() delegator.
+	 *
+	 * @var Flexmior_Feature_Product_Links|null
+	 */
+	private $pl = null;
 
 	/**
 	 * Връща единствената инстанция на класа
@@ -125,104 +139,58 @@ class FLEXMIOR_Plugin {
 		return is_plugin_active( 'woocommerce/woocommerce.php' );
 	}
 
-	/**
-	 * Проверява дали cart е достъпен и не е празен
-	 */
-	public function is_cart_valid() {
-		return function_exists( 'WC' ) && WC() && WC()->cart && ! WC()->cart->is_empty();
-	}
-
-	/**
-	 * Връща сумата само от продуктите в количката (без доставка, данъци и такси).
-	 * Минималната поръчка се проверява само по тази сума.
-	 */
-	public function get_cart_total() {
-		if ( ! $this->is_cart_valid() ) {
-			return 0;
-		}
-
-		$cart_total = floatval( WC()->cart->get_cart_contents_total() );
-		return max( 0, min( 999999, $cart_total ) );
-	}
-
 
 	/**
 	 * Load plugin files.
 	 */
 	private function load_files() {
-		// Base classes.
+		$is_admin = is_admin();
+
+		// Base classes needed in every context.
 		require_once FLEXMIOR_PLUGIN_DIR . 'includes/abstract-class-flexmior-ajax-handler.php';
-
-		// Service classes.
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/class-flexmior-url-transliterator.php';
-
-		// Feature AJAX handlers (each owns its own AJAX endpoints).
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/ajax/class-flexmior-ajax-redirects.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/ajax/class-flexmior-ajax-checkout-fields.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/ajax/class-flexmior-ajax-url-transliteration.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/ajax/class-flexmior-ajax-product-generator.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/ajax/class-flexmior-ajax-bulk-edit.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/class-flexmior-quick-order.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/ajax/class-flexmior-ajax-quick-order.php';
-
-		// Main settings screen (page HTML renderers and remaining settings logic).
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/class-settings-page.php';
-
-		// Feature modules — each owns its own front-end hooks and registers them
-		// only when enabled (see register_features()). Base class first.
 		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/abstract-class-flexmior-feature.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-bgn-eur.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-conditional-free-shipping.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-redirect.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-checkout-fields.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-price-variation.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-size-chart.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-auto-add-product.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-bogo.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-price-tracking.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-advent-calendar.php';
-
-		// Email marketing providers + the capture feature that uses them.
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/email/abstract-class-flexmior-email-provider.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/email/class-flexmior-email-mailchimp.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/email/class-flexmior-email-brevo.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/email/class-flexmior-email-mailerlite.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/email/class-flexmior-email-klaviyo.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-email-capture.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-withdrawal.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-product-photo.php';
-
-		// Health & Load Guard (performance monitor + overload protection).
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/perf/class-flexmior-perf-store.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/perf/class-flexmior-perf-advisor.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/perf/class-flexmior-perf-killswitch.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/perf/class-flexmior-perf-guard.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/perf/class-flexmior-perf-recorder.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/class-feature-perf-monitor.php';
-
-		// Theme integrations.
 		require_once FLEXMIOR_PLUGIN_DIR . 'integrations/class-integration-manager.php';
 
-		// Bootstrap services + extracted AJAX handlers.
-		$transliterator = Flexmior_Url_Transliterator::instance();
-		$transliterator->register();
+		// The admin settings screen and the feature AJAX handlers only ever run in
+		// the admin (plugin pages + admin-ajax). Their wp_ajax_* hooks never fire on
+		// the front end, so the front end never loads these files at all.
+		if ( $is_admin ) {
+			require_once FLEXMIOR_PLUGIN_DIR . 'includes/class-settings-page.php';
+			require_once FLEXMIOR_PLUGIN_DIR . 'includes/ajax/class-flexmior-ajax-redirects.php';
+			require_once FLEXMIOR_PLUGIN_DIR . 'includes/ajax/class-flexmior-ajax-checkout-fields.php';
+			require_once FLEXMIOR_PLUGIN_DIR . 'includes/ajax/class-flexmior-ajax-product-generator.php';
+			require_once FLEXMIOR_PLUGIN_DIR . 'includes/ajax/class-flexmior-ajax-bulk-edit.php';
+			( new Flexmior_Ajax_Redirects() )->register();
+			( new Flexmior_Ajax_Checkout_Fields() )->register();
+			( new Flexmior_Ajax_Product_Generator() )->register();
+			( new Flexmior_Ajax_Bulk_Edit() )->register();
+		}
 
-		( new Flexmior_Ajax_Redirects() )->register();
-		( new Flexmior_Ajax_Checkout_Fields() )->register();
-		( new Flexmior_Ajax_Url_Transliteration( $transliterator ) )->register();
-		( new Flexmior_Ajax_Product_Generator() )->register();
-		( new Flexmior_Ajax_Bulk_Edit() )->register();
-		( new Flexmior_Ajax_Quick_Order() )->register();
+		// URL Transliterator service: needed in the admin (manual tool + its AJAX),
+		// and on the front/cron only when the feature auto-transliterates slugs.
+		if ( $is_admin || get_option( 'flexmior_feature_url_transliteration_enabled', 0 ) ) {
+			require_once FLEXMIOR_PLUGIN_DIR . 'includes/class-flexmior-url-transliterator.php';
+			$transliterator = Flexmior_Url_Transliterator::instance();
+			$transliterator->register();
+			if ( $is_admin ) {
+				require_once FLEXMIOR_PLUGIN_DIR . 'includes/ajax/class-flexmior-ajax-url-transliteration.php';
+				( new Flexmior_Ajax_Url_Transliteration( $transliterator ) )->register();
+			}
+		}
 
-		// Quick Order front-end (auto-render, shortcode) — only if feature is on.
-		if ( get_option( 'flexmior_feature_quick_order_enabled', 0 ) ) {
-			( new Flexmior_Quick_Order() )->register();
+		// Quick Order: a front-end form with a guest (nopriv) AJAX submit, so it
+		// loads in the admin or whenever the feature is switched on.
+		$quick_order_on = (bool) get_option( 'flexmior_feature_quick_order_enabled', 0 );
+		if ( $is_admin || $quick_order_on ) {
+			require_once FLEXMIOR_PLUGIN_DIR . 'includes/class-flexmior-quick-order.php';
+			require_once FLEXMIOR_PLUGIN_DIR . 'includes/ajax/class-flexmior-ajax-quick-order.php';
+			( new Flexmior_Ajax_Quick_Order() )->register();
+			if ( $quick_order_on ) {
+				( new Flexmior_Quick_Order() )->register();
+			}
 		}
 	}
 
-	/**
-	 * Инициализиране на интеграциите
-	 */
 	private function init_integrations() {
 		$this->integration_manager = new Flexmior_Integration_Manager( $this );
 	}
@@ -230,9 +198,8 @@ class FLEXMIOR_Plugin {
 	/**
 	 * Инициализиране на хуковете.
 	 *
-	 * Hooks are grouped by feature and only registered when the corresponding option
-	 * is enabled. A disabled feature is truly inert — its callbacks are never added
-	 * to the WordPress hook graph, so there is zero per-request overhead.
+	 * Hooks are grouped by feature and registered only when that feature's option
+	 * is enabled, so a disabled feature adds nothing to the hook graph.
 	 */
 	private function init_hooks() {
 		// Always-on: admin settings screen, assets, settings link, shortcodes.
@@ -242,65 +209,17 @@ class FLEXMIOR_Plugin {
 		add_action( 'admin_enqueue_scripts', array( $this, 'admin_scripts' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'frontend_scripts' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), array( $this, 'add_settings_link' ) );
-		add_shortcode( 'flexmior_minimum_order_notice', array( $this, 'shortcode_minimum_order_notice' ) );
-		// The [flexmior_size_chart] shortcode is registered by Flexmior_Feature_Size_Chart::register_always().
 
-		// Minimum Order Amount — blocks checkout / shows cart notice / styles notices.
-		// Both the master feature toggle AND the inner "Enable" checkbox must be on.
-		if ( get_option( 'flexmior_feature_minimum_order_enabled', 0 ) && get_option( 'flexmior_min_order_enabled', 0 ) ) {
-			add_action( 'woocommerce_after_checkout_validation', array( $this, 'check_minimum_amount_checkout' ), 10, 2 );
-			add_action( 'woocommerce_checkout_process', array( $this, 'classic_checkout_validation' ) );
-			add_filter( 'woocommerce_store_api_checkout_errors', array( $this, 'blocks_checkout_validation' ), 10, 2 );
-			add_action( 'woocommerce_before_cart_table', array( $this, 'display_cart_notice' ) );
-			add_filter( 'woocommerce_order_button_text', array( $this, 'modify_checkout_button' ) );
-			// Color variables injected via wp_add_inline_style (priority 20, after frontend_scripts).
-			add_action( 'wp_enqueue_scripts', array( $this, 'inject_color_css_variables' ), 20 );
-			// Add body class to re-enable the WooCommerce ::before icon when the option is on.
-			if ( get_option( 'flexmior_show_notice_icon', 0 ) ) {
-				add_filter( 'body_class', array( $this, 'add_notice_icon_body_class' ) );
-			}
-		}
+		// Minimum Order Amount is now the Flexmior_Feature_Minimum_Order module
+		// (its shortcode and checkout hooks register in register_features() below).
 
 		// Redirects, Checkout Field Editor, Price Variation, Size Chart, Auto-Add Product,
 		// Conditional Free Shipping and BGN↔EUR are now self-contained feature modules
 		// (see includes/features/). They are registered via register_features() below.
 
-		// Direct Checkout Links (master toggle on General Functions page).
-		if ( get_option( 'flexmior_feature_product_links_enabled', 0 ) ) {
-			add_action( 'template_redirect', array( $this, 'handle_direct_checkout_link' ) );
-		}
-
-		// Добавяме action link в списъка с продукти за копиране на checkout линк.
-		if ( is_admin() ) {
-			add_filter( 'post_row_actions', array( $this, 'add_product_copy_link_action' ), 10, 2 );
-			add_filter( 'page_row_actions', array( $this, 'add_product_copy_link_action' ), 10, 2 );
-
-			// AJAX за зареждане на вариации.
-			add_action( 'wp_ajax_flexmior_get_variations', array( $this, 'ajax_get_variations' ) );
-
-			// Добавяме модално прозорец в admin footer.
-			add_action( 'admin_footer', array( $this, 'add_variation_modal' ) );
-		}
-
-		// URL Transliteration функционалност.
-		if ( get_option( 'flexmior_url_transliteration_enabled', 0 ) ) {
-			// Транслитерация на permalinks при създаване/редактиране на постове.
-			add_filter( 'sanitize_title', array( $this, 'transliterate_permalink' ), 10, 3 );
-
-			// Транслитерация при запазване на постове (за ръчно променени slug-ове)
-			add_filter( 'wp_insert_post_data', array( $this, 'transliterate_post_slug' ), 10, 2 );
-
-			// Транслитерация при запазване на термини.
-			add_action( 'created_term', array( $this, 'transliterate_term_slug' ), 10, 3 );
-			add_action( 'edited_term', array( $this, 'transliterate_term_slug' ), 10, 3 );
-
-			// Display-time URL transliteration is intentionally removed.
-			// Transliterating hrefs on output breaks links when the actual
-			// slug has not been transliterated yet. WordPress menus already
-			// resolve to the current permalink of linked objects, so menu
-			// items update automatically when a slug is transliterated via
-			// the save-time hooks or the manual scan.
-		}
+		// URL Transliteration is now the Flexmior_Feature_Url_Transliteration module
+		// (its save-time slug hooks register in register_features() below). The batch
+		// scan / manual tool stays in the Flexmior_Url_Transliterator service above.
 
 		// Self-contained feature modules (see includes/features/). Each checks its
 		// own master toggle and registers zero hooks when disabled.
@@ -308,597 +227,226 @@ class FLEXMIOR_Plugin {
 	}
 
 	/**
-	 * Feature module class names, in load order.
+	 * Feature modules: id => [ file, class, always ].
 	 *
-	 * Single place to register a new feature: add its class here and require the
-	 * file in load_files(). The class extends Flexmior_Feature.
+	 * "always" means the module has an always-on part (a shortcode registered via
+	 * register_always()) and must load even when its toggle is off, so content
+	 * containing the shortcode does not break. Everything else loads only when the
+	 * feature is enabled, so a disabled feature is never even parsed.
 	 *
-	 * @return string[]
+	 * @return array<string,array{0:string,1:string,2:bool}>
 	 */
-	private function get_feature_classes() {
+	private function feature_map() {
 		return array(
-			'Flexmior_Feature_Bgn_Eur',
-			'Flexmior_Feature_Conditional_Free_Shipping',
-			'Flexmior_Feature_Redirect',
-			'Flexmior_Feature_Checkout_Fields',
-			'Flexmior_Feature_Price_Variation',
-			'Flexmior_Feature_Size_Chart',
-			'Flexmior_Feature_Auto_Add_Product',
-			'Flexmior_Feature_Bogo',
-			'Flexmior_Feature_Price_Tracking',
-			'Flexmior_Feature_Advent_Calendar',
-			'Flexmior_Feature_Email_Capture',
-			'Flexmior_Feature_Perf_Monitor',
-			'Flexmior_Feature_Withdrawal',
-			'Flexmior_Feature_Product_Photo',
+			'minimum_order'             => array( 'class-feature-minimum-order.php', 'Flexmior_Feature_Minimum_Order', true ),
+			'product_links'             => array( 'class-feature-product-links.php', 'Flexmior_Feature_Product_Links', false ),
+			'bgn_eur'                   => array( 'class-feature-bgn-eur.php', 'Flexmior_Feature_Bgn_Eur', false ),
+			'conditional_free_shipping' => array( 'class-feature-conditional-free-shipping.php', 'Flexmior_Feature_Conditional_Free_Shipping', false ),
+			'redirect'                  => array( 'class-feature-redirect.php', 'Flexmior_Feature_Redirect', false ),
+			'checkout_field_editor'     => array( 'class-feature-checkout-fields.php', 'Flexmior_Feature_Checkout_Fields', false ),
+			'price_variation'           => array( 'class-feature-price-variation.php', 'Flexmior_Feature_Price_Variation', false ),
+			'size_chart'                => array( 'class-feature-size-chart.php', 'Flexmior_Feature_Size_Chart', true ),
+			'auto_add_product'          => array( 'class-feature-auto-add-product.php', 'Flexmior_Feature_Auto_Add_Product', false ),
+			'bogo'                      => array( 'class-feature-bogo.php', 'Flexmior_Feature_Bogo', false ),
+			'price_tracking'            => array( 'class-feature-price-tracking.php', 'Flexmior_Feature_Price_Tracking', true ),
+			'advent_calendar'           => array( 'class-feature-advent-calendar.php', 'Flexmior_Feature_Advent_Calendar', true ),
+			'email_capture'             => array( 'class-feature-email-capture.php', 'Flexmior_Feature_Email_Capture', true ),
+			'perf_monitor'              => array( 'class-feature-perf-monitor.php', 'Flexmior_Feature_Perf_Monitor', false ),
+			'withdrawal'                => array( 'class-feature-withdrawal.php', 'Flexmior_Feature_Withdrawal', true ),
+			'product_photo'             => array( 'class-feature-product-photo.php', 'Flexmior_Feature_Product_Photo', false ),
+			'url_transliteration'       => array( 'class-feature-url-transliteration.php', 'Flexmior_Feature_Url_Transliteration', false ),
 		);
 	}
 
 	/**
-	 * Instantiate every feature module and let the enabled ones register their hooks.
-	 * A disabled feature adds nothing to the hook graph.
+	 * Load one feature module's class file on demand. Safe to call repeatedly.
+	 *
+	 * @param string $id Feature id.
+	 * @return string The class name, or '' if the id is unknown.
+	 */
+	public function load_feature_class( $id ) {
+		$map = $this->feature_map();
+		if ( ! isset( $map[ $id ] ) ) {
+			return '';
+		}
+		$class = $map[ $id ][1];
+		if ( ! class_exists( $class ) ) {
+			require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/' . $map[ $id ][0];
+		}
+		return $class;
+	}
+
+	/**
+	 * Load the extra classes a feature needs before its hooks run or its tables
+	 * are installed: the email providers for Email Capture, the perf classes for
+	 * the Health & Load Guard. Loaded only when that feature is actually active.
+	 *
+	 * @param string $id Feature id.
+	 * @return void
+	 */
+	public function load_feature_deps( $id ) {
+		if ( 'email_capture' === $id ) {
+			require_once FLEXMIOR_PLUGIN_DIR . 'includes/email/abstract-class-flexmior-email-provider.php';
+			require_once FLEXMIOR_PLUGIN_DIR . 'includes/email/class-flexmior-email-mailchimp.php';
+			require_once FLEXMIOR_PLUGIN_DIR . 'includes/email/class-flexmior-email-brevo.php';
+			require_once FLEXMIOR_PLUGIN_DIR . 'includes/email/class-flexmior-email-mailerlite.php';
+			require_once FLEXMIOR_PLUGIN_DIR . 'includes/email/class-flexmior-email-klaviyo.php';
+		} elseif ( 'perf_monitor' === $id ) {
+			require_once FLEXMIOR_PLUGIN_DIR . 'includes/perf/class-flexmior-perf-store.php';
+			require_once FLEXMIOR_PLUGIN_DIR . 'includes/perf/class-flexmior-perf-advisor.php';
+			require_once FLEXMIOR_PLUGIN_DIR . 'includes/perf/class-flexmior-perf-killswitch.php';
+			require_once FLEXMIOR_PLUGIN_DIR . 'includes/perf/class-flexmior-perf-guard.php';
+			require_once FLEXMIOR_PLUGIN_DIR . 'includes/perf/class-flexmior-perf-recorder.php';
+		}
+	}
+
+	/**
+	 * Instantiate the feature modules that need to run this request. A disabled
+	 * feature with no always-on part is not loaded at all.
 	 *
 	 * @return void
 	 */
 	private function register_features() {
-		foreach ( $this->get_feature_classes() as $class ) {
-			if ( ! class_exists( $class ) ) {
+		foreach ( $this->feature_map() as $id => $meta ) {
+			$enabled = (bool) get_option( 'flexmior_feature_' . $id . '_enabled', 0 );
+			if ( ! $enabled && ! $meta[2] ) {
+				continue;
+			}
+			$class = $this->load_feature_class( $id );
+			if ( '' === $class || ! class_exists( $class ) ) {
 				continue;
 			}
 			$feature = new $class( $this );
-			// Always-on parts (e.g. shortcodes) register regardless of the toggle so
-			// existing content keeps working when the feature is switched off.
+			if ( 'minimum_order' === $id ) {
+				// Kept reachable for the theme integrations, which call its public
+				// data methods through the plugin (see the delegators below).
+				$this->mo = $feature;
+			} elseif ( 'product_links' === $id ) {
+				$this->pl = $feature;
+			}
+			// Always-on parts (e.g. shortcodes) register regardless of the toggle.
 			$feature->register_always();
-			if ( $feature->is_enabled() ) {
+			if ( $enabled ) {
+				$this->load_feature_deps( $id );
 				$feature->register_hooks();
 			}
 		}
 	}
 
-	/**
-	 * Проверява дали трябва да се показва в кошницата
-	 */
-	public function should_display_in_cart() {
-		$display_locations = get_option( 'flexmior_display_locations', 'all' );
-		return in_array( $display_locations, array( 'all', 'checkout_cart', 'cart_only' ), true );
-	}
+	// ── Minimum Order delegators ────────────────────────────────────────────────
+	// The theme integrations call these on the plugin instance; each forwards to
+	// the Minimum Order module, where the logic now lives.
 
 	/**
-	 * Проверява дали трябва да се показва в checkout
-	 */
-	public function should_display_in_checkout() {
-		$display_locations = get_option( 'flexmior_display_locations', 'all' );
-		return in_array( $display_locations, array( 'all', 'checkout_cart', 'checkout_only' ), true );
-	}
-
-	/**
-	 * Проверява дали трябва да се показва в shortcode
-	 */
-	public function should_display_in_shortcode() {
-		$display_locations = get_option( 'flexmior_display_locations', 'all' );
-		return in_array( $display_locations, array( 'all', 'shortcode_only' ), true );
-	}
-
-	/**
-	 * Връща ефективната минимална сума за поръчката
-	 * Стандартна логика: max(глобален минимум, най-високият минимум от категориите в количката)
-	 */
-	public function get_minimum_amount() {
-		return $this->get_effective_minimum_for_cart();
-	}
-
-	/**
-	 * Връща ефективната минимална сума за количката
-	 * Стандартна логика: max(глобален минимум, най-високият минимум от категориите в количката)
-	 */
-	public function get_effective_minimum_for_cart() {
-		if ( ! function_exists( 'WC' ) || ! WC()->cart ) {
-			return (float) get_option( 'flexmior_min_order_amount', 0 );
-		}
-
-		$global_min       = (float) get_option( 'flexmior_min_order_amount', 0 );
-		$cat_mode_enabled = (bool) get_option( 'flexmior_min_order_categories_enabled', false );
-
-		if ( ! $cat_mode_enabled ) {
-			return $global_min;
-		}
-
-		$cat_settings    = (array) get_option( 'flexmior_min_order_categories_settings', array() );
-		$applicable_mins = array();
-
-		foreach ( WC()->cart->get_cart() as $item ) {
-			$product_id = ! empty( $item['variation_id'] ) ? (int) $item['variation_id'] : (int) $item['product_id'];
-			$term_ids   = wp_get_post_terms( $product_id, 'product_cat', array( 'fields' => 'ids' ) );
-
-			foreach ( (array) $term_ids as $cat_id ) {
-				if ( ! empty( $cat_settings[ $cat_id ]['enabled'] ) ) {
-					$val = (float) ( $cat_settings[ $cat_id ]['amount'] ?? 0 );
-					if ( $val > 0 ) {
-						$applicable_mins[] = $val;
-					}
-				}
-			}
-		}
-
-		if ( $applicable_mins ) {
-			$cat_required = max( $applicable_mins );
-			return max( $global_min, $cat_required ); // стандартно поведение
-		}
-
-		return $global_min;
-	}
-
-	/**
-	 * Връща персонализирания текст за съобщението
-	 */
-	public function get_custom_message_text() {
-		$custom_message_enabled = get_option( 'flexmior_custom_message_enabled', 0 );
-
-		if ( $custom_message_enabled ) {
-			$custom_text = get_option( 'flexmior_min_order_message_text', '' );
-			if ( ! empty( $custom_text ) ) {
-				return $custom_text;
-			}
-		}
-
-		// Default message.
-		/*
-		translators: {minimum_amount}, {current_amount}, {remaining_amount} are placeholders for dynamic values */
-		// phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
-		return __( 'Attention: The minimum order amount is {minimum_amount}. You currently have {current_amount}. Add {remaining_amount} more to complete your order.', 'flexible-minimum-order' );
-	}
-
-	/**
-	 * Генерира персонализирани стилове за съобщенията
-	 */
-	public function get_custom_styles() {
-		$text_color       = get_option( 'flexmior_text_color', '#333333' );
-		$background_color = get_option( 'flexmior_background_color', '#f8f9fa' );
-		$border_color     = get_option( 'flexmior_border_color', '#e5e7eb' );
-		$font_family      = get_option( 'flexmior_font_family', 'inherit' );
-		$font_size        = get_option( 'flexmior_font_size', 14 );
-		$font_weight      = get_option( 'flexmior_font_weight', 'normal' );
-
-		$styles = array();
-
-		// Винаги прилагаме всички стилове с !important за да презапишем WooCommerce стиловете.
-		$styles[] = 'color: ' . esc_attr( $text_color ) . ' !important';
-		$styles[] = 'background-color: ' . esc_attr( $background_color ) . ' !important';
-		$styles[] = 'border: 1px solid ' . esc_attr( $border_color ) . ' !important';
-		$styles[] = 'padding: 15px !important';
-		$styles[] = 'margin: 15px 0 !important';
-		$styles[] = 'border-radius: 4px !important';
-
-		if ( $font_family && $font_family !== 'inherit' ) {
-			$styles[] = 'font-family: ' . esc_attr( $font_family ) . ' !important';
-		}
-
-		$styles[] = 'font-size: ' . esc_attr( $font_size ) . 'px !important';
-		$styles[] = 'font-weight: ' . esc_attr( $font_weight ) . ' !important';
-
-		$style_string = implode( '; ', $styles );
-
-		return $style_string;
-	}
-
-	/**
-	 * Обработва шорткодовете в текста
-	 */
-	public function process_message_shortcodes( $text, $minimum_amount, $current_amount, $remaining_amount ) {
-		// Вземаме цветовете за плейсхолдърите.
-		$minimum_amount_color   = get_option( 'flexmior_minimum_amount_color', '' );
-		$current_amount_color   = get_option( 'flexmior_current_amount_color', '' );
-		$remaining_amount_color = get_option( 'flexmior_remaining_amount_color', '' );
-
-		// Форматираме сумите (wc_price() вече връща HTML)
-		$minimum_price_html   = wc_price( $minimum_amount );
-		$current_price_html   = wc_price( $current_amount );
-		$remaining_price_html = wc_price( $remaining_amount );
-
-		// Прилагаме цветовете чрез CSS класове ако са зададени.
-		if ( ! empty( $minimum_amount_color ) ) {
-			$minimum_price_html = '<span class="flexmior-minimum-amount">' . $minimum_price_html . '</span>';
-		}
-		if ( ! empty( $current_amount_color ) ) {
-			$current_price_html = '<span class="flexmior-current-amount">' . $current_price_html . '</span>';
-		}
-		if ( ! empty( $remaining_amount_color ) ) {
-			$remaining_price_html = '<span class="flexmior-remaining-amount">' . $remaining_price_html . '</span>';
-		}
-
-		// Заменяме плейсхолдърите.
-		$text = str_replace( '{minimum_amount}', $minimum_price_html, $text );
-		$text = str_replace( '{current_amount}', $current_price_html, $text );
-		$text = str_replace( '{remaining_amount}', $remaining_price_html, $text );
-		$text = str_replace( '{minimum_price}', $minimum_price_html, $text );
-		$text = str_replace( '{current_price}', $current_price_html, $text );
-		$text = str_replace( '{remaining_price}', $remaining_price_html, $text );
-
-		return $text;
-	}
-
-	/**
-	 * Записва аналитични данни за опит за checkout под минималната сума
-	 */
-	public function log_checkout_attempt( $cart_total, $minimum_amount ) {
-		$analytics = get_option( 'flexible_minimum_order_analytics', array() );
-
-		$today = wp_date( 'Y-m-d' );
-		if ( ! isset( $analytics[ $today ] ) ) {
-			$analytics[ $today ] = 0;
-		}
-
-		++$analytics[ $today ];
-
-		// Запазваме само последните 30 дни.
-		$analytics = array_slice( $analytics, -30, 30, true );
-
-		update_option( 'flexible_minimum_order_analytics', $analytics );
-	}
-
-	/**
-	 * Връща аналитичните данни
-	 */
-	public function get_analytics_data() {
-		return get_option( 'flexible_minimum_order_analytics', array() );
-	}
-
-	/**
-	 * Изчиства аналитичните данни
-	 */
-	public function clear_analytics_data() {
-		delete_option( 'flexible_minimum_order_analytics' );
-	}
-
-	/**
-	 * Shortcode за показване на съобщение за минимална сума
-	 */
-	public function shortcode_minimum_order_notice( $atts ) {
-		if ( ! $this->is_enabled() || ! $this->should_display_in_shortcode() ) {
-			return '';
-		}
-
-		if ( ! function_exists( 'WC' ) || ! WC() || ! WC()->cart ) {
-			return '<div class="woocommerce-info flexible-minimum-order-shortcode-notice" style="background: #f8d7da; border: 1px solid #f5c6cb; color: #721c24; padding: 15px; margin: 15px 0; border-radius: 4px;">WooCommerce is not active or cart is not available.</div>';
-		}
-
-		$minimum = $this->get_minimum_amount();
-		if ( $minimum <= 0 ) {
-			return '<div class="woocommerce-info flexible-minimum-order-shortcode-notice" style="background: #d1ecf1; border: 1px solid #bee5eb; color: #0c5460; padding: 15px; margin: 15px 0; border-radius: 4px;">Minimum order amount is not set. Please configure it in plugin settings.</div>';
-		}
-
-		$cart_total = WC()->cart->is_empty() ? 0 : $this->get_cart_total();
-		$remaining  = max( 0, $minimum - $cart_total );
-
-		$message = $this->process_message_shortcodes(
-			$this->get_custom_message_text(),
-			$minimum,
-			$cart_total,
-			$remaining
-		);
-
-		$styles = $this->get_custom_styles();
-		// Разрешаваме inline стилове за цветовете на плейсхолдърите и всички тагове от wc_price()
-		// Използваме wp_kses_post() като база и добавяме допълнителни разрешения.
-		$allowed_html = wp_kses_allowed_html( 'post' );
-		// Добавяме разрешение за style атрибута в span таговете.
-		if ( ! isset( $allowed_html['span'] ) ) {
-			$allowed_html['span'] = array();
-		}
-		$allowed_html['span']['style'] = array();
-		$allowed_html['span']['class'] = array();
-		$allowed_html['bdi']           = array();
-		$message_safe                  = wp_kses( $message, $allowed_html );
-
-		return '<div class="woocommerce-info flexible-minimum-order-shortcode-notice" style="' . esc_attr( $styles ) . '">' . $message_safe . '</div>';
-	}
-
-
-	/**
-	 * Проверява дали категориите минимална сума е активирана
-	 */
-	public function is_categories_enabled() {
-		return (bool) get_option( 'flexmior_min_order_categories_enabled', 0 );
-	}
-
-
-	/**
-	 * Проверява дали функционалността е активирана
+	 * Whether Minimum Order is active.
+	 *
+	 * @return bool
 	 */
 	public function is_enabled() {
-		return (bool) get_option( 'flexmior_feature_minimum_order_enabled', 0 )
-			&& (bool) get_option( 'flexmior_min_order_enabled', 0 );
-	}
-
-
-	/**
-	 * Класически Checkout (shortcode) валидация
-	 */
-	public function classic_checkout_validation() {
-		if ( ! $this->is_enabled() || ! $this->is_cart_valid() ) {
-			return;
-		}
-
-		$minimum    = $this->get_minimum_amount();
-		$cart_total = $this->get_cart_total();
-
-		if ( $minimum > 0 && $cart_total < $minimum ) {
-			$remaining = $minimum - $cart_total;
-			$message   = $this->process_message_shortcodes(
-				$this->get_custom_message_text(),
-				$minimum,
-				$cart_total,
-				$remaining
-			);
-
-			// Разрешаваме inline стилове за цветовете на плейсхолдърите.
-			$allowed_html = wp_kses_allowed_html( 'post' );
-			if ( ! isset( $allowed_html['span'] ) ) {
-				$allowed_html['span'] = array();
-			}
-			$allowed_html['span']['style'] = array();
-			$allowed_html['span']['class'] = array();
-			$allowed_html['bdi']           = array();
-			wc_add_notice( wp_kses( $message, $allowed_html ), 'error' );
-		}
+		return $this->mo ? $this->mo->is_enabled() : false;
 	}
 
 	/**
-	 * WooCommerce Blocks (Gutenberg) валидация за checkout
+	 * Whether the cart meets the minimum.
+	 *
+	 * @return bool
 	 */
-	public function blocks_checkout_validation( $errors, $request = null ) {
-		return $this->blocks_validation( $errors );
+	public function is_cart_valid() {
+		return $this->mo ? $this->mo->is_cart_valid() : false;
 	}
 
 	/**
-	 * WooCommerce Blocks (Gutenberg) валидация за cart
+	 * The current cart total.
+	 *
+	 * @return float
 	 */
-	public function blocks_cart_validation( $errors ) {
-		return $this->blocks_validation( $errors );
+	public function get_cart_total() {
+		return $this->mo ? $this->mo->get_cart_total() : 0.0;
 	}
 
 	/**
-	 * Обща валидация за Blocks
+	 * The configured minimum amount.
+	 *
+	 * @return float
 	 */
-	private function blocks_validation( $errors ) {
-		if ( ! is_wp_error( $errors ) ) {
-			$errors = new WP_Error();
-		}
-
-		if ( ! $this->is_enabled() || ! $this->is_cart_valid() ) {
-			return $errors;
-		}
-
-		$minimum    = $this->get_minimum_amount();
-		$cart_total = $this->get_cart_total();
-
-		if ( $minimum > 0 && $cart_total < $minimum ) {
-			$remaining = $minimum - $cart_total;
-			$message   = $this->process_message_shortcodes(
-				$this->get_custom_message_text(),
-				$minimum,
-				$cart_total,
-				$remaining
-			);
-
-			$errors->add( 'flexmior_min_total', sanitize_text_field( $message ) );
-		}
-
-		return $errors;
+	public function get_minimum_amount() {
+		return $this->mo ? $this->mo->get_minimum_amount() : 0.0;
 	}
 
 	/**
-	 * Проверява минималната сума при checkout и блокира завършването
+	 * Whether to show the notice in the cart.
+	 *
+	 * @return bool
 	 */
-	public function check_minimum_amount_checkout( $data, $errors ) {
-		if ( ! $this->is_enabled() || ! $this->is_cart_valid() ) {
-			return;
-		}
-
-		$minimum    = $this->get_minimum_amount();
-		$cart_total = $this->get_cart_total();
-
-		if ( $minimum > 0 && $cart_total < $minimum ) {
-			$this->log_checkout_attempt( $cart_total, $minimum );
-
-			$remaining = $minimum - $cart_total;
-			$message   = $this->process_message_shortcodes(
-				$this->get_custom_message_text(),
-				$minimum,
-				$cart_total,
-				$remaining
-			);
-
-			// Разрешаваме inline стилове за цветовете на плейсхолдърите.
-			$allowed_html = wp_kses_allowed_html( 'post' );
-			if ( ! isset( $allowed_html['span'] ) ) {
-				$allowed_html['span'] = array();
-			}
-			$allowed_html['span']['style'] = array();
-			$allowed_html['span']['class'] = array();
-			$allowed_html['bdi']           = array();
-			$errors->add( 'min_order_amount', wp_kses( $message, $allowed_html ) );
-			// Разрешаваме inline стилове за цветовете на плейсхолдърите.
-			$allowed_html = wp_kses_allowed_html( 'post' );
-			if ( ! isset( $allowed_html['span'] ) ) {
-				$allowed_html['span'] = array();
-			}
-			$allowed_html['span']['style'] = array();
-			$allowed_html['span']['class'] = array();
-			$allowed_html['bdi']           = array();
-			wc_add_notice( wp_kses( $message, $allowed_html ), 'error' );
-		}
-	}
-
-
-	/**
-	 * Модифицира текста на checkout бутона ако не е достигната минималната сума
-	 */
-	public function modify_checkout_button( $button_text ) {
-		if ( ! $this->is_enabled() || ! $this->is_cart_valid() ) {
-			return $button_text;
-		}
-
-		$minimum    = $this->get_minimum_amount();
-		$cart_total = $this->get_cart_total();
-
-		return ( $minimum > 0 && $cart_total < $minimum ) ?
-            // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
-			esc_html__( 'Add more products', 'flexible-minimum-order' ) :
-			$button_text;
-	}
-
-
-	/**
-	 * Добавя предупреждение в checkout страницата
-	 */
-	public function add_checkout_warning() {
-		// Проверяваме дали вече има съобщение на страницата.
-		if ( $this->has_warning_displayed() || ! $this->is_enabled() || ! $this->is_cart_valid() ) {
-			return;
-		}
-
-		$minimum    = $this->get_minimum_amount();
-		$cart_total = $this->get_cart_total();
-
-		if ( $minimum > 0 && $cart_total < $minimum ) {
-			$remaining = $minimum - $cart_total;
-			$message   = $this->process_message_shortcodes(
-				$this->get_custom_message_text(),
-				$minimum,
-				$cart_total,
-				$remaining
-			);
-
-			$styles        = $this->get_custom_styles();
-			$inline_styles = $styles ? esc_attr( $styles ) . ' display: block !important; position: relative !important; z-index: 9999 !important;' : 'display: block !important; position: relative !important; z-index: 9999 !important;';
-
-			// Разрешаваме inline стилове за цветовете на плейсхолдърите и всички тагове от wc_price()
-			// Използваме wp_kses_post() като база и добавяме допълнителни разрешения.
-			$allowed_html = wp_kses_allowed_html( 'post' );
-			// Добавяме разрешение за style атрибута в span таговете.
-			if ( ! isset( $allowed_html['span'] ) ) {
-				$allowed_html['span'] = array();
-			}
-			$allowed_html['span']['style'] = array();
-			$allowed_html['span']['class'] = array();
-			$allowed_html['bdi']           = array();
-			$message_safe                  = wp_kses( $message, $allowed_html );
-
-			echo '<div class="woocommerce-error flexible-minimum-order-checkout-warning" style="' . esc_attr( $inline_styles ) . '">';
-            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Already escaped with wp_kses()
-			echo $message_safe;
-			echo '</div>';
-
-			// Маркираме че съобщението е показано.
-			$this->mark_warning_displayed();
-		}
+	public function should_display_in_cart() {
+		return $this->mo ? $this->mo->should_display_in_cart() : false;
 	}
 
 	/**
-	 * Проверява дали съобщението вече е показано
+	 * Whether to show the notice at checkout.
+	 *
+	 * @return bool
 	 */
-	private function has_warning_displayed() {
-		static $warning_displayed = false;
-		return $warning_displayed;
+	public function should_display_in_checkout() {
+		return $this->mo ? $this->mo->should_display_in_checkout() : false;
 	}
 
 	/**
-	 * Маркира че съобщението е показано
+	 * The configured notice text.
+	 *
+	 * @return string
 	 */
-	private function mark_warning_displayed() {
-		static $warning_displayed = false;
-		$warning_displayed        = true;
+	public function get_custom_message_text() {
+		return $this->mo ? $this->mo->get_custom_message_text() : '';
 	}
-
 
 	/**
-	 * Показва съобщение в кошницата
+	 * The notice custom styles.
+	 *
+	 * @return array
 	 */
-	public function display_cart_notice() {
-		if ( ! $this->is_enabled() || ! $this->is_cart_valid() || ! $this->should_display_in_cart() ) {
-			return;
-		}
-
-		// Проверяваме дали е WooCommerce Blocks - ако е, не показваме тук, защото JavaScript версията ще го покаже.
-		// Използваме множество проверки за да сме сигурни.
-		$is_blocks = false;
-
-		// Проверка 1: has_block() за cart/checkout блокове (проверяваме в текущия пост и в шаблоните)
-		if ( has_block( 'woocommerce/checkout' ) || has_block( 'woocommerce/cart' ) ) {
-			$is_blocks = true;
-		}
-
-		// Проверка 2: WooCommerce Blocks функции.
-		if ( function_exists( 'is_wc_blocks_checkout' ) && is_wc_blocks_checkout() ) {
-			$is_blocks = true;
-		}
-		if ( function_exists( 'is_wc_blocks_cart' ) && is_wc_blocks_cart() ) {
-			$is_blocks = true;
-		}
-
-		if ( $is_blocks ) {
-			// Не показваме тук, защото JavaScript версията ще го покаже.
-			return;
-		}
-
-		// Проверяваме дали вече е показано съобщение от интеграция.
-		if ( Flexmior_Integration_Manager::has_warning_displayed() ) {
-			return;
-		}
-
-		$minimum    = $this->get_minimum_amount();
-		$cart_total = $this->get_cart_total();
-
-		if ( $minimum > 0 && $cart_total < $minimum ) {
-			$remaining = $minimum - $cart_total;
-			$message   = $this->process_message_shortcodes(
-				$this->get_custom_message_text(),
-				$minimum,
-				$cart_total,
-				$remaining
-			);
-
-			$styles        = $this->get_custom_styles();
-			$inline_styles = $styles ? esc_attr( $styles ) : '';
-
-			// Разрешаваме inline стилове за цветовете на плейсхолдърите и всички тагове от wc_price()
-			// Използваме wp_kses_post() като база и добавяме допълнителни разрешения.
-			$allowed_html = wp_kses_allowed_html( 'post' );
-			// Добавяме разрешение за style атрибута в span таговете.
-			if ( ! isset( $allowed_html['span'] ) ) {
-				$allowed_html['span'] = array();
-			}
-			$allowed_html['span']['style'] = array();
-			$allowed_html['span']['class'] = array();
-			$allowed_html['bdi']           = array();
-			$message_safe                  = wp_kses( $message, $allowed_html );
-
-			// Data attribute lets JS identify and remove this notice when a Blocks version is also rendered.
-            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Already escaped with wp_kses().
-			echo '<div class="woocommerce-info flexible-minimum-order-cart-notice flexmior-php-notice"' . ( $inline_styles ? ' style="' . esc_attr( $inline_styles ) . '"' : '' ) . ' data-flexmior-source="php">' . $message_safe . '</div>';
-
-			// Immediately remove this PHP notice if a Blocks notice is also present.
-			$inline_js = '(function(){if(document.querySelector(".flexmior-blocks-warning")){var p=document.querySelector(".flexmior-php-notice");if(p){p.remove();}}})();';
-			if ( function_exists( 'wp_print_inline_script_tag' ) ) {
-				wp_print_inline_script_tag( $inline_js );
-			} else {
-				echo '<script type="text/javascript">' . $inline_js . '</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static string, no user input.
-			}
-		}
+	public function get_custom_styles() {
+		return $this->mo ? $this->mo->get_custom_styles() : array();
 	}
+
+	/**
+	 * Expand the notice placeholders.
+	 *
+	 * @param string $text             Message template.
+	 * @param mixed  $minimum_amount   Minimum amount.
+	 * @param mixed  $current_amount   Current cart amount.
+	 * @param mixed  $remaining_amount Remaining amount.
+	 * @return string
+	 */
+	public function process_message_shortcodes( $text, $minimum_amount, $current_amount, $remaining_amount ) {
+		return $this->mo
+			? $this->mo->process_message_shortcodes( $text, $minimum_amount, $current_amount, $remaining_amount )
+			: (string) $text;
+	}
+
+	/**
+	 * Build a direct checkout link for a product.
+	 *
+	 * Kept on the plugin facade because view-product-links.php calls it through
+	 * flexmior()->generate_direct_checkout_link().
+	 *
+	 * @param int $product_id   Product id.
+	 * @param int $variation_id Variation id, or 0 for a simple product.
+	 * @return string
+	 */
+	public function generate_direct_checkout_link( $product_id, $variation_id = 0 ) {
+		return $this->pl ? $this->pl->generate_direct_checkout_link( $product_id, $variation_id ) : '';
+	}
+
+
+
+
+
+
 
 	/**
 	 * Зареждане на frontend стилове – само на WooCommerce страници (cart, checkout, shop, product)
 	 */
-	/**
-	 * Add body class to enable the WooCommerce ::before notice icon.
-	 * Only registered when flexmior_show_notice_icon = 1.
-	 */
-	public function add_notice_icon_body_class( $classes ) {
-		$classes[] = 'fmo-show-notice-icon';
-		return $classes;
-	}
 
 	public function frontend_scripts() {
 		if ( ! function_exists( 'is_cart' ) || ! function_exists( 'is_checkout' ) ) {
@@ -913,42 +461,6 @@ class FLEXMIOR_Plugin {
 			array(),
 			FLEXMIOR_VERSION
 		);
-	}
-
-	/**
-	 * Inject CSS custom properties for notice colours via wp_add_inline_style().
-	 * Hooked to wp_enqueue_scripts at priority 20 (after frontend_scripts enqueues
-	 * flexmior-frontend-styles at priority 10).
-	 */
-	public function inject_color_css_variables() {
-		if ( ! function_exists( 'is_cart' ) || ! function_exists( 'is_checkout' ) ) {
-			return;
-		}
-		if ( ! is_cart() && ! is_checkout() && ! is_shop() && ! is_product() ) {
-			return;
-		}
-
-		$minimum_amount_color   = get_option( 'flexmior_minimum_amount_color', '' );
-		$current_amount_color   = get_option( 'flexmior_current_amount_color', '' );
-		$remaining_amount_color = get_option( 'flexmior_remaining_amount_color', '' );
-
-		if ( empty( $minimum_amount_color ) && empty( $current_amount_color ) && empty( $remaining_amount_color ) ) {
-			return;
-		}
-
-		$vars = ':root{';
-		if ( ! empty( $minimum_amount_color ) ) {
-			$vars .= '--flexmior-minimum-amount-color:' . esc_attr( $minimum_amount_color ) . ';';
-		}
-		if ( ! empty( $current_amount_color ) ) {
-			$vars .= '--flexmior-current-amount-color:' . esc_attr( $current_amount_color ) . ';';
-		}
-		if ( ! empty( $remaining_amount_color ) ) {
-			$vars .= '--flexmior-remaining-amount-color:' . esc_attr( $remaining_amount_color ) . ';';
-		}
-		$vars .= '}';
-
-		wp_add_inline_style( 'flexmior-frontend-styles', $vars );
 	}
 
 
@@ -1054,545 +566,6 @@ class FLEXMIOR_Plugin {
 		$settings_link = '<a href="' . esc_url( admin_url( 'admin.php?page=flexible-minimum-order-settings' ) ) . '">' . esc_html__( 'Settings', 'flexible-minimum-order' ) . '</a>';
 		array_unshift( $links, $settings_link );
 		return $links;
-	}
-
-	/**
-	 * Обработва директни checkout линкове
-	 *
-	 * Note: Nonce verification is not required here as these are public shareable links.
-	 * All inputs are properly sanitized and validated.
-	 *
-     * @phpcs:disable WordPress.Security.NonceVerification.Recommended
-	 * Public shareable links do not require nonce verification.
-	 */
-	public function handle_direct_checkout_link() {
-        // phpcs:disable WordPress.Security.NonceVerification.Recommended
-		// Проверяваме дали функционалността е активирана.
-		$product_links_enabled = get_option( 'flexmior_product_links_enabled', 1 );
-		if ( ! $product_links_enabled ) {
-			return;
-		}
-
-		// Проверяваме дали има параметри за директна checkout.
-		// Public shareable links, nonce not required.
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public shareable links
-		if ( ! isset( $_GET['flexmior_add_to_cart'] ) || ! isset( $_GET['flexmior_redirect'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			return;
-		}
-
-		// Проверяваме дали WooCommerce е активен.
-		if ( ! function_exists( 'WC' ) || ! WC() ) {
-			return;
-		}
-
-		// Public shareable links, nonce not required.
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public shareable links
-		$product_id = isset( $_GET['flexmior_add_to_cart'] ) ? intval( wp_unslash( $_GET['flexmior_add_to_cart'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Public shareable links
-		$redirect_type = isset( $_GET['flexmior_redirect'] ) ? sanitize_text_field( wp_unslash( $_GET['flexmior_redirect'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-
-		// Валидираме продукта.
-		$product = wc_get_product( $product_id );
-		if ( ! $product || ! $product->is_purchasable() ) {
-			return;
-		}
-
-		// Добавяме продукта в кошницата.
-		// Public shareable links, nonce not required.
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public shareable links
-		$quantity = isset( $_GET['quantity'] ) ? intval( wp_unslash( $_GET['quantity'] ) ) : 1; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$quantity = max( 1, $quantity );
-
-		// Проверяваме дали продуктът е вариация.
-		if ( $product->is_type( 'variable' ) ) {
-			// За вариации трябва да имаме variation_id.
-			// Public shareable links, nonce not required.
-            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public shareable links
-			if ( isset( $_GET['variation_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-                // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public shareable links
-				$variation_id = intval( wp_unslash( $_GET['variation_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-				$variation    = wc_get_product( $variation_id );
-				if ( $variation && $variation->is_purchasable() ) {
-					WC()->cart->add_to_cart( $variation_id, $quantity );
-				}
-			}
-		} else {
-			// Обикновен продукт.
-			WC()->cart->add_to_cart( $product_id, $quantity );
-		}
-
-		// Пренасочваме към checkout.
-		if ( $redirect_type === 'checkout' ) {
-			$checkout_url = wc_get_checkout_url();
-			wp_safe_redirect( $checkout_url );
-			exit;
-		}
-        // phpcs:enable WordPress.Security.NonceVerification.Recommended
-	}
-
-	/**
-	 * Добавя action link в списъка с продукти за копиране на checkout линк
-	 */
-	public function add_product_copy_link_action( $actions, $post ) {
-		// Проверяваме дали функционалността е активирана.
-		$product_links_enabled = get_option( 'flexmior_product_links_enabled', 1 );
-		if ( ! $product_links_enabled ) {
-			return $actions;
-		}
-
-		// Проверяваме дали е WooCommerce продукт.
-		if ( $post->post_type !== 'product' ) {
-			return $actions;
-		}
-
-		// Проверяваме дали продуктът е публикуван.
-		if ( $post->post_status !== 'publish' ) {
-			return $actions;
-		}
-
-		// Проверяваме дали продуктът е variable.
-		$product     = wc_get_product( $post->ID );
-		$is_variable = $product && $product->is_type( 'variable' );
-
-		// Генерираме линка (за variable продукти ще се генерира след избор на вариация)
-		$checkout_link = $is_variable ? '' : $this->generate_direct_checkout_link( $post->ID );
-
-		// Добавяме action link с икона.
-		$class     = $is_variable ? 'flexmior-copy-checkout-link flexmior-variable-product' : 'flexmior-copy-checkout-link';
-		$data_attr = $is_variable ? 'data-is-variable="1"' : 'data-link="' . esc_attr( $checkout_link ) . '"';
-
-		$actions['flexmior_copy_link'] = sprintf(
-			'<a href="%s" class="%s" %s data-product-id="%d" title="%s" onclick="return false;">%s %s</a>',
-			esc_url( '#' ),
-			esc_attr( $class ),
-			$data_attr,
-			esc_attr( $post->ID ),
-            // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
-			esc_attr__( 'Copy direct checkout link', 'flexible-minimum-order' ),
-			'<span class="dashicons dashicons-admin-links" style="font-size: 16px; vertical-align: middle; margin-right: 2px;"></span>',
-            // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
-			esc_html__( 'Copy Checkout Link', 'flexible-minimum-order' )
-		);
-
-		return $actions;
-	}
-
-	/**
-	 * Генерира директна checkout линк за продукт
-	 */
-	public function generate_direct_checkout_link( $product_id, $variation_id = 0 ) {
-		$base_url = home_url( '/' );
-		$args     = array(
-			'flexmior_add_to_cart' => $product_id,
-			'flexmior_redirect'    => 'checkout',
-		);
-
-		// Ако има вариация, добавяме я.
-		if ( $variation_id > 0 ) {
-			$args['variation_id'] = $variation_id;
-		}
-
-		$link = add_query_arg( $args, $base_url );
-
-		return $link;
-	}
-
-	/**
-	 * AJAX метод за зареждане на вариации
-	 */
-	public function ajax_get_variations() {
-		check_ajax_referer( 'flexmior-ajax-nonce', 'nonce' );
-
-		if ( ! current_user_can( 'manage_options' ) ) {
-            // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
-			wp_send_json_error( array( 'message' => __( 'Unauthorized', 'flexible-minimum-order' ) ) );
-		}
-
-		$product_id = isset( $_POST['product_id'] ) ? intval( $_POST['product_id'] ) : 0;
-
-		if ( ! $product_id ) {
-            // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
-			wp_send_json_error( array( 'message' => __( 'Invalid product ID', 'flexible-minimum-order' ) ) );
-		}
-
-		$product = wc_get_product( $product_id );
-
-		if ( ! $product || ! $product->is_type( 'variable' ) ) {
-            // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
-			wp_send_json_error( array( 'message' => __( 'Product is not variable', 'flexible-minimum-order' ) ) );
-		}
-
-		$variations    = array();
-		$variation_ids = $product->get_children();
-
-		foreach ( $variation_ids as $variation_id ) {
-			$variation = wc_get_product( $variation_id );
-			if ( $variation && $variation->is_purchasable() ) {
-				$variation_name       = $variation->get_name();
-				$variation_price      = $variation->get_price();
-				$variation_attributes = wc_get_formatted_variation( $variation, true );
-
-				$variations[] = array(
-					'id'         => $variation_id,
-					'name'       => $variation_name,
-					'price'      => $variation_price,
-					'price_html' => wc_price( $variation_price ),
-					'attributes' => $variation_attributes,
-				);
-			}
-		}
-
-		wp_send_json_success(
-			array(
-				'product_name' => $product->get_name(),
-				'variations'   => $variations,
-			)
-		);
-	}
-
-	/**
-	 * Добавя модално прозорец за избор на вариация
-	 */
-	public function add_variation_modal() {
-		$screen = get_current_screen();
-		// Показваме модалното прозорец на всички admin страници, за да работи правилно.
-		if ( ! $screen || ! is_admin() ) {
-			return;
-		}
-		?>
-		<div id="flexmior-variation-modal" class="flexmior-modal" style="display: none;">
-			<div class="flexmior-modal-overlay"></div>
-			<div class="flexmior-modal-content">
-				<div class="flexmior-modal-header">
-					<h2 class="flexmior-modal-title">
-					<?php
-                    // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
-					esc_html_e( 'Select Variation', 'flexible-minimum-order' );
-					?>
-					</h2>
-					<button class="flexmior-modal-close" aria-label="
-					<?php
-                    // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
-					esc_attr_e( 'Close', 'flexible-minimum-order' );
-					?>
-					">
-						<span class="dashicons dashicons-no-alt"></span>
-					</button>
-				</div>
-				<div class="flexmior-modal-body">
-					<p class="flexmior-modal-product-name"></p>
-					<div class="flexmior-modal-field">
-						<label for="flexmior-modal-variation-select">
-						<?php
-                        // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
-						esc_html_e( 'Choose a variation:', 'flexible-minimum-order' );
-						?>
-						</label>
-						<select id="flexmior-modal-variation-select" class="flexmior-modal-select">
-							<option value="">
-							<?php
-                            // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
-							esc_html_e( '-- Select a variation --', 'flexible-minimum-order' );
-							?>
-							</option>
-						</select>
-					</div>
-				</div>
-				<div class="flexmior-modal-footer">
-					<button class="flexmior-modal-btn flexmior-modal-btn-cancel">
-					<?php
-                    // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
-					esc_html_e( 'Cancel', 'flexible-minimum-order' );
-					?>
-					</button>
-					<button class="flexmior-modal-btn flexmior-modal-btn-copy" disabled>
-					<?php
-                    // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
-					esc_html_e( 'Copy Link', 'flexible-minimum-order' );
-					?>
-					</button>
-				</div>
-			</div>
-		</div>
-		<?php
-	}
-
-	/**
-	 * Транслитерира български текст в латиница
-	 */
-	private function transliterate_text( $text ) {
-		if ( empty( $text ) ) {
-			return $text;
-		}
-
-		// Вземаме персонализираните мапвания.
-		$custom_mappings = get_option( 'flexmior_custom_mappings', array() );
-
-		// Стандартни мапвания.
-		$default_mappings = array(
-			'А' => 'A',
-			'а' => 'a',
-			'Б' => 'B',
-			'б' => 'b',
-			'В' => 'V',
-			'в' => 'v',
-			'Г' => 'G',
-			'г' => 'g',
-			'Д' => 'D',
-			'д' => 'd',
-			'Е' => 'E',
-			'е' => 'e',
-			'Ж' => 'Zh',
-			'ж' => 'zh',
-			'З' => 'Z',
-			'з' => 'z',
-			'И' => 'I',
-			'и' => 'i',
-			'Й' => 'Y',
-			'й' => 'y',
-			'К' => 'K',
-			'к' => 'k',
-			'Л' => 'L',
-			'л' => 'l',
-			'М' => 'M',
-			'м' => 'm',
-			'Н' => 'N',
-			'н' => 'n',
-			'О' => 'O',
-			'о' => 'o',
-			'П' => 'P',
-			'п' => 'p',
-			'Р' => 'R',
-			'р' => 'r',
-			'С' => 'S',
-			'с' => 's',
-			'Т' => 'T',
-			'т' => 't',
-			'У' => 'U',
-			'у' => 'u',
-			'Ф' => 'F',
-			'ф' => 'f',
-			'Х' => 'H',
-			'х' => 'h',
-			'Ц' => 'Ts',
-			'ц' => 'ts',
-			'Ч' => 'Ch',
-			'ч' => 'ch',
-			'Ш' => 'Sh',
-			'ш' => 'sh',
-			'Щ' => 'Sht',
-			'щ' => 'sht',
-			'Ъ' => 'A',
-			'ъ' => 'a',
-			'Ь' => 'Y',
-			'ь' => 'y',
-			'Ю' => 'Yu',
-			'ю' => 'yu',
-			'Я' => 'Ya',
-			'я' => 'ya',
-		);
-
-		// Обединяваме мапванията (персонализираните имат приоритет)
-		$mappings = array_merge( $default_mappings, $custom_mappings );
-
-		// Транслитерираме.
-		return strtr( $text, $mappings );
-	}
-
-	/**
-	 * Транслитерира permalink при създаване/редактиране на постове
-	 */
-	public function transliterate_permalink( $title, $raw_title = '', $context = 'save' ) {
-		if ( 'save' !== $context ) {
-			return $title;
-		}
-
-		// Проверяваме дали функцията е активирана.
-		if ( ! get_option( 'flexmior_url_transliteration_enabled', 0 ) ) {
-			return $title;
-		}
-
-		// Транслитерираме само ако има български букви.
-		if ( preg_match( '/[А-Яа-я]/u', $title ) ) {
-			$transliterated = $this->transliterate_text( $title );
-			// Премахваме специални символи и ги заменяме с тирета.
-			$transliterated = preg_replace( '/[^a-zA-Z0-9\-]/', '-', $transliterated );
-			$transliterated = preg_replace( '/-+/', '-', $transliterated );
-			$transliterated = trim( $transliterated, '-' );
-			return strtolower( $transliterated );
-		}
-
-		return $title;
-	}
-
-	/**
-	 * Транслитерира post slug при запазване на поста
-	 */
-	public function transliterate_post_slug( $data, $postarr ) {
-		// Проверяваме дали функцията е активирана.
-		if ( ! get_option( 'flexmior_url_transliteration_enabled', 0 ) ) {
-			return $data;
-		}
-
-		// Проверяваме дали има post_name (slug)
-		if ( isset( $data['post_name'] ) && ! empty( $data['post_name'] ) ) {
-			$post_name = urldecode( $data['post_name'] );
-
-			// Ако има български букви, транслитерираме.
-			if ( preg_match( '/[А-Яа-я]/u', $post_name ) ) {
-				$transliterated = $this->transliterate_text( $post_name );
-				// Премахваме специални символи и ги заменяме с тирета.
-				$transliterated    = preg_replace( '/[^a-zA-Z0-9\-]/', '-', $transliterated );
-				$transliterated    = preg_replace( '/-+/', '-', $transliterated );
-				$transliterated    = trim( $transliterated, '-' );
-				$data['post_name'] = strtolower( $transliterated );
-			}
-		}
-
-		return $data;
-	}
-
-	/**
-	 * Транслитерира term slug при запазване на термина
-	 */
-	public function transliterate_term_slug( $term_id, $tt_id, $taxonomy ) {
-		// Проверяваме дали функцията е активирана.
-		if ( ! get_option( 'flexmior_url_transliteration_enabled', 0 ) ) {
-			return;
-		}
-
-		$term = get_term( $term_id, $taxonomy );
-		if ( is_wp_error( $term ) || ! $term ) {
-			return;
-		}
-
-		$term_slug = urldecode( $term->slug );
-
-		// Ако има български букви, транслитерираме.
-		if ( preg_match( '/[А-Яа-я]/u', $term_slug ) ) {
-			$transliterated = $this->transliterate_text( $term_slug );
-			// Премахваме специални символи и ги заменяме с тирета.
-			$transliterated = preg_replace( '/[^a-zA-Z0-9\-]/', '-', $transliterated );
-			$transliterated = preg_replace( '/-+/', '-', $transliterated );
-			$transliterated = trim( $transliterated, '-' );
-			$new_slug       = strtolower( $transliterated );
-
-			// Обновяваме slug-а.
-			wp_update_term( $term_id, $taxonomy, array( 'slug' => $new_slug ) );
-		}
-	}
-
-	/**
-	 * Транслитерира URL-и в съдържанието
-	 */
-	public function transliterate_content_urls( $content ) {
-		if ( empty( $content ) ) {
-			return $content;
-		}
-
-		// Проверяваме дали функцията е активирана.
-		if ( ! get_option( 'flexmior_url_transliteration_enabled', 0 ) ) {
-			return $content;
-		}
-
-		// Транслитерираме всички URL-и в съдържанието.
-		$pattern = '/(https?:\/\/[^\s<>"\'{}|\\^`\[\]]+)/i';
-		$content = preg_replace_callback(
-			$pattern,
-			function ( $matches ) {
-				return $this->transliterate_url( $matches[0] );
-			},
-			$content
-		);
-
-		return $content;
-	}
-
-	/**
-	 * Транслитерира URL
-	 */
-	private function transliterate_url( $url ) {
-		if ( empty( $url ) ) {
-			return $url;
-		}
-
-		// Парсираме URL-а.
-		$parsed = wp_parse_url( $url );
-		if ( ! $parsed || ! isset( $parsed['path'] ) ) {
-			return $url;
-		}
-
-		// Декодираме path-а за да видим българските букви.
-		$decoded_path = urldecode( $parsed['path'] );
-
-		// Проверяваме дали има български букви.
-		if ( ! preg_match( '/[А-Яа-я]/u', $decoded_path ) ) {
-			return $url;
-		}
-
-		// Разделяме path-а на сегменти.
-		$path_segments           = explode( '/', trim( $decoded_path, '/' ) );
-		$transliterated_segments = array();
-
-		foreach ( $path_segments as $segment ) {
-			if ( empty( $segment ) ) {
-				continue;
-			}
-
-			// Транслитерираме сегмента.
-			$transliterated_segment = $this->transliterate_text( $segment );
-
-			// Премахваме специални символи и ги заменяме с тирета.
-			$transliterated_segment = preg_replace( '/[^a-zA-Z0-9\-]/', '-', $transliterated_segment );
-			$transliterated_segment = preg_replace( '/-+/', '-', $transliterated_segment );
-			$transliterated_segment = trim( $transliterated_segment, '-' );
-			$transliterated_segment = strtolower( $transliterated_segment );
-
-			if ( ! empty( $transliterated_segment ) ) {
-				$transliterated_segments[] = $transliterated_segment;
-			}
-		}
-
-		// Построяваме новия path.
-		$new_path = '/' . implode( '/', $transliterated_segments ) . '/';
-
-		// Построяваме новия URL.
-		$scheme   = isset( $parsed['scheme'] ) ? $parsed['scheme'] . '://' : '';
-		$host     = isset( $parsed['host'] ) ? $parsed['host'] : '';
-		$port     = isset( $parsed['port'] ) ? ':' . $parsed['port'] : '';
-		$query    = isset( $parsed['query'] ) ? '?' . $parsed['query'] : '';
-		$fragment = isset( $parsed['fragment'] ) ? '#' . $parsed['fragment'] : '';
-
-		$new_url = $scheme . $host . $port . $new_path . $query . $fragment;
-
-		return $new_url;
-	}
-
-	/**
-	 * Транслитерира URL-и в менюта
-	 */
-	public function transliterate_menu_urls( $items ) {
-		if ( empty( $items ) ) {
-			return $items;
-		}
-
-		// Проверяваме дали функцията е активирана.
-		if ( ! get_option( 'flexmior_url_transliteration_enabled', 0 ) ) {
-			return $items;
-		}
-
-		// Транслитерираме всички URL-и в менюто.
-		$pattern = '/(href=["\'])(https?:\/\/[^\s<>"\'{}|\\^`\[\]]+)(["\'])/i';
-		$items   = preg_replace_callback(
-			$pattern,
-			function ( $matches ) {
-				$transliterated_url = $this->transliterate_url( $matches[2] );
-				return $matches[1] . $transliterated_url . $matches[3];
-			},
-			$items
-		);
-
-		return $items;
 	}
 
 }

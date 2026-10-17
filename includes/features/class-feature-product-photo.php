@@ -1,22 +1,11 @@
 <?php
 /**
- * Product Photo Upload feature.
+ * Product Photo Upload.
  *
- * Lets a customer attach a photo to a product they are buying — for personalised
- * goods (printing, engraving, photo gifts). The image travels with the order:
- * the shop sees it on the order screen and in the order email, and downloads it
- * to fulfil the job. It is turned on per product, not shop-wide.
- *
- * Why an AJAX upload rather than the add-to-cart POST: WooCommerce adds simple
- * products to the cart over AJAX with no file payload, so the picture is taken
- * the moment it is chosen, validated, and parked in a temporary folder behind a
- * random token. Add-to-cart then only carries that token. On checkout the file
- * is moved next to the order; abandoned temp files are pruned daily.
- *
- * Security: a public upload endpoint is a liability, so every upload is checked
- * three ways (extension whitelist, real MIME, and getimagesize() proving it is
- * an image), capped in size, stored under a random name in a folder that forbids
- * script execution and directory listing, and rate limited per visitor.
+ * Optional per-product image field. The upload is validated (extension, MIME and
+ * image decode), stored under a random name in a non-executable folder, and
+ * attached to the order on checkout. The admin gets a thumbnail and download
+ * link; the file name appears in the order email.
  *
  * @package Flexible_Minimum_Order
  */
@@ -254,10 +243,8 @@ class Flexmior_Feature_Product_Photo extends Flexmior_Feature {
 		if ( ! file_exists( $dir ) ) {
 			wp_mkdir_p( $dir );
 		}
-		// Harden the root once, through the filesystem API: deny directory
-		// listing and refuse to execute any PHP that somehow lands here. The
-		// real guarantee is that uploads only ever get image extensions and
-		// random names, so this is belt-and-braces (and Apache-only anyway).
+		// Harden the folder: deny directory listing and PHP execution. Uploads
+		// already get image extensions and random names; this is a second layer.
 		if ( ! file_exists( $root . '/.htaccess' ) || ! file_exists( $root . '/index.html' ) ) {
 			global $wp_filesystem;
 			require_once ABSPATH . 'wp-admin/includes/file.php';

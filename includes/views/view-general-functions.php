@@ -104,28 +104,7 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 	}
 }
 
-	// Вземаме текущите настройки.
-	$minimum_order_enabled             = get_option( 'flexmior_feature_minimum_order_enabled', 0 );
-	$product_links_enabled             = get_option( 'flexmior_feature_product_links_enabled', 0 );
-	$auto_add_product_enabled          = get_option( 'flexmior_feature_auto_add_product_enabled', 0 );
-	$url_transliteration_enabled       = get_option( 'flexmior_feature_url_transliteration_enabled', 0 );
-	$redirect_enabled                  = get_option( 'flexmior_feature_redirect_enabled', 0 );
-	$checkout_field_editor_enabled     = get_option( 'flexmior_feature_checkout_field_editor_enabled', 0 );
-	$price_variation_enabled           = get_option( 'flexmior_feature_price_variation_enabled', 0 );
-	$size_chart_enabled                = get_option( 'flexmior_feature_size_chart_enabled', 0 );
-	$product_generator_enabled         = get_option( 'flexmior_feature_product_generator_enabled', 0 );
-	$bulk_edit_enabled                 = get_option( 'flexmior_feature_bulk_edit_enabled', 0 );
-	$mass_discount_enabled             = get_option( 'flexmior_feature_mass_discount_enabled', 0 );
-	$quick_order_enabled               = get_option( 'flexmior_feature_quick_order_enabled', 0 );
-	$conditional_free_shipping_enabled = get_option( 'flexmior_feature_conditional_free_shipping_enabled', 0 );
-	$bgn_eur_enabled                   = get_option( 'flexmior_feature_bgn_eur_enabled', 0 );
-	$bogo_enabled                      = get_option( 'flexmior_feature_bogo_enabled', 0 );
-	$price_tracking_enabled            = get_option( 'flexmior_feature_price_tracking_enabled', 0 );
-	$email_capture_enabled             = get_option( 'flexmior_feature_email_capture_enabled', 0 );
-	$perf_monitor_enabled              = get_option( 'flexmior_feature_perf_monitor_enabled', 0 );
-	$withdrawal_enabled                = get_option( 'flexmior_feature_withdrawal_enabled', 0 );
-	$advent_calendar_enabled           = get_option( 'flexmior_feature_advent_calendar_enabled', 0 );
-	$product_photo_enabled             = get_option( 'flexmior_feature_product_photo_enabled', 0 );
+	// Feature enabled-states are read per card in the grid loop below.
 ?>
 	<style>
 	.fmo-autosave-hint {
@@ -629,458 +608,187 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 					</div>
 					<p class="fmo-feature-empty" hidden><?php esc_html_e( 'No features match your search.', 'flexible-minimum-order' ); ?></p>
 
+					<?php
+					// Feature cards, in display order. "badge" is '', 'beta' or 'coming'.
+					$fmo_cards = array(
+						array(
+							'id'    => 'minimum_order',
+							'title' => __( 'Minimum Order', 'flexible-minimum-order' ),
+							'desc'  => __( 'Set custom minimum order amounts for your WooCommerce store. Increase average order value by preventing orders below a specified threshold.', 'flexible-minimum-order' ),
+							'badge' => '',
+						),
+						array(
+							'id'    => 'product_links',
+							'title' => __( 'Product Links', 'flexible-minimum-order' ),
+							'desc'  => __( 'Generate direct checkout links for products. Share links that automatically add products to cart and redirect to checkout.', 'flexible-minimum-order' ),
+							'badge' => '',
+						),
+						array(
+							'id'    => 'auto_add_product',
+							'title' => __( 'Auto Add Product', 'flexible-minimum-order' ),
+							'desc'  => __( 'Automatically add products to cart when customers reach a certain amount. Configure discounts and thresholds for multiple products.', 'flexible-minimum-order' ),
+							'badge' => '',
+						),
+						array(
+							'id'    => 'url_transliteration',
+							'title' => __( 'URL Transliteration', 'flexible-minimum-order' ),
+							'desc'  => __( 'Automatically convert Bulgarian Cyrillic characters in URLs to Latin characters. Scan and transliterate all links or selected links only. Customize character mapping.', 'flexible-minimum-order' ),
+							'badge' => '',
+						),
+						array(
+							'id'    => 'redirect',
+							'title' => __( 'Redirect', 'flexible-minimum-order' ),
+							'desc'  => __( 'Easily redirect pages and products to new URLs. Manage 301, 302, and 410 redirects, handle broken links, and improve SEO by maintaining link equity when moving content.', 'flexible-minimum-order' ),
+							'badge' => '',
+						),
+						array(
+							'id'    => 'checkout_field_editor',
+							'title' => __( 'Checkout Field Editor', 'flexible-minimum-order' ),
+							'desc'  => __( 'Customize checkout fields easily. Add, remove, reorder, and modify checkout form fields without coding. Create custom fields for specific business needs.', 'flexible-minimum-order' ),
+							'badge' => '',
+						),
+						array(
+							'id'    => 'price_variation',
+							'title' => __( 'Price Variation', 'flexible-minimum-order' ),
+							'desc'  => __( 'Display price variations for variable products in a clean, organized way. Show all available options with their prices in a single view to help customers choose.', 'flexible-minimum-order' ),
+							'badge' => '',
+						),
+						array(
+							'id'    => 'size_chart',
+							'title' => __( 'Size Chart', 'flexible-minimum-order' ),
+							'desc'  => __( 'Display size guide tables for products. Show size charts in product tabs, via shortcode, or as popup. Perfect for clothing, shoes, and accessories.', 'flexible-minimum-order' ),
+							'badge' => 'beta',
+						),
+						array(
+							'id'    => 'product_generator',
+							'title' => __( 'Product Generator', 'flexible-minimum-order' ),
+							'desc'  => __( 'Generate test products for your store. Create multiple products with categories, tags, prices, and descriptions. Perfect for testing and development.', 'flexible-minimum-order' ),
+							'badge' => '',
+						),
+						array(
+							'id'    => 'bulk_edit',
+							'title' => __( 'Bulk Edit Products', 'flexible-minimum-order' ),
+							'desc'  => __( 'Easily change prices, stock, and apply bulk promotions to products. View all products in a table with search and category filter.', 'flexible-minimum-order' ),
+							'badge' => '',
+						),
+						array(
+							'id'    => 'mass_discount',
+							'title' => __( 'Mass Discount', 'flexible-minimum-order' ),
+							'desc'  => __( 'Apply a percentage discount to multiple products at once. Original prices are saved automatically and can be restored at any time.', 'flexible-minimum-order' ),
+							'badge' => '',
+						),
+						array(
+							'id'    => 'quick_order',
+							'title' => __( 'Quick Order', 'flexible-minimum-order' ),
+							'desc'  => __( 'Show a customizable quick-order form under Add to Cart (or via shortcode / modal). Captures name, phone, custom fields. Submissions are stored in the plugin and can be converted to real WooCommerce orders.', 'flexible-minimum-order' ),
+							'badge' => '',
+						),
+						array(
+							'id'    => 'conditional_free_shipping',
+							'title' => __( 'Conditional Free Shipping', 'flexible-minimum-order' ),
+							'desc'  => __( 'Set free shipping for selected products when customer chooses specific shipping methods (for example delivery to store).', 'flexible-minimum-order' ),
+							'badge' => '',
+						),
+						array(
+							'id'    => 'bgn_eur',
+							'title' => __( 'Secondary Currency', 'flexible-minimum-order' ),
+							'desc'  => __( 'Show one or more secondary currencies next to every price — product pages, cart, orders, and emails. Set your own rate per currency; BGN↔EUR uses the fixed legal rate (1.95583).', 'flexible-minimum-order' ),
+							'badge' => '',
+						),
+						array(
+							'id'    => 'bogo',
+							'title' => __( 'Buy X Get Y Free', 'flexible-minimum-order' ),
+							'desc'  => __( 'Reward quantity: every N units of the same product add M free units to the cart (e.g. buy 4 → the 5th is free). Target whole categories, individual products, or both. Free items appear as a 0.00 gift line.', 'flexible-minimum-order' ),
+							'badge' => '',
+						),
+						array(
+							'id'    => 'price_tracking',
+							'title' => __( 'Price Tracking', 'flexible-minimum-order' ),
+							'desc'  => __( 'Record price changes and show a history chart on the product page (tab + shortcode), an EU Omnibus "lowest price in 30 days" badge, and a price-drop email alert for customers.', 'flexible-minimum-order' ),
+							'badge' => '',
+						),
+						array(
+							'id'    => 'advent_calendar',
+							'title' => __( 'Advent Calendar', 'flexible-minimum-order' ),
+							'desc'  => __( 'A countdown calendar of daily surprises, shown with the [flexmior_advent_calendar] shortcode. One door unlocks per day from your start date — put a coupon, a featured product or a message behind each one. Missed days stay open.', 'flexible-minimum-order' ),
+							'badge' => 'beta',
+						),
+						array(
+							'id'    => 'email_capture',
+							'title' => __( 'Email Capture', 'flexible-minimum-order' ),
+							'desc'  => __( 'Collect email addresses with the [flexmior_subscribe] form, from price-drop alerts, Quick Order and the Advent Calendar — and send them straight to Mailchimp, Brevo, MailerLite or Klaviyo. Addresses are stored locally first, so nothing is lost if the service is down.', 'flexible-minimum-order' ),
+							'badge' => '',
+						),
+						array(
+							'id'    => 'withdrawal',
+							'title' => _x( 'Withdrawal from contract', 'feature grid card title', 'flexible-minimum-order' ),
+							'desc'  => __( 'Lets customers formally withdraw from a distance purchase — the 14-day right EU and Bulgarian consumer law gives online buyers. Shown with the [flexmior_withdrawal] shortcode, plus an optional button in My Account and a link in order emails. The order is identified by its number and the email used at checkout, so it works for guests with no account. The customer picks which items they are returning and confirms in a separate step; the request is recorded on the order and you are notified. No money moves on its own.', 'flexible-minimum-order' ),
+							'badge' => '',
+						),
+						array(
+							'id'    => 'product_photo',
+							'title' => __( 'Product Photo Upload', 'flexible-minimum-order' ),
+							'desc'  => __( 'Let customers attach a photo to a product for printing, engraving or photo gifts. Turn it on per product; the image is saved with the order with a download link, and shown in the order email.', 'flexible-minimum-order' ),
+							'badge' => '',
+						),
+						array(
+							'id'    => 'perf_monitor',
+							'title' => __( 'Health & Load Guard', 'flexible-minimum-order' ),
+							'desc'  => __( 'See what loads your server: time, memory, database and external calls per request, and which plugin is responsible. Get a warning before a slow-down becomes a crash — and, if you allow it, have a culprit plugin disabled and quarantined automatically, with a recovery guard that keeps a crashing plugin from loading again.', 'flexible-minimum-order' ),
+							'badge' => '',
+						),
+						array(
+							'id'    => '',
+							'title' => __( 'Free Shipping Progress Bar', 'flexible-minimum-order' ),
+							'desc'  => __( 'Show a progress bar that encourages customers to add more items to qualify for free shipping. Increase average order value with visual incentives.', 'flexible-minimum-order' ),
+							'badge' => 'coming',
+						),
+						array(
+							'id'    => '',
+							'title' => __( 'Abandoned Cart', 'flexible-minimum-order' ),
+							'desc'  => __( 'Recover abandoned carts with automated email reminders. Track cart abandonment rates and send personalized recovery emails to increase conversions.', 'flexible-minimum-order' ),
+							'badge' => 'coming',
+						),
+						array(
+							'id'    => '',
+							'title' => __( 'Order Cloud Sync', 'flexible-minimum-order' ),
+							'desc'  => __( 'Sync your WooCommerce orders to cloud storage services. Automatically backup and sync order data to ensure data safety and enable multi-store management.', 'flexible-minimum-order' ),
+							'badge' => 'coming',
+						),
+					);
+					?>
 					<div class="fmo-feature-grid">
-						<!-- Available Functions (with toggle) -->
-						
-						<!-- Minimum Order Function -->
-						<div class="fmo-feature-card-square <?php echo $minimum_order_enabled ? 'active' : ''; ?>">
-							<div class="fmo-feature-header">
-								<div class="fmo-feature-content">
-									<h3 class="fmo-feature-title"><?php esc_html_e( 'Minimum Order', 'flexible-minimum-order' ); ?></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'Set custom minimum order amounts for your WooCommerce store. Increase average order value by preventing orders below a specified threshold.', 'flexible-minimum-order' ); ?></p>
-								</div>
-								<div class="fmo-feature-status">
-									<label class="fmo-toggle-switch">
-										<input type="checkbox" name="flexmior_feature_minimum_order_enabled" value="1" <?php checked( $minimum_order_enabled, 1 ); ?> />
-										<span class="fmo-toggle-slider"></span>
-									</label>
-									<span class="fmo-status-badge <?php echo $minimum_order_enabled ? 'enabled' : 'disabled'; ?>">
-										<?php echo $minimum_order_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
-									</span>
-								</div>
-							</div>
-						</div>
-						
-						<!-- Product Links Function -->
-						<div class="fmo-feature-card-square <?php echo $product_links_enabled ? 'active' : ''; ?>">
-							<div class="fmo-feature-header">
-								<div class="fmo-feature-content">
-									<h3 class="fmo-feature-title"><?php esc_html_e( 'Product Links', 'flexible-minimum-order' ); ?></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'Generate direct checkout links for products. Share links that automatically add products to cart and redirect to checkout.', 'flexible-minimum-order' ); ?></p>
-								</div>
-								<div class="fmo-feature-status">
-									<label class="fmo-toggle-switch">
-										<input type="checkbox" name="flexmior_feature_product_links_enabled" value="1" <?php checked( $product_links_enabled, 1 ); ?> />
-										<span class="fmo-toggle-slider"></span>
-									</label>
-									<span class="fmo-status-badge <?php echo $product_links_enabled ? 'enabled' : 'disabled'; ?>">
-										<?php echo $product_links_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
-									</span>
+						<?php foreach ( $fmo_cards as $fmo_card ) : ?>
+							<?php
+							$fmo_coming = ( 'coming' === $fmo_card['badge'] );
+							$fmo_on     = ! $fmo_coming && (bool) get_option( 'flexmior_feature_' . $fmo_card['id'] . '_enabled', 0 );
+							$fmo_cls    = $fmo_coming ? 'coming-soon' : ( $fmo_on ? 'active' : '' );
+							?>
+							<div class="fmo-feature-card-square <?php echo esc_attr( $fmo_cls ); ?>">
+								<div class="fmo-feature-header">
+									<div class="fmo-feature-content">
+										<h3 class="fmo-feature-title"><?php echo esc_html( $fmo_card['title'] ); ?>
+										<?php
+										if ( 'beta' === $fmo_card['badge'] ) :
+											?>
+											<span class="fmo-status-badge beta"><?php esc_html_e( 'Beta', 'flexible-minimum-order' ); ?></span><?php endif; ?></h3>
+										<p class="fmo-feature-description"><?php echo esc_html( $fmo_card['desc'] ); ?></p>
+									</div>
+									<div class="fmo-feature-status">
+										<?php if ( $fmo_coming ) : ?>
+											<div class="fmo-coming-soon-icon">&#x1F6A7;</div>
+											<span class="fmo-status-badge coming-soon"><?php esc_html_e( 'Coming Soon', 'flexible-minimum-order' ); ?></span>
+										<?php else : ?>
+											<span class="fmo-status-badge <?php echo $fmo_on ? 'enabled' : 'disabled'; ?>"><?php echo $fmo_on ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?></span>
+											<label class="fmo-toggle-switch">
+												<input type="checkbox" name="<?php echo esc_attr( 'flexmior_feature_' . $fmo_card['id'] . '_enabled' ); ?>" value="1" <?php checked( $fmo_on, 1 ); ?>>
+												<span class="fmo-toggle-slider"></span>
+											</label>
+										<?php endif; ?>
+									</div>
 								</div>
 							</div>
-						</div>
-						
-						<!-- Auto Add Product Function -->
-						<div class="fmo-feature-card-square <?php echo $auto_add_product_enabled ? 'active' : ''; ?>">
-							<div class="fmo-feature-header">
-								<div class="fmo-feature-content">
-									<h3 class="fmo-feature-title"><?php esc_html_e( 'Auto Add Product', 'flexible-minimum-order' ); ?></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'Automatically add products to cart when customers reach a certain amount. Configure discounts and thresholds for multiple products.', 'flexible-minimum-order' ); ?></p>
-								</div>
-								<div class="fmo-feature-status">
-									<label class="fmo-toggle-switch">
-										<input type="checkbox" name="flexmior_feature_auto_add_product_enabled" value="1" <?php checked( $auto_add_product_enabled, 1 ); ?> />
-										<span class="fmo-toggle-slider"></span>
-									</label>
-									<span class="fmo-status-badge <?php echo $auto_add_product_enabled ? 'enabled' : 'disabled'; ?>">
-										<?php echo $auto_add_product_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
-									</span>
-								</div>
-							</div>
-						</div>
-						
-						<!-- URL Transliteration Function -->
-						<div class="fmo-feature-card-square <?php echo $url_transliteration_enabled ? 'active' : ''; ?>">
-							<div class="fmo-feature-header">
-								<div class="fmo-feature-content">
-									<h3 class="fmo-feature-title"><?php esc_html_e( 'URL Transliteration', 'flexible-minimum-order' ); ?></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'Automatically convert Bulgarian Cyrillic characters in URLs to Latin characters. Scan and transliterate all links or selected links only. Customize character mapping.', 'flexible-minimum-order' ); ?></p>
-								</div>
-								<div class="fmo-feature-status">
-									<label class="fmo-toggle-switch">
-										<input type="checkbox" name="flexmior_feature_url_transliteration_enabled" value="1" <?php checked( $url_transliteration_enabled, 1 ); ?> />
-										<span class="fmo-toggle-slider"></span>
-									</label>
-									<span class="fmo-status-badge <?php echo $url_transliteration_enabled ? 'enabled' : 'disabled'; ?>">
-										<?php echo $url_transliteration_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
-									</span>
-								</div>
-							</div>
-						</div>
-						
-						<!-- Redirect Function -->
-						<div class="fmo-feature-card-square <?php echo $redirect_enabled ? 'active' : ''; ?>">
-							<div class="fmo-feature-header">
-								<div class="fmo-feature-content">
-									<h3 class="fmo-feature-title"><?php esc_html_e( 'Redirect', 'flexible-minimum-order' ); ?></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'Easily redirect pages and products to new URLs. Manage 301, 302, and 410 redirects, handle broken links, and improve SEO by maintaining link equity when moving content.', 'flexible-minimum-order' ); ?></p>
-								</div>
-								<div class="fmo-feature-status">
-									<label class="fmo-toggle-switch">
-										<input type="checkbox" name="flexmior_feature_redirect_enabled" value="1" <?php checked( $redirect_enabled, 1 ); ?> />
-										<span class="fmo-toggle-slider"></span>
-									</label>
-									<span class="fmo-status-badge <?php echo $redirect_enabled ? 'enabled' : 'disabled'; ?>">
-										<?php echo $redirect_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
-									</span>
-								</div>
-							</div>
-						</div>
-						
-						<!-- Checkout Field Editor Function -->
-						<div class="fmo-feature-card-square <?php echo $checkout_field_editor_enabled ? 'active' : ''; ?>">
-							<div class="fmo-feature-header">
-								<div class="fmo-feature-content">
-									<h3 class="fmo-feature-title"><?php esc_html_e( 'Checkout Field Editor', 'flexible-minimum-order' ); ?></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'Customize checkout fields easily. Add, remove, reorder, and modify checkout form fields without coding. Create custom fields for specific business needs.', 'flexible-minimum-order' ); ?></p>
-								</div>
-								<div class="fmo-feature-status">
-									<label class="fmo-toggle-switch">
-										<input type="checkbox" name="flexmior_feature_checkout_field_editor_enabled" value="1" <?php checked( $checkout_field_editor_enabled, 1 ); ?> />
-										<span class="fmo-toggle-slider"></span>
-									</label>
-									<span class="fmo-status-badge <?php echo $checkout_field_editor_enabled ? 'enabled' : 'disabled'; ?>">
-										<?php echo $checkout_field_editor_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
-									</span>
-								</div>
-							</div>
-						</div>
-						
-						<!-- Price Variation -->
-						<div class="fmo-feature-card-square <?php echo $price_variation_enabled ? 'active' : ''; ?>">
-							<div class="fmo-feature-header">
-								<div class="fmo-feature-content">
-									<h3 class="fmo-feature-title"><?php esc_html_e( 'Price Variation', 'flexible-minimum-order' ); ?></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'Display price variations for variable products in a clean, organized way. Show all available options with their prices in a single view to help customers choose.', 'flexible-minimum-order' ); ?></p>
-								</div>
-								<div class="fmo-feature-status">
-									<span class="fmo-status-badge <?php echo $price_variation_enabled ? 'enabled' : 'disabled'; ?>">
-										<?php echo $price_variation_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
-									</span>
-									<label class="fmo-toggle-switch">
-										<input type="checkbox" name="flexmior_feature_price_variation_enabled" value="1" <?php checked( $price_variation_enabled, 1 ); ?>>
-										<span class="fmo-toggle-slider"></span>
-									</label>
-								</div>
-							</div>
-						</div>
-						
-						<!-- Size Chart -->
-						<div class="fmo-feature-card-square <?php echo $size_chart_enabled ? 'active' : ''; ?>">
-							<div class="fmo-feature-header">
-								<div class="fmo-feature-content">
-									<h3 class="fmo-feature-title"><?php esc_html_e( 'Size Chart', 'flexible-minimum-order' ); ?> <span class="fmo-status-badge beta"><?php esc_html_e( 'Beta', 'flexible-minimum-order' ); ?></span></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'Display size guide tables for products. Show size charts in product tabs, via shortcode, or as popup. Perfect for clothing, shoes, and accessories.', 'flexible-minimum-order' ); ?></p>
-								</div>
-								<div class="fmo-feature-status">
-									<span class="fmo-status-badge <?php echo $size_chart_enabled ? 'enabled' : 'disabled'; ?>">
-										<?php echo $size_chart_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
-									</span>
-									<label class="fmo-toggle-switch">
-										<input type="checkbox" name="flexmior_feature_size_chart_enabled" value="1" <?php checked( $size_chart_enabled, 1 ); ?>>
-										<span class="fmo-toggle-slider"></span>
-									</label>
-								</div>
-							</div>
-						</div>
-						
-						<!-- Product Generator -->
-						<div class="fmo-feature-card-square <?php echo $product_generator_enabled ? 'active' : ''; ?>">
-							<div class="fmo-feature-header">
-								<div class="fmo-feature-content">
-									<h3 class="fmo-feature-title"><?php esc_html_e( 'Product Generator', 'flexible-minimum-order' ); ?></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'Generate test products for your store. Create multiple products with categories, tags, prices, and descriptions. Perfect for testing and development.', 'flexible-minimum-order' ); ?></p>
-								</div>
-								<div class="fmo-feature-status">
-									<span class="fmo-status-badge <?php echo $product_generator_enabled ? 'enabled' : 'disabled'; ?>">
-										<?php echo $product_generator_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
-									</span>
-									<label class="fmo-toggle-switch">
-										<input type="checkbox" name="flexmior_feature_product_generator_enabled" value="1" <?php checked( $product_generator_enabled, 1 ); ?>>
-										<span class="fmo-toggle-slider"></span>
-									</label>
-								</div>
-							</div>
-						</div>
-						
-						<!-- Bulk Edit Products -->
-						<div class="fmo-feature-card-square <?php echo $bulk_edit_enabled ? 'active' : ''; ?>">
-							<div class="fmo-feature-header">
-								<div class="fmo-feature-content">
-									<h3 class="fmo-feature-title"><?php esc_html_e( 'Bulk Edit Products', 'flexible-minimum-order' ); ?></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'Easily change prices, stock, and apply bulk promotions to products. View all products in a table with search and category filter.', 'flexible-minimum-order' ); ?></p>
-								</div>
-								<div class="fmo-feature-status">
-									<span class="fmo-status-badge <?php echo $bulk_edit_enabled ? 'enabled' : 'disabled'; ?>">
-										<?php echo $bulk_edit_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
-									</span>
-									<label class="fmo-toggle-switch">
-										<input type="checkbox" name="flexmior_feature_bulk_edit_enabled" value="1" <?php checked( $bulk_edit_enabled, 1 ); ?>>
-										<span class="fmo-toggle-slider"></span>
-									</label>
-								</div>
-							</div>
-						</div>
-
-						<!-- Mass Discount -->
-						<div class="fmo-feature-card-square <?php echo $mass_discount_enabled ? 'active' : ''; ?>">
-							<div class="fmo-feature-header">
-								<div class="fmo-feature-content">
-									<h3 class="fmo-feature-title"><?php esc_html_e( 'Mass Discount', 'flexible-minimum-order' ); ?></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'Apply a percentage discount to multiple products at once. Original prices are saved automatically and can be restored at any time.', 'flexible-minimum-order' ); ?></p>
-								</div>
-								<div class="fmo-feature-status">
-									<span class="fmo-status-badge <?php echo $mass_discount_enabled ? 'enabled' : 'disabled'; ?>">
-										<?php echo $mass_discount_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
-									</span>
-									<label class="fmo-toggle-switch">
-										<input type="checkbox" name="flexmior_feature_mass_discount_enabled" value="1" <?php checked( $mass_discount_enabled, 1 ); ?>>
-										<span class="fmo-toggle-slider"></span>
-									</label>
-								</div>
-							</div>
-						</div>
-
-						<!-- Quick Order -->
-						<div class="fmo-feature-card-square <?php echo $quick_order_enabled ? 'active' : ''; ?>">
-							<div class="fmo-feature-header">
-								<div class="fmo-feature-content">
-									<h3 class="fmo-feature-title"><?php esc_html_e( 'Quick Order', 'flexible-minimum-order' ); ?></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'Show a customizable quick-order form under Add to Cart (or via shortcode / modal). Captures name, phone, custom fields. Submissions are stored in the plugin and can be converted to real WooCommerce orders.', 'flexible-minimum-order' ); ?></p>
-								</div>
-								<div class="fmo-feature-status">
-									<span class="fmo-status-badge <?php echo $quick_order_enabled ? 'enabled' : 'disabled'; ?>">
-										<?php echo $quick_order_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
-									</span>
-									<label class="fmo-toggle-switch">
-										<input type="checkbox" name="flexmior_feature_quick_order_enabled" value="1" <?php checked( $quick_order_enabled, 1 ); ?>>
-										<span class="fmo-toggle-slider"></span>
-									</label>
-								</div>
-							</div>
-						</div>
-
-						<!-- Conditional Free Shipping -->
-						<div class="fmo-feature-card-square <?php echo $conditional_free_shipping_enabled ? 'active' : ''; ?>">
-							<div class="fmo-feature-header">
-								<div class="fmo-feature-content">
-									<h3 class="fmo-feature-title"><?php esc_html_e( 'Conditional Free Shipping', 'flexible-minimum-order' ); ?></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'Set free shipping for selected products when customer chooses specific shipping methods (for example delivery to store).', 'flexible-minimum-order' ); ?></p>
-								</div>
-								<div class="fmo-feature-status">
-									<span class="fmo-status-badge <?php echo $conditional_free_shipping_enabled ? 'enabled' : 'disabled'; ?>">
-										<?php echo $conditional_free_shipping_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
-									</span>
-									<label class="fmo-toggle-switch">
-										<input type="checkbox" name="flexmior_feature_conditional_free_shipping_enabled" value="1" <?php checked( $conditional_free_shipping_enabled, 1 ); ?>>
-										<span class="fmo-toggle-slider"></span>
-									</label>
-								</div>
-							</div>
-						</div>
-						
-						<!-- Secondary Currency Prices -->
-						<div class="fmo-feature-card-square <?php echo $bgn_eur_enabled ? 'active' : ''; ?>">
-							<div class="fmo-feature-header">
-								<div class="fmo-feature-content">
-									<h3 class="fmo-feature-title"><?php esc_html_e( 'Secondary Currency', 'flexible-minimum-order' ); ?></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'Show one or more secondary currencies next to every price — product pages, cart, orders, and emails. Set your own rate per currency; BGN↔EUR uses the fixed legal rate (1.95583).', 'flexible-minimum-order' ); ?></p>
-								</div>
-								<div class="fmo-feature-status">
-									<span class="fmo-status-badge <?php echo $bgn_eur_enabled ? 'enabled' : 'disabled'; ?>">
-										<?php echo $bgn_eur_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
-									</span>
-									<label class="fmo-toggle-switch">
-										<input type="checkbox" name="flexmior_feature_bgn_eur_enabled" value="1" <?php checked( $bgn_eur_enabled, 1 ); ?>>
-										<span class="fmo-toggle-slider"></span>
-									</label>
-								</div>
-							</div>
-						</div>
-
-						<!-- Buy X Get Y Free -->
-						<div class="fmo-feature-card-square <?php echo $bogo_enabled ? 'active' : ''; ?>">
-							<div class="fmo-feature-header">
-								<div class="fmo-feature-content">
-									<h3 class="fmo-feature-title"><?php esc_html_e( 'Buy X Get Y Free', 'flexible-minimum-order' ); ?></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'Reward quantity: every N units of the same product add M free units to the cart (e.g. buy 4 → the 5th is free). Target whole categories, individual products, or both. Free items appear as a 0.00 gift line.', 'flexible-minimum-order' ); ?></p>
-								</div>
-								<div class="fmo-feature-status">
-									<span class="fmo-status-badge <?php echo $bogo_enabled ? 'enabled' : 'disabled'; ?>">
-										<?php echo $bogo_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
-									</span>
-									<label class="fmo-toggle-switch">
-										<input type="checkbox" name="flexmior_feature_bogo_enabled" value="1" <?php checked( $bogo_enabled, 1 ); ?>>
-										<span class="fmo-toggle-slider"></span>
-									</label>
-								</div>
-							</div>
-						</div>
-
-						<!-- Price Tracking -->
-						<div class="fmo-feature-card-square <?php echo $price_tracking_enabled ? 'active' : ''; ?>">
-							<div class="fmo-feature-header">
-								<div class="fmo-feature-content">
-									<h3 class="fmo-feature-title"><?php esc_html_e( 'Price Tracking', 'flexible-minimum-order' ); ?></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'Record price changes and show a history chart on the product page (tab + shortcode), an EU Omnibus "lowest price in 30 days" badge, and a price-drop email alert for customers.', 'flexible-minimum-order' ); ?></p>
-								</div>
-								<div class="fmo-feature-status">
-									<span class="fmo-status-badge <?php echo $price_tracking_enabled ? 'enabled' : 'disabled'; ?>">
-										<?php echo $price_tracking_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
-									</span>
-									<label class="fmo-toggle-switch">
-										<input type="checkbox" name="flexmior_feature_price_tracking_enabled" value="1" <?php checked( $price_tracking_enabled, 1 ); ?>>
-										<span class="fmo-toggle-slider"></span>
-									</label>
-								</div>
-							</div>
-						</div>
-
-						<!-- Advent Calendar -->
-						<div class="fmo-feature-card-square <?php echo $advent_calendar_enabled ? 'active' : ''; ?>">
-							<div class="fmo-feature-header">
-								<div class="fmo-feature-content">
-									<h3 class="fmo-feature-title"><?php esc_html_e( 'Advent Calendar', 'flexible-minimum-order' ); ?> <span class="fmo-status-badge beta"><?php esc_html_e( 'Beta', 'flexible-minimum-order' ); ?></span></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'A countdown calendar of daily surprises, shown with the [flexmior_advent_calendar] shortcode. One door unlocks per day from your start date — put a coupon, a featured product or a message behind each one. Missed days stay open.', 'flexible-minimum-order' ); ?></p>
-								</div>
-								<div class="fmo-feature-status">
-									<span class="fmo-status-badge <?php echo $advent_calendar_enabled ? 'enabled' : 'disabled'; ?>">
-										<?php echo $advent_calendar_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
-									</span>
-									<label class="fmo-toggle-switch">
-										<input type="checkbox" name="flexmior_feature_advent_calendar_enabled" value="1" <?php checked( $advent_calendar_enabled, 1 ); ?>>
-										<span class="fmo-toggle-slider"></span>
-									</label>
-								</div>
-							</div>
-						</div>
-
-						<!-- Email Capture -->
-						<div class="fmo-feature-card-square <?php echo $email_capture_enabled ? 'active' : ''; ?>">
-							<div class="fmo-feature-header">
-								<div class="fmo-feature-content">
-									<h3 class="fmo-feature-title"><?php esc_html_e( 'Email Capture', 'flexible-minimum-order' ); ?></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'Collect email addresses with the [flexmior_subscribe] form, from price-drop alerts, Quick Order and the Advent Calendar — and send them straight to Mailchimp, Brevo, MailerLite or Klaviyo. Addresses are stored locally first, so nothing is lost if the service is down.', 'flexible-minimum-order' ); ?></p>
-								</div>
-								<div class="fmo-feature-status">
-									<span class="fmo-status-badge <?php echo $email_capture_enabled ? 'enabled' : 'disabled'; ?>">
-										<?php echo $email_capture_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
-									</span>
-									<label class="fmo-toggle-switch">
-										<input type="checkbox" name="flexmior_feature_email_capture_enabled" value="1" <?php checked( $email_capture_enabled, 1 ); ?>>
-										<span class="fmo-toggle-slider"></span>
-									</label>
-								</div>
-							</div>
-						</div>
-
-						<!-- Withdrawal from contract -->
-						<div class="fmo-feature-card-square <?php echo $withdrawal_enabled ? 'active' : ''; ?>">
-							<div class="fmo-feature-header">
-								<div class="fmo-feature-content">
-									<h3 class="fmo-feature-title"><?php echo esc_html_x( 'Withdrawal from contract', 'feature grid card title', 'flexible-minimum-order' ); ?></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'Lets customers formally withdraw from a distance purchase — the 14-day right EU and Bulgarian consumer law gives online buyers. Shown with the [flexmior_withdrawal] shortcode, plus an optional button in My Account and a link in order emails. The order is identified by its number and the email used at checkout, so it works for guests with no account. The customer picks which items they are returning and confirms in a separate step; the request is recorded on the order and you are notified. No money moves on its own.', 'flexible-minimum-order' ); ?></p>
-								</div>
-								<div class="fmo-feature-status">
-									<span class="fmo-status-badge <?php echo $withdrawal_enabled ? 'enabled' : 'disabled'; ?>">
-										<?php echo $withdrawal_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
-									</span>
-									<label class="fmo-toggle-switch">
-										<input type="checkbox" name="flexmior_feature_withdrawal_enabled" value="1" <?php checked( $withdrawal_enabled, 1 ); ?>>
-										<span class="fmo-toggle-slider"></span>
-									</label>
-								</div>
-							</div>
-						</div>
-
-						<!-- Product Photo Upload -->
-						<div class="fmo-feature-card-square <?php echo $product_photo_enabled ? 'active' : ''; ?>">
-							<div class="fmo-feature-header">
-								<div class="fmo-feature-content">
-									<h3 class="fmo-feature-title"><?php esc_html_e( 'Product Photo Upload', 'flexible-minimum-order' ); ?></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'Let customers attach a photo to a product for printing, engraving or photo gifts. Turn it on per product; the image is saved with the order with a download link, and shown in the order email.', 'flexible-minimum-order' ); ?></p>
-								</div>
-								<div class="fmo-feature-status">
-									<span class="fmo-status-badge <?php echo $product_photo_enabled ? 'enabled' : 'disabled'; ?>">
-										<?php echo $product_photo_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
-									</span>
-									<label class="fmo-toggle-switch">
-										<input type="checkbox" name="flexmior_feature_product_photo_enabled" value="1" <?php checked( $product_photo_enabled, 1 ); ?>>
-										<span class="fmo-toggle-slider"></span>
-									</label>
-								</div>
-							</div>
-						</div>
-
-						<!-- Health & Load Guard -->
-						<div class="fmo-feature-card-square <?php echo $perf_monitor_enabled ? 'active' : ''; ?>">
-							<div class="fmo-feature-header">
-								<div class="fmo-feature-content">
-									<h3 class="fmo-feature-title"><?php esc_html_e( 'Health & Load Guard', 'flexible-minimum-order' ); ?></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'See what loads your server: time, memory, database and external calls per request, and which plugin is responsible. Get a warning before a slow-down becomes a crash — and, if you allow it, have a culprit plugin disabled and quarantined automatically, with a recovery guard that keeps a crashing plugin from loading again.', 'flexible-minimum-order' ); ?></p>
-								</div>
-								<div class="fmo-feature-status">
-									<span class="fmo-status-badge <?php echo $perf_monitor_enabled ? 'enabled' : 'disabled'; ?>">
-										<?php echo $perf_monitor_enabled ? esc_html__( 'Enabled', 'flexible-minimum-order' ) : esc_html__( 'Disabled', 'flexible-minimum-order' ); ?>
-									</span>
-									<label class="fmo-toggle-switch">
-										<input type="checkbox" name="flexmior_feature_perf_monitor_enabled" value="1" <?php checked( $perf_monitor_enabled, 1 ); ?>>
-										<span class="fmo-toggle-slider"></span>
-									</label>
-								</div>
-							</div>
-						</div>
-
-						<!-- Coming Soon Functions -->
-
-
-						<!-- Free Shipping Progress Bar - Coming Soon -->
-						<div class="fmo-feature-card-square coming-soon">
-							<div class="fmo-feature-header">
-								<div class="fmo-feature-content">
-									<h3 class="fmo-feature-title"><?php esc_html_e( 'Free Shipping Progress Bar', 'flexible-minimum-order' ); ?></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'Show a progress bar that encourages customers to add more items to qualify for free shipping. Increase average order value with visual incentives.', 'flexible-minimum-order' ); ?></p>
-								</div>
-								<div class="fmo-feature-status">
-									<div class="fmo-coming-soon-icon">🚧</div>
-									<span class="fmo-status-badge coming-soon">
-										<?php esc_html_e( 'Coming Soon', 'flexible-minimum-order' ); ?>
-									</span>
-								</div>
-							</div>
-						</div>
-						
-						<!-- Abandoned Cart - Coming Soon -->
-						<div class="fmo-feature-card-square coming-soon">
-							<div class="fmo-feature-header">
-								<div class="fmo-feature-content">
-									<h3 class="fmo-feature-title"><?php esc_html_e( 'Abandoned Cart', 'flexible-minimum-order' ); ?></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'Recover abandoned carts with automated email reminders. Track cart abandonment rates and send personalized recovery emails to increase conversions.', 'flexible-minimum-order' ); ?></p>
-								</div>
-								<div class="fmo-feature-status">
-									<div class="fmo-coming-soon-icon">🚧</div>
-									<span class="fmo-status-badge coming-soon">
-										<?php esc_html_e( 'Coming Soon', 'flexible-minimum-order' ); ?>
-									</span>
-								</div>
-							</div>
-						</div>
-						
-						<!-- Order Cloud Sync - Coming Soon -->
-						<div class="fmo-feature-card-square coming-soon">
-							<div class="fmo-feature-header">
-								<div class="fmo-feature-content">
-									<h3 class="fmo-feature-title"><?php esc_html_e( 'Order Cloud Sync', 'flexible-minimum-order' ); ?></h3>
-									<p class="fmo-feature-description"><?php esc_html_e( 'Sync your WooCommerce orders to cloud storage services. Automatically backup and sync order data to ensure data safety and enable multi-store management.', 'flexible-minimum-order' ); ?></p>
-								</div>
-								<div class="fmo-feature-status">
-									<div class="fmo-coming-soon-icon">🚧</div>
-									<span class="fmo-status-badge coming-soon">
-										<?php esc_html_e( 'Coming Soon', 'flexible-minimum-order' ); ?>
-									</span>
-								</div>
-							</div>
-						</div>
+						<?php endforeach; ?>
 					</div>
 					
 					<?php
