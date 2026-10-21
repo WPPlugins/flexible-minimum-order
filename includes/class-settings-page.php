@@ -427,6 +427,40 @@ class FLEXMIOR_Settings_Page {
 	 *
 	 * @return string[]
 	 */
+	/**
+	 * Admin-interface language choices for the General Functions selector.
+	 *
+	 * Returns locale => label. Always offers "follow site language" (empty) and
+	 * English (the source strings). Only locales listed in $ready — the ones whose
+	 * admin translation is complete — are offered as an override, and only when
+	 * their compiled .mo is actually present in /languages. Keys double as the
+	 * save whitelist. Add a locale here once its .po is fully translated.
+	 *
+	 * @return array
+	 */
+	public static function admin_locale_choices() {
+		$choices = array(
+			''      => __( 'Follow site language', 'flexible-minimum-order' ),
+			'en_US' => __( 'English', 'flexible-minimum-order' ),
+		);
+
+		// Locale => native name. Only fully translated locales belong here.
+		$ready = array(
+			'bg_BG' => 'Български',
+			'de_DE' => 'Deutsch',
+			'el_GR' => 'Ελληνικά',
+			'es_ES' => 'Español',
+		);
+
+		foreach ( $ready as $loc => $label ) {
+			if ( is_readable( FLEXMIOR_PLUGIN_DIR . 'languages/flexible-minimum-order-' . $loc . '.mo' ) ) {
+				$choices[ $loc ] = $label;
+			}
+		}
+
+		return $choices;
+	}
+
 	public static function feature_ids() {
 		return array(
 			'minimum_order',

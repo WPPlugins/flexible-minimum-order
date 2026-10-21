@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Plugin Name: ShopBoost – WooCommerce Toolkit
  * Plugin URI: https://wpsupporting.com/plugins/flexible-minimum-order/
  * Description: Powerful WooCommerce toolkit with minimum order amounts, category-based rules, auto-add products, and direct checkout links. Increase your average order value with modern admin interface and full HPOS compatibility.
- * Version: 1.8.8
+ * Version: 1.8.9
  * Author: wpsupporting
  * Author URI: https://wpsupporting.com
  * Text Domain: flexible-minimum-order
@@ -60,7 +60,7 @@ define( 'FLEXIBLE_MINIMUM_ORDER_LOADED', true );
 
 // Дефинираме константи.
 // Важно: тази версия се използва за cache-busting на CSS/JS (admin.js/admin.css)
-define( 'FLEXMIOR_VERSION', '1.8.8' );
+define( 'FLEXMIOR_VERSION', '1.8.9' );
 define( 'FLEXMIOR_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FLEXMIOR_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
@@ -115,6 +115,15 @@ class FLEXMIOR_Plugin {
 	 * Инициализиране на плъгина
 	 */
 	public function init() {
+
+		// Register the optional admin-language override FIRST, before any plugin
+		// string is translated. Modern WordPress loads our .mo just-in-time straight
+		// from determine_locale() and never consults the plugin_locale filter, so we
+		// swap the .mo file itself via load_textdomain_mofile. It has to be in place
+		// before load_files() or the settings page can trigger that first load.
+		if ( is_admin() ) {
+			add_filter( 'load_textdomain_mofile', array( $this, 'filter_admin_mofile' ), 10, 2 );
+		}
 
 		// Проверяваме дали WooCommerce е активен.
 		if ( ! $this->is_woocommerce_active() ) {
@@ -566,6 +575,35 @@ class FLEXMIOR_Plugin {
 		$settings_link = '<a href="' . esc_url( admin_url( 'admin.php?page=flexible-minimum-order-settings' ) ) . '">' . esc_html__( 'Settings', 'flexible-minimum-order' ) . '</a>';
 		array_unshift( $links, $settings_link );
 		return $links;
+	}
+
+	/**
+	 * Force the plugin's admin interface into the language picked on the General
+	 * Functions page, by swapping the .mo file WordPress loads for our text domain.
+	 * Only our own domain is touched, and only in the admin (the filter is registered
+	 * inside the is_admin() branch), so the rest of WordPress and the customer-facing
+	 * side keep the site locale.
+	 *
+	 * '' means follow the site language (leave the file untouched); 'en_US' forces the
+	 * untranslated source strings (no .mo); any other locale loads our bundled .mo.
+	 *
+	 * @param string $mofile Path to the .mo file WordPress is about to load.
+	 * @param string $domain The text domain being loaded.
+	 * @return string
+	 */
+	public function filter_admin_mofile( $mofile, $domain ) {
+		if ( 'flexible-minimum-order' !== $domain ) {
+			return $mofile;
+		}
+		$choice = get_option( 'flexmior_admin_locale', '' );
+		if ( '' === $choice ) {
+			return $mofile;
+		}
+		if ( 'en_US' === $choice ) {
+			return '';
+		}
+		$custom = FLEXMIOR_PLUGIN_DIR . 'languages/flexible-minimum-order-' . $choice . '.mo';
+		return is_readable( $custom ) ? $custom : $mofile;
 	}
 
 }

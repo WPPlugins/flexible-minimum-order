@@ -5,7 +5,7 @@ Tags: woocommerce, minimum order, bulk edit, redirect, woocommerce checkout
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.8.8
+Stable tag: 1.8.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -140,6 +140,10 @@ Visit [wpsupporting.com/support](https://wpsupporting.com/support) to open a sup
 
 == Changelog ==
 
+= 1.8.9 =
+* **New – Plugin admin language:** pick the language the plugin's own admin screens are shown in — English, Български, Deutsch, Ελληνικά or Español — from a dropdown on the General Functions page. It is independent of your site language, so you can run a Bulgarian store and keep the plugin's admin in English, or the other way round. The storefront always follows the site language.
+* **New – Full translations:** the whole plugin is now translated into Bulgarian, German, Greek and Spanish, admin and customer-facing alike. WordPress still loads the matching translation automatically for your site language; the picker above is only for overriding the admin.
+
 = 1.8.8 =
 * **Performance – the plugin loads only the code a page actually needs:** feature files are now pulled in on demand rather than all at once, so a typical front-end request loads far fewer of them and the site stays lighter. No setting or behaviour changes.
 * **Maintenance – cleaner internal structure:** Minimum Order, Direct Checkout Links and URL Transliteration each moved into their own self-contained module, and unused transliteration code was removed. This is groundwork for faster, safer updates and changes nothing you can see.
@@ -161,6 +165,9 @@ Visit [wpsupporting.com/support](https://wpsupporting.com/support) to open a sup
 For the full version history, see changelog.txt.
 
 == Upgrade Notice ==
+
+= 1.8.9 =
+Adds a language picker for the plugin's admin screens and full Bulgarian, German, Greek and Spanish translations. All existing settings and behaviour are preserved.
 
 = 1.8.8 =
 Performance and maintenance release: the plugin now loads only the code each page needs, and several features moved into their own modules. All existing settings and behaviour are preserved.

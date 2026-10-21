@@ -18,6 +18,20 @@ if ( ! current_user_can( 'manage_options' ) ) {
 	return;
 }
 
+	// Запазваме езика на административния интерфейс на плъгина (отделна малка форма).
+if ( isset( $_POST['flexmior_save_admin_locale'] ) ) {
+	if ( isset( $_POST['flexmior_admin_locale_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['flexmior_admin_locale_nonce'] ) ), 'flexmior_save_admin_locale' ) ) {
+		$fmo_locale  = isset( $_POST['flexmior_admin_locale'] ) ? sanitize_text_field( wp_unslash( $_POST['flexmior_admin_locale'] ) ) : '';
+		$fmo_allowed = array_keys( FLEXMIOR_Settings_Page::admin_locale_choices() );
+		if ( in_array( $fmo_locale, $fmo_allowed, true ) ) {
+			update_option( 'flexmior_admin_locale', $fmo_locale );
+			// Reload our text domain so the rest of THIS page already renders in the
+			// chosen language (the plugin_locale filter now returns the new locale).
+			unload_textdomain( 'flexible-minimum-order' );
+		}
+	}
+}
+
 	// Обработваме запазването на настройките за функциите.
 if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 	if ( isset( $_POST['flexmior_general_functions_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['flexmior_general_functions_nonce'] ) ), 'flexmior_save_general_functions' ) ) {
@@ -577,6 +591,27 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 		font-size: 11.5px !important;
 		color: #9ca3af !important;
 	}
+	.fmo-locale-form { margin: 0; }
+	.fmo-feature-langpick { grid-column: 1; justify-self: start; margin-left: 10px; position: relative; display: inline-flex; align-items: center; }
+	.fmo-feature-langpick .fmo-langpick-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); display: flex; width: 16px; height: 16px; color: #9ca3af; pointer-events: none; z-index: 1; }
+	.fmo-admin .fmo-locale-select {
+		-webkit-appearance: none; -moz-appearance: none; appearance: none;
+		box-sizing: border-box;
+		height: 38px; min-width: 170px; max-width: 220px;
+		margin: 0; padding: 0 36px 0 38px;
+		border: 1px solid #d1d5db; border-radius: 8px;
+		background-color: #fff;
+		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M5 8l5 5 5-5' stroke='%236b7280' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+		background-repeat: no-repeat; background-position: right 12px center; background-size: 12px;
+		font-size: 13px; line-height: 36px; color: #111827; cursor: pointer;
+		transition: border-color .15s ease, box-shadow .15s ease;
+	}
+	.fmo-admin .fmo-locale-select:hover { border-color: #9ca3af; }
+	.fmo-admin .fmo-locale-select:focus { border-color: #2271b1; box-shadow: 0 0 0 1px #2271b1; outline: none; }
+	.fmo-feature-langpick:focus-within .fmo-langpick-icon { color: #2271b1; }
+	@media (max-width: 782px) {
+		.fmo-feature-langpick { grid-column: 1; justify-self: center; margin-left: 0; }
+	}
 	</style>
 	<div class="wrap fmo-admin">
 		<div class="fmo-header">
@@ -585,6 +620,15 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 		</div>
 		
 		<div class="fmo-settings-container">
+			<?php
+			$fmo_current_locale = get_option( 'flexmior_admin_locale', '' );
+			$fmo_locale_choices = FLEXMIOR_Settings_Page::admin_locale_choices();
+			?>
+			<?php // Hidden companion form for the language picker in the toolbar below (an input can't live inside the main feature form and submit separately, so it targets this one by id). ?>
+			<form method="post" action="" id="fmo-locale-form" class="fmo-locale-form">
+				<?php wp_nonce_field( 'flexmior_save_admin_locale', 'flexmior_admin_locale_nonce' ); ?>
+				<input type="hidden" name="flexmior_save_admin_locale" value="1">
+			</form>
 			<form method="post" action="" class="fmo-form">
 				<?php wp_nonce_field( 'flexmior_save_general_functions', 'flexmior_general_functions_nonce' ); ?>
 				
@@ -593,6 +637,17 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 					<p class="fmo-section-subtitle"><?php esc_html_e( 'Toggle features on or off. Disabled features will be hidden from the menu.', 'flexible-minimum-order' ); ?></p>
 
 					<div class="fmo-feature-toolbar">
+						<div class="fmo-feature-langpick">
+							<span class="fmo-langpick-icon" aria-hidden="true">
+								<svg width="15" height="15" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.5"/><path d="M2.5 10h15M10 2.5c2 2.2 2 13.3 0 15M10 2.5c-2 2.2-2 13.3 0 15" stroke="currentColor" stroke-width="1.5"/></svg>
+							</span>
+							<label class="screen-reader-text" for="flexmior_admin_locale"><?php esc_html_e( 'Plugin admin language', 'flexible-minimum-order' ); ?></label>
+							<select form="fmo-locale-form" name="flexmior_admin_locale" id="flexmior_admin_locale" class="fmo-locale-select" onchange="this.form.submit()" title="<?php esc_attr_e( 'Plugin admin language', 'flexible-minimum-order' ); ?>">
+								<?php foreach ( $fmo_locale_choices as $fmo_loc => $fmo_label ) : ?>
+									<option value="<?php echo esc_attr( $fmo_loc ); ?>" <?php selected( $fmo_current_locale, $fmo_loc ); ?>><?php echo esc_html( $fmo_label ); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</div>
 						<div class="fmo-feature-search">
 							<span class="fmo-feature-search-icon" aria-hidden="true">
 								<svg width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="2"/><line x1="14" y1="14" x2="18" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
