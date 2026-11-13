@@ -116,6 +116,22 @@ class Flexmior_Integration_Manager {
 	}
 
 	/**
+	 * Inline styles that pin the checkout warning so a theme cannot bury it.
+	 *
+	 * Shared by the theme integrations, which each carried a byte-identical copy of
+	 * this literal. frontend.css relaxes the pinning below 600px, where a fixed banner
+	 * would otherwise cover the top of the checkout with no way to dismiss it.
+	 *
+	 * @param string $base Styles configured by the admin, prepended when present.
+	 * @return string
+	 */
+	public static function pinned_warning_styles( $base = '' ) {
+		$pinned = 'display: block !important; position: fixed !important; top: 20px !important; left: 50% !important; transform: translateX(-50%) !important; z-index: 99999 !important; max-width: 90% !important; box-shadow: 0 4px 12px rgba(0,0,0,0.15) !important;';
+
+		return '' !== $base ? esc_attr( $base ) . ' ' . $pinned : $pinned;
+	}
+
+	/**
 	 * Проверява дали съобщението вече е показано
 	 */
 	public static function has_warning_displayed() {

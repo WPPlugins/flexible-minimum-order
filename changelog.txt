@@ -1,5 +1,13 @@
 == Changelog ==
 
+= 1.9.1 =
+A tidy-up release with no change to how anything behaves.
+
+* **Faster product pages with variation tables.** The Price Variation styles and script were being rebuilt as a ~670-line string in PHP on every product page view; they are now ordinary files the browser caches, with your configured colours and sizes passed in as CSS variables. The output is identical.
+* **Quick Order now loads like every other feature.** With it switched off, nothing of it loads at all (it used to load on every admin page regardless), and a page still containing the `[flexmior_quick_order]` shortcode no longer prints the raw tag — it simply shows nothing.
+* **Fixed: the minimum-order error appeared twice at checkout.** It was both added to the validation errors and queued as a separate notice, so WooCommerce rendered the same message twice.
+* Internal: removed six copies of the same sanitisation routine and three byte-identical copies of the checkout-warning styles shared by the theme integrations.
+
 = 1.9.0 =
 This one is mostly under the hood: a full audit of every module, a much lighter download, and a long list of quiet bugs that never announced themselves.
 

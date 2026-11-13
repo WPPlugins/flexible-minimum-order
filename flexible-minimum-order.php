@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Plugin Name: ShopBoost – WooCommerce Toolkit
  * Plugin URI: https://wpsupporting.com/plugins/flexible-minimum-order/
  * Description: Powerful WooCommerce toolkit with minimum order amounts, category-based rules, auto-add products, and direct checkout links. Increase your average order value with modern admin interface and full HPOS compatibility.
- * Version: 1.9.0
+ * Version: 1.9.1
  * Author: wpsupporting
  * Author URI: https://wpsupporting.com
  * Text Domain: flexible-minimum-order
@@ -60,7 +60,7 @@ define( 'FLEXIBLE_MINIMUM_ORDER_LOADED', true );
 
 // Дефинираме константи.
 // Важно: тази версия се използва за cache-busting на CSS/JS (admin.js/admin.css)
-define( 'FLEXMIOR_VERSION', '1.9.0' );
+define( 'FLEXMIOR_VERSION', '1.9.1' );
 define( 'FLEXMIOR_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FLEXMIOR_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
@@ -186,18 +186,6 @@ class FLEXMIOR_Plugin {
 				( new Flexmior_Ajax_Url_Transliteration( $transliterator ) )->register();
 			}
 		}
-
-		// Quick Order: a front-end form with a guest (nopriv) AJAX submit, so it
-		// loads in the admin or whenever the feature is switched on.
-		$quick_order_on = (bool) get_option( 'flexmior_feature_quick_order_enabled', 0 );
-		if ( $is_admin || $quick_order_on ) {
-			require_once FLEXMIOR_PLUGIN_DIR . 'includes/class-flexmior-quick-order.php';
-			require_once FLEXMIOR_PLUGIN_DIR . 'includes/ajax/class-flexmior-ajax-quick-order.php';
-			( new Flexmior_Ajax_Quick_Order() )->register();
-			if ( $quick_order_on ) {
-				( new Flexmior_Quick_Order() )->register();
-			}
-		}
 	}
 
 	private function init_integrations() {
@@ -264,6 +252,7 @@ class FLEXMIOR_Plugin {
 			'withdrawal'                => array( 'class-feature-withdrawal.php', 'Flexmior_Feature_Withdrawal', true ),
 			'product_photo'             => array( 'class-feature-product-photo.php', 'Flexmior_Feature_Product_Photo', false ),
 			'url_transliteration'       => array( 'class-feature-url-transliteration.php', 'Flexmior_Feature_Url_Transliteration', false ),
+			'quick_order'               => array( 'class-feature-quick-order.php', 'Flexmior_Feature_Quick_Order', true ),
 		);
 	}
 
@@ -300,6 +289,12 @@ class FLEXMIOR_Plugin {
 			require_once FLEXMIOR_PLUGIN_DIR . 'includes/email/class-flexmior-email-brevo.php';
 			require_once FLEXMIOR_PLUGIN_DIR . 'includes/email/class-flexmior-email-mailerlite.php';
 			require_once FLEXMIOR_PLUGIN_DIR . 'includes/email/class-flexmior-email-klaviyo.php';
+		} elseif ( 'quick_order' === $id ) {
+			// The module itself is a thin shim; the form, the table and the submit
+			// endpoint live in these two. The General Functions toggle also relies on
+			// Flexmior_Quick_Order existing here so it can create the table on enable.
+			require_once FLEXMIOR_PLUGIN_DIR . 'includes/class-flexmior-quick-order.php';
+			require_once FLEXMIOR_PLUGIN_DIR . 'includes/ajax/class-flexmior-ajax-quick-order.php';
 		} elseif ( 'perf_monitor' === $id ) {
 			require_once FLEXMIOR_PLUGIN_DIR . 'includes/perf/class-flexmior-perf-store.php';
 			require_once FLEXMIOR_PLUGIN_DIR . 'includes/perf/class-flexmior-perf-advisor.php';

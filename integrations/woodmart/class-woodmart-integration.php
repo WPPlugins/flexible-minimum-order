@@ -150,7 +150,7 @@ class Flexmior_Woodmart_Integration {
 		$styles = $this->plugin->get_custom_styles();
 
 		if ( $fixed_position ) {
-			$inline_styles = $styles ? esc_attr( $styles ) . ' display: block !important; position: fixed !important; top: 20px !important; left: 50% !important; transform: translateX(-50%) !important; z-index: 99999 !important; max-width: 90% !important; box-shadow: 0 4px 12px rgba(0,0,0,0.15) !important;' : 'display: block !important; position: fixed !important; top: 20px !important; left: 50% !important; transform: translateX(-50%) !important; z-index: 99999 !important; max-width: 90% !important; box-shadow: 0 4px 12px rgba(0,0,0,0.15) !important;';
+			$inline_styles = Flexmior_Integration_Manager::pinned_warning_styles( (string) $styles );
 		} else {
 			$inline_styles = $styles ? esc_attr( $styles ) . ' display: block !important; position: relative !important; z-index: 9999 !important;' : 'display: block !important; position: relative !important; z-index: 9999 !important;';
 		}

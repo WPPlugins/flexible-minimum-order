@@ -5,7 +5,7 @@ Tags: woocommerce, minimum order, bulk edit, redirect, woocommerce checkout
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.9.0
+Stable tag: 1.9.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -140,6 +140,14 @@ Visit [wpsupporting.com/support](https://wpsupporting.com/support) to open a sup
 
 == Changelog ==
 
+= 1.9.1 =
+A tidy-up release with no change to how anything behaves.
+
+* **Faster product pages with variation tables.** The Price Variation styles and script were being rebuilt as a ~670-line string in PHP on every product page view; they are now ordinary files the browser caches, with your configured colours and sizes passed in as CSS variables. The output is identical.
+* **Quick Order now loads like every other feature.** With it switched off, nothing of it loads at all (it used to load on every admin page regardless), and a page still containing the `[flexmior_quick_order]` shortcode no longer prints the raw tag — it simply shows nothing.
+* **Fixed: the minimum-order error appeared twice at checkout.** It was both added to the validation errors and queued as a separate notice, so WooCommerce rendered the same message twice.
+* Internal: removed six copies of the same sanitisation routine and three byte-identical copies of the checkout-warning styles shared by the theme integrations.
+
 = 1.9.0 =
 A full audit of every module: a much lighter download, real performance work, and a long list of quiet bugs fixed.
 
@@ -163,6 +171,9 @@ A full audit of every module: a much lighter download, real performance work, an
 For the full list, see changelog.txt.
 
 == Upgrade Notice ==
+
+= 1.9.1 =
+Internal tidy-up: variation-table styles are now cacheable files, Quick Order loads only when enabled, and the minimum-order error no longer shows twice at checkout. Nothing else changes.
 
 = 1.9.0 =
 Smaller, faster download and a long list of fixes: category minimums now apply to variable products, a conditional checkout field can no longer block checkout, Size Chart works on phones, and URL transliteration leaves redirects behind. Settings are preserved.

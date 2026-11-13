@@ -1,0 +1,515 @@
+/**
+ * Price Variation — front-end styles.
+ *
+ * Every admin-configurable colour and size is a CSS custom property, set per page by
+ * a small inline block the feature prints (see enqueue_price_variation_styles()).
+ * This file used to live as a ~530-line PHP string, which meant it could never be
+ * cached by the browser.
+ */
+
+/* Общи стилове за всички темплейти */
+        /* Custom Colors and Sizes */
+        .flexmior-price-variation-wrapper {
+            margin: 30px 0;
+            padding: 24px;
+            background: #fff;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+        .flexmior-price-variation-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid #2271b1;
+        }
+        .flexmior-price-variation-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: #1d2327;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .flexmior-variation-hint {
+            font-size: 13px;
+            color: #646970;
+            font-style: italic;
+        }
+        .flexmior-price {
+            color: var(--fmo-pv-price-color);
+            font-size: 18px;
+            font-weight: 600;
+        }
+        .flexmior-price-regular {
+            color: var(--fmo-pv-regular-price-color);
+            text-decoration: line-through;
+            font-size: 14px;
+            margin-right: 8px;
+        }
+        .flexmior-price-sale {
+            color: var(--fmo-pv-sale-price-color);
+            font-size: 18px;
+            font-weight: 700;
+        }
+        .flexmior-stock-badge {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+        .flexmior-stock-badge.in-stock {
+            background: var(--fmo-pv-stock-badge-bg);
+            color: var(--fmo-pv-stock-badge-text);
+        }
+        .flexmior-stock-badge.out-of-stock {
+            background: var(--fmo-pv-out-of-stock-badge-bg);
+            color: var(--fmo-pv-out-of-stock-badge-text);
+        }
+        .flexmior-sale-badge {
+            display: inline-block;
+            margin-left: 8px;
+            padding: 2px 8px;
+            background: var(--fmo-pv-sale-badge-bg);
+            color: var(--fmo-pv-sale-badge-text);
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        .flexmior-template-compact .flexmior-sale-badge {
+            margin-left: 6px;
+            padding: 1px 6px;
+            font-size: 10px;
+        }
+        .flexmior-price-variation-wrapper {
+            color: var(--fmo-pv-text-color);
+        }
+        .flexmior-price-variation-wrapper .flexmior-price {
+            color: var(--fmo-pv-price-color) !important;
+        }
+        .flexmior-price-variation-wrapper .flexmior-price-sale {
+            color: var(--fmo-pv-sale-price-color) !important;
+        }
+        .flexmior-price-variation-wrapper .flexmior-price-regular {
+            color: var(--fmo-pv-regular-price-color) !important;
+        }
+        
+        /* Table Template - Подобрен */
+        .flexmior-template-table .flexmior-price-variation-table-container {
+            overflow-x: auto;
+            width: 100%;
+        }
+        .flexmior-template-table .flexmior-price-variation-table {
+            width: 100% !important;
+            border-collapse: collapse !important;
+            border-spacing: 0 !important;
+            font-size: var(--fmo-pv-table-font-size);
+            display: table !important;
+            table-layout: auto;
+            margin: 0;
+            background: #fff;
+            border: 1px solid var(--fmo-pv-table-border-color);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .flexmior-template-table .flexmior-price-variation-table thead {
+            display: table-header-group !important;
+            background: var(--fmo-pv-table-header-bg);
+        }
+        .flexmior-template-table .flexmior-price-variation-table tbody {
+            display: table-row-group !important;
+        }
+        .flexmior-template-table .flexmior-price-variation-table tr {
+            display: table-row !important;
+        }
+        .flexmior-template-table .flexmior-price-variation-table th,
+        .flexmior-template-table .flexmior-price-variation-table td {
+            display: table-cell !important;
+            vertical-align: middle;
+            border: 1px solid var(--fmo-pv-table-row-border);
+        }
+        .flexmior-template-table .flexmior-price-variation-table th {
+            padding: var(--fmo-pv-table-padding) 16px;
+            text-align: left;
+            font-weight: 600;
+            color: var(--fmo-pv-table-header-text);
+            font-size: var(--fmo-pv-table-header-font-size);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            background: var(--fmo-pv-table-header-bg);
+            border-bottom: 2px solid var(--fmo-pv-table-border-color);
+            border-right: 1px solid var(--fmo-pv-table-row-border);
+        }
+        .flexmior-template-table .flexmior-price-variation-table th:last-child {
+            border-right: none;
+        }
+        .flexmior-template-table .flexmior-price-variation-table th.flexmior-price-column,
+        .flexmior-template-table .flexmior-price-variation-table th.flexmior-stock-column,
+        .flexmior-template-table .flexmior-price-variation-table th.flexmior-sku-column {
+            text-align: center;
+        }
+        .flexmior-template-table .flexmior-price-variation-table tbody tr {
+            border-bottom: 1px solid #e5e7eb;
+            transition: all 0.25s ease;
+            background: #fff;
+        }
+        .flexmior-template-table .flexmior-price-variation-table tbody tr:last-child {
+            border-bottom: none;
+        }
+        .flexmior-template-table .flexmior-price-variation-table tbody tr.in-stock:hover {
+            background: var(--fmo-pv-table-hover-bg);
+            box-shadow: inset 4px 0 0 #46b450;
+            transform: translateX(2px);
+        }
+        .flexmior-template-table .flexmior-price-variation-table tbody tr.out-of-stock {
+            opacity: 0.6;
+        }
+        .fmo-pv-highlight.flexmior-template-table .flexmior-price-variation-table tbody tr.flexmior-variation-row.selected {
+            background: var(--fmo-pv-table-selected-bg);
+            box-shadow: inset 4px 0 0 #2271b1;
+        }
+        .flexmior-template-table .flexmior-price-variation-table td {
+            padding: var(--fmo-pv-table-padding) 16px;
+            color: #374151;
+            border-right: 1px solid var(--fmo-pv-table-row-border);
+            border-bottom: 1px solid var(--fmo-pv-table-row-border);
+        }
+        .flexmior-template-table .flexmior-price-variation-table td:last-child {
+            border-right: none;
+        }
+        .flexmior-template-table .flexmior-price-variation-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+        .flexmior-template-table .flexmior-price-variation-table .flexmior-price-cell {
+            text-align: center;
+            font-weight: 600;
+        }
+        .flexmior-template-table .flexmior-price-variation-table .flexmior-stock-cell {
+            text-align: center;
+        }
+        .flexmior-template-table .flexmior-price-variation-table .flexmior-sku-cell {
+            text-align: center;
+            font-size: 13px;
+            color: #646970;
+        }
+        
+        /* Cards Template */
+        .flexmior-template-cards .flexmior-price-variation-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 16px;
+            margin-top: 0;
+        }
+        .flexmior-template-cards .flexmior-variation-card {
+            background: #f8f9fa;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 18px;
+            transition: all 0.25s ease;
+            display: flex;
+            flex-direction: column;
+            min-height: 120px;
+        }
+        .flexmior-template-cards .flexmior-variation-card.in-stock:hover {
+            border-color: #2271b1;
+            box-shadow: 0 4px 12px rgba(34, 113, 177, 0.15);
+            transform: translateY(-2px);
+        }
+        .fmo-pv-highlight.flexmior-template-cards .flexmior-variation-card.selected {
+            border-color: #2271b1;
+            background: #e3f2fd;
+            box-shadow: 0 4px 12px rgba(34, 113, 177, 0.2);
+        }
+        .flexmior-template-cards .flexmior-card-header {
+            font-weight: 600;
+            color: #1d2327;
+            margin-bottom: 12px;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        .flexmior-template-cards .flexmior-card-attr {
+            color: #2271b1;
+        }
+        .flexmior-template-cards .flexmior-card-body {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            flex: 1;
+        }
+        .flexmior-template-cards .flexmior-card-price {
+            font-size: 20px;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+        .flexmior-template-cards .flexmior-card-stock {
+            margin-top: auto;
+        }
+        .flexmior-template-cards .flexmior-card-sku {
+            margin-top: 8px;
+            font-size: 12px;
+            color: #646970;
+        }
+        
+        /* Compact Template */
+        .flexmior-template-compact .flexmior-price-variation-compact-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 0;
+        }
+        .flexmior-template-compact .flexmior-variation-compact-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            background: #f8f9fa;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            transition: all 0.2s ease;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .flexmior-template-compact .flexmior-variation-compact-item.in-stock:hover {
+            background: #f0f9f4;
+            border-color: #46b450;
+            transform: translateX(4px);
+        }
+        .fmo-pv-highlight.flexmior-template-compact .flexmior-variation-compact-item.selected {
+            background: #e3f2fd;
+            border-color: #2271b1;
+        }
+        .flexmior-template-compact .flexmior-compact-info {
+            flex: 1;
+            font-size: 14px;
+            color: #1d2327;
+            min-width: 0;
+        }
+        .flexmior-template-compact .flexmior-compact-attributes {
+            font-weight: 500;
+            word-break: break-word;
+        }
+        .flexmior-template-compact .flexmior-compact-price {
+            font-weight: 600;
+            margin-right: 16px;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .flexmior-template-compact .flexmior-compact-stock {
+            width: 12px;
+            height: 12px;
+            flex-shrink: 0;
+        }
+        .flexmior-template-compact .flexmior-stock-dot {
+            display: block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+        .flexmior-template-compact .flexmior-stock-dot.in-stock {
+            background: #46b450;
+        }
+        .flexmior-template-compact .flexmior-stock-dot.out-of-stock {
+            background: #dc2626;
+        }
+        
+        /* Grid Template */
+        .flexmior-template-grid .flexmior-price-variation-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 14px;
+            margin-top: 0;
+        }
+        .flexmior-template-grid .flexmior-variation-grid-item {
+            background: #fff;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 16px;
+            transition: all 0.25s ease;
+            display: flex;
+            flex-direction: column;
+            min-height: 140px;
+        }
+        .flexmior-template-grid .flexmior-variation-grid-item.in-stock:hover {
+            border-color: #2271b1;
+            box-shadow: 0 4px 12px rgba(34, 113, 177, 0.15);
+            transform: translateY(-2px);
+        }
+        .fmo-pv-highlight.flexmior-template-grid .flexmior-variation-grid-item.selected {
+            border-color: #2271b1;
+            background: #e3f2fd;
+            box-shadow: 0 4px 12px rgba(34, 113, 177, 0.2);
+        }
+        .flexmior-template-grid .flexmior-grid-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 12px;
+            gap: 10px;
+        }
+        .flexmior-template-grid .flexmior-grid-label {
+            font-weight: 600;
+            color: #1d2327;
+            font-size: 14px;
+            flex: 1;
+            line-height: 1.4;
+            word-break: break-word;
+        }
+        .flexmior-template-grid .flexmior-grid-badge {
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .flexmior-template-grid .flexmior-grid-badge.in-stock {
+            background: #d4edda;
+            color: #155724;
+        }
+        .flexmior-template-grid .flexmior-grid-badge.out-of-stock {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .flexmior-template-grid .flexmior-grid-price {
+            margin-top: auto;
+            padding-top: 12px;
+            border-top: 1px solid #e5e7eb;
+        }
+        .flexmior-template-grid .flexmior-grid-price-wrapper {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .flexmior-template-grid .flexmior-grid-price .flexmior-price {
+            font-size: 20px;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+        .flexmior-template-grid .flexmior-sale-badge {
+            display: inline-block;
+            margin-left: 8px;
+            padding: 2px 8px;
+            background: #dc2626;
+            color: #fff;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        
+        /* Sale Badge Styles */
+        .flexmior-sale-badge {
+            display: inline-block;
+            margin-left: 8px;
+            padding: 2px 8px;
+            background: #dc2626;
+            color: #fff;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .flexmior-price-variation-wrapper {
+                padding: 16px;
+                margin: 20px 0;
+            }
+            .flexmior-price-variation-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 8px;
+            }
+            .flexmior-price-variation-title {
+                font-size: 18px;
+            }
+            .flexmior-template-table .flexmior-price-variation-table {
+                font-size: 12px;
+            }
+            .flexmior-template-table .flexmior-price-variation-table th,
+            .flexmior-template-table .flexmior-price-variation-table td {
+                padding: 10px 12px;
+            }
+            .flexmior-template-cards .flexmior-price-variation-cards {
+                grid-template-columns: 1fr;
+                gap: 12px;
+            }
+            .flexmior-template-grid .flexmior-price-variation-grid {
+                grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+                gap: 12px;
+            }
+            .flexmior-template-compact .flexmior-variation-compact-item {
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+            .flexmior-template-compact .flexmior-compact-price {
+                margin-right: 0;
+                width: 100%;
+            }
+        }
+        /* Checkbox Template Styles */
+        .flexmior-template-checkbox .flexmior-price-variation-checkbox-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .flexmior-template-checkbox .flexmior-variation-checkbox-item {
+            display: flex;
+            align-items: center;
+            padding: 15px;
+            border: 2px solid var(--fmo-pv-checkbox-border);
+            border-radius: 8px;
+            margin-bottom: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: var(--fmo-pv-checkbox-bg);
+        }
+        .flexmior-template-checkbox .flexmior-variation-checkbox-item:hover {
+            border-color: var(--fmo-pv-checkbox-selected-bg);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .fmo-pv-highlight.flexmior-template-checkbox .flexmior-variation-checkbox-item.selected {
+            border-color: var(--fmo-pv-checkbox-selected-bg);
+            background: var(--fmo-pv-checkbox-bg);
+            box-shadow: 0 2px 12px rgba(34, 113, 177, 0.2);
+        }
+        .flexmior-template-checkbox .flexmior-variation-checkbox-item.out-of-stock {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        .flexmior-template-checkbox .flexmior-checkbox-wrapper {
+            width: var(--fmo-pv-checkbox-size);
+            height: var(--fmo-pv-checkbox-size);
+            min-width: var(--fmo-pv-checkbox-size);
+            margin-right: 15px;
+            border: 2px solid var(--fmo-pv-checkbox-border);
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--fmo-pv-checkbox-bg);
+            transition: all 0.2s;
+        }
+        .flexmior-template-checkbox .flexmior-variation-checkbox-item.selected .flexmior-checkbox-wrapper {
+            background: var(--fmo-pv-checkbox-selected-bg);
+            border-color: var(--fmo-pv-checkbox-selected-bg);
+        }
+        .flexmior-template-checkbox .flexmior-checkbox-check {
+            color: var(--fmo-pv-checkbox-selected-check);
+            font-size: var(--fmo-pv-checkbox-check-size);
+            font-weight: bold;
+        }
+        .flexmior-template-checkbox .flexmior-variation-checkbox-item.selected .flexmior-checkbox-check {
+            display: block !important;
+        }

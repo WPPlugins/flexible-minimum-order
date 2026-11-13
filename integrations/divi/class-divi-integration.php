@@ -99,7 +99,7 @@ class Flexmior_Divi_Integration {
 			);
 
 			$styles        = $this->plugin->get_custom_styles();
-			$inline_styles = $styles ? esc_attr( $styles ) . ' display: block !important; position: fixed !important; top: 20px !important; left: 50% !important; transform: translateX(-50%) !important; z-index: 99999 !important; max-width: 90% !important; box-shadow: 0 4px 12px rgba(0,0,0,0.15) !important;' : 'display: block !important; position: fixed !important; top: 20px !important; left: 50% !important; transform: translateX(-50%) !important; z-index: 99999 !important; max-width: 90% !important; box-shadow: 0 4px 12px rgba(0,0,0,0.15) !important;';
+			$inline_styles = Flexmior_Integration_Manager::pinned_warning_styles( (string) $styles );
 
 			// Разрешаваме inline стилове за цветовете на плейсхолдърите и всички тагове от wc_price()
 			// Използваме wp_kses_post() като база и добавяме допълнителни разрешения.
