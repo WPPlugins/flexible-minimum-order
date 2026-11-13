@@ -79,7 +79,11 @@ class Flexmior_Perf_Advisor {
 					$status = isset( $res['status'] ) ? $res['status'] : 'na';
 					$detail = isset( $res['detail'] ) ? $res['detail'] : '';
 				} catch ( \Throwable $e ) {
+					// Reported as "not available" either way, but leave a trace so a
+					// check that is always failing can actually be found.
 					$status = 'na';
+					// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+					error_log( 'ShopBoost health check "' . $def['key'] . '" failed: ' . $e->getMessage() );
 				}
 			}
 			$ticked    = in_array( $def['key'], $done, true );

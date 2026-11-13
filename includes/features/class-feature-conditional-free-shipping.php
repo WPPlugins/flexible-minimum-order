@@ -19,6 +19,31 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Flexmior_Feature_Conditional_Free_Shipping extends Flexmior_Feature {
 
 	/**
+	 * Wordings that mean "shipping is not calculated yet".
+	 *
+	 * Kept only as a fast path — the replacement does not depend on them, because a
+	 * hard-coded English/Bulgarian list never matched on a German, Spanish or French
+	 * store and the configured text silently did nothing there.
+	 *
+	 * @return array
+	 */
+	private function uncalculated_labels() {
+		$labels = array(
+			'Not calculated',
+			'Not yet calculated',
+			'Не е калкулирано',
+			'Не е изчислено',
+		);
+
+		/**
+		 * Filter the list of "not calculated yet" labels the replacement looks for.
+		 *
+		 * @param array $labels Label strings.
+		 */
+		return array_values( array_unique( array_filter( (array) apply_filters( 'flexmior_uncalculated_shipping_labels', $labels ) ) ) );
+	}
+
+	/**
 	 * Feature id → option flexmior_feature_conditional_free_shipping_enabled.
 	 *
 	 * @return string
@@ -161,24 +186,25 @@ class Flexmior_Feature_Conditional_Free_Shipping extends Flexmior_Feature {
 		<script>
 		jQuery(function($) {
 			var replacement = <?php echo wp_json_encode( $custom_text ); ?>;
-			var needles = [
-				'Not calculated',
-				'Not yet calculated',
-				'Не е калкулирано',
-				'Не е изчислено'
-			];
+			var needles = <?php echo wp_json_encode( $this->uncalculated_labels() ); ?>;
 
 			function normalize(str) {
 				return String(str || '').replace(/\s+/g, ' ').trim().toLowerCase();
 			}
 			function shouldReplace(text) {
 				var n = normalize(text);
+				if (!n) {
+					return false;
+				}
 				for (var i = 0; i < needles.length; i++) {
 					if (n === normalize(needles[i])) {
 						return true;
 					}
 				}
-				return false;
+				// Language-independent fallback: a real shipping rate always shows a
+				// number. A cell with words but no digits is a "not calculated yet"
+				// message in whatever language the store runs in.
+				return !/[0-9]/.test(n);
 			}
 			function replaceTexts() {
 				$('.shop_table .shipping td, .woocommerce-checkout-review-order-table .shipping td, .cart_totals .shipping td').each(function() {

@@ -17,6 +17,13 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Flexmior_Url_Transliterator {
 
+	/**
+	 * Upper bound for one site-wide scan. The scan runs from cron and used to pull
+	 * every post row at once, then call get_permalink() per row — on a large catalogue
+	 * that exhausted the time limit part-way through and left the site half-renamed.
+	 */
+	const SCAN_LIMIT = 2000;
+
 	const CRON_HOOK = 'flexmior_auto_scan_urls';
 
 	/**
@@ -57,7 +64,8 @@ class Flexmior_Url_Transliterator {
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Admin-only bulk scan; results are used immediately and not suitable for object cache.
 		$posts = $wpdb->get_results(
-			"SELECT ID, post_name, post_title, post_type, post_status
+			$wpdb->prepare(
+				"SELECT ID, post_name, post_title, post_type, post_status
             FROM {$wpdb->posts}
             WHERE post_type NOT IN (
                 'revision', 'nav_menu_item', 'custom_css', 'customize_changeset',
@@ -68,7 +76,11 @@ class Flexmior_Url_Transliterator {
                 'wc_order_tax', 'wc_order_shipping'
             )
             AND post_status NOT IN ('auto-draft', 'trash')
-            AND post_name != ''"
+            AND post_name != ''
+            ORDER BY ID ASC
+            LIMIT %d",
+				self::SCAN_LIMIT
+			)
 		);
 
 		foreach ( $posts as $post ) {
@@ -295,6 +307,59 @@ class Flexmior_Url_Transliterator {
 	 * @param array $urls Original URLs.
 	 * @return int Number of items successfully updated.
 	 */
+	/**
+	 * Record a 301 from the old URL to the new one in the plugin's own Redirects
+	 * table, so a transliterated slug does not turn every indexed link into a 404.
+	 *
+	 * Silently does nothing if the Redirects table is not present.
+	 *
+	 * @param string $old_url Absolute URL before the rename.
+	 * @param string $new_url Absolute URL after the rename.
+	 * @return void
+	 */
+	private function remember_redirect( $old_url, $new_url ) {
+		if ( ! $old_url || ! $new_url || $old_url === $new_url ) {
+			return;
+		}
+
+		$source = wp_parse_url( $old_url, PHP_URL_PATH );
+		$target = wp_parse_url( $new_url, PHP_URL_PATH );
+		if ( ! $source || ! $target || $source === $target ) {
+			return;
+		}
+
+		$source = '/' . trim( $source, '/' );
+		$target = '/' . trim( $target, '/' );
+
+		global $wpdb;
+		$table = esc_sql( $wpdb->prefix . 'flexmior_redirects' );
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) !== $table ) {
+			return;
+		}
+
+		$exists = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM `{$table}` WHERE source_url = %s LIMIT 1", $source ) );
+		if ( $exists ) {
+			return;
+		}
+
+		$wpdb->insert(
+			$wpdb->prefix . 'flexmior_redirects',
+			array(
+				'source_url'    => $source,
+				'target_url'    => $target,
+				'redirect_type' => 301,
+				'enabled'       => 1,
+			),
+			array( '%s', '%s', '%d', '%d' )
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		// The front end serves redirects from a cached map; drop it so the new rule applies.
+		delete_transient( 'flexmior_redirect_map' );
+	}
+
 	public function apply_manual_transliteration( $urls ) {
 		$count = 0;
 		foreach ( $urls as $url ) {
@@ -308,14 +373,26 @@ class Flexmior_Url_Transliterator {
 				$transliterated      = $this->transliterate_url( $url );
 				$transliterated_path = wp_parse_url( $transliterated, PHP_URL_PATH );
 				if ( $transliterated_path ) {
-					$slug = basename( trim( $transliterated_path, '/' ) );
-					wp_update_post(
+					$slug     = basename( trim( $transliterated_path, '/' ) );
+					$old_link = get_permalink( $post_id );
+					$result   = wp_update_post(
 						array(
 							'ID'        => $post_id,
 							'post_name' => $slug,
-						)
+						),
+						true
 					);
-					++$count;
+
+					// wp_update_post() returns 0 or WP_Error on failure, and WordPress
+					// silently suffixes "-2" on a slug clash — so re-read the saved slug
+					// and only report what actually changed.
+					if ( ! is_wp_error( $result ) && $result ) {
+						$new_link = get_permalink( $post_id );
+						if ( $new_link !== $old_link ) {
+							$this->remember_redirect( $old_link, $new_link );
+							++$count;
+						}
+					}
 				}
 				continue;
 			}
@@ -338,9 +415,19 @@ class Flexmior_Url_Transliterator {
 				$transliterated      = $this->transliterate_url( $url );
 				$transliterated_path = wp_parse_url( $transliterated, PHP_URL_PATH );
 				if ( $transliterated_path ) {
-					$slug = basename( trim( $transliterated_path, '/' ) );
-					wp_update_term( $term['term_id'], $term['taxonomy'], array( 'slug' => $slug ) );
-					++$count;
+					$slug     = basename( trim( $transliterated_path, '/' ) );
+					$old_link = get_term_link( (int) $term['term_id'], $term['taxonomy'] );
+					$result   = wp_update_term( $term['term_id'], $term['taxonomy'], array( 'slug' => $slug ) );
+
+					// A slug collision makes this a WP_Error and changes nothing; it used
+					// to be reported as a successful transliteration anyway.
+					if ( ! is_wp_error( $result ) ) {
+						$new_link = get_term_link( (int) $term['term_id'], $term['taxonomy'] );
+						if ( ! is_wp_error( $old_link ) && ! is_wp_error( $new_link ) && $new_link !== $old_link ) {
+							$this->remember_redirect( $old_link, $new_link );
+							++$count;
+						}
+					}
 				}
 			}
 		}
@@ -390,10 +477,24 @@ class Flexmior_Url_Transliterator {
 	}
 
 	/**
+	 * Whether the unattended scan may run.
+	 *
+	 * Both switches must be on: the feature's master toggle AND its own "Automatic
+	 * scanning" setting. Checking only the latter meant a disabled feature still
+	 * rewrote slugs across the site from cron.
+	 *
+	 * @return bool
+	 */
+	private function auto_scan_allowed() {
+		return (bool) get_option( 'flexmior_feature_url_transliteration_enabled', 0 )
+			&& (bool) get_option( 'flexmior_auto_scan_enabled', 0 );
+	}
+
+	/**
 	 * Register the auto-scan cron event on init.
 	 */
 	public function init_auto_scan_schedule() {
-		if ( ! get_option( 'flexmior_auto_scan_enabled', 0 ) ) {
+		if ( ! $this->auto_scan_allowed() ) {
 			return;
 		}
 		if ( wp_next_scheduled( self::CRON_HOOK ) ) {
@@ -411,7 +512,7 @@ class Flexmior_Url_Transliterator {
 	 * @return array
 	 */
 	public function auto_scan_and_transliterate() {
-		if ( ! get_option( 'flexmior_auto_scan_enabled', 0 ) ) {
+		if ( ! $this->auto_scan_allowed() ) {
 			return array(
 				'scanned'        => 0,
 				'transliterated' => 0,

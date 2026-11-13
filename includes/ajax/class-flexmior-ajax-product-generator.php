@@ -32,9 +32,14 @@ class Flexmior_Ajax_Product_Generator extends Flexmior_Ajax_Handler {
 	public function ajax_generate_products() {
 		$this->verify_request( self::NONCE_ACTION );
 
-		$simple_count   = $this->post_int( 'simple_count' );
-		$variable_count = $this->post_int( 'variable_count' );
-		$grouped_count  = $this->post_int( 'grouped_count' );
+		// Each generated product is a full WC_Product::save() (plus a media sideload when
+		// images are on). An uncapped count simply runs until PHP times out and leaves a
+		// half-generated catalogue with no report and nothing to resume from.
+		$max = (int) apply_filters( 'flexmior_generator_max_per_run', 200 );
+
+		$simple_count   = min( $this->post_int( 'simple_count' ), $max );
+		$variable_count = min( $this->post_int( 'variable_count' ), $max );
+		$grouped_count  = min( $this->post_int( 'grouped_count' ), $max );
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
 		$category_ids = isset( $_POST['category_ids'] ) ? array_map( 'absint', wp_unslash( $_POST['category_ids'] ) ) : array();

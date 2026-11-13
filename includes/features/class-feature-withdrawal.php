@@ -824,6 +824,17 @@ class Flexmior_Feature_Withdrawal extends Flexmior_Feature {
 		}
 
 		$id = $this->record( $order, $chosen, $reason );
+
+		// Nothing was stored — tell the customer to try again rather than confirming a
+		// declaration that only exists in an email.
+		if ( ! $id ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'We could not record your withdrawal. Please try again, or contact the shop.', 'flexible-minimum-order' ),
+				)
+			);
+		}
+
 		delete_transient( 'flexmior_wd_' . $token );
 
 		$this->notify( $order, $chosen, $reason, $id );
@@ -849,7 +860,7 @@ class Flexmior_Feature_Withdrawal extends Flexmior_Feature {
 		global $wpdb;
 		$now = current_time( 'mysql', true );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$wpdb->insert(
+		$inserted = $wpdb->insert(
 			self::table(),
 			array(
 				'order_id'     => $order->get_id(),
@@ -861,6 +872,15 @@ class Flexmior_Feature_Withdrawal extends Flexmior_Feature {
 				'requested_at' => $now,
 			)
 		);
+
+		// A withdrawal is a legal declaration: if it did not reach the table, the
+		// customer must not be told it was received.
+		if ( false === $inserted ) {
+			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+			error_log( 'ShopBoost: could not record a withdrawal for order ' . $order->get_id() . ' — ' . $wpdb->last_error );
+			return 0;
+		}
+
 		$id = (int) $wpdb->insert_id;
 		unset( self::$req_cache[ (int) $order->get_id() ] );
 

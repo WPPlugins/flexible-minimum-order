@@ -92,6 +92,8 @@ function flexmior_uninstall_site() {
 	// Every option, post meta and user meta this plugin writes is prefixed, so a
 	// pattern delete is both complete and future-proof against a missed name.
 	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'flexmior_' ) . '%' ) );
+	// The one option written before 1.9.0 without the flexmior_ prefix, so the pattern above misses it.
+	delete_option( 'flexible_minimum_order_analytics' );
 	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->postmeta} WHERE meta_key LIKE %s", $wpdb->esc_like( '_flexmior_' ) . '%' ) );
 	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->usermeta} WHERE meta_key LIKE %s", $wpdb->esc_like( 'flexmior_' ) . '%' ) );
 	// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching

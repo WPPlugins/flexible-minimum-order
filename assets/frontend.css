@@ -140,3 +140,19 @@ form.checkout .flexible-minimum-order-checkout-warning + .flexible-minimum-order
     font-weight: normal;
     white-space: nowrap;
 }
+
+/* The theme integrations pin the checkout warning with position:fixed so it is not
+   missed. On a phone that permanently covers the top of the checkout and there is no
+   way to dismiss it, so below 600px let it sit in the flow instead. */
+@media (max-width: 600px) {
+	.flexible-minimum-order-checkout-warning[style*="position: fixed"],
+	.flexible-minimum-order-checkout-warning[style*="position:fixed"] {
+		position: static !important;
+		top: auto !important;
+		left: auto !important;
+		transform: none !important;
+		max-width: 100% !important;
+		margin: 0 0 16px !important;
+		box-shadow: none !important;
+	}
+}

@@ -89,7 +89,9 @@ if ( isset( $_POST['flexmior_save_advent'] ) ) {
 				'link'       => esc_url_raw( $links[ $i ] ?? '' ),
 			);
 		}
-		update_option( Flexmior_Feature_Advent_Calendar::DOORS_OPTION, $doors );
+		// Up to 31 door records, only ever read when the calendar renders — keep it out
+		// of the autoloaded set so it is not pulled into memory on every request.
+		update_option( Flexmior_Feature_Advent_Calendar::DOORS_OPTION, $doors, false );
 
 		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Settings saved.', 'flexible-minimum-order' ) . '</p></div>';
 		$flexmior_adv = new Flexmior_Feature_Advent_Calendar();

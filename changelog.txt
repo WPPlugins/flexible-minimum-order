@@ -1,5 +1,37 @@
 == Changelog ==
 
+= 1.9.0 =
+This one is mostly under the hood: a full audit of every module, a much lighter download, and a long list of quiet bugs that never announced themselves.
+
+**Lighter and faster**
+* **The download is about 2.5 MB smaller.** Translator-only files and a folder of sample images the Product Generator does not need are no longer shipped. (If you used those sample images, the generator now falls back to a placeholder and tells you where to put your own.)
+* **Redirects no longer touch the database on a normal page view.** The feature used to run two queries — one of them a schema check — on *every* front-end request. The rules are now cached and matched in memory, so an ordinary page costs nothing.
+* **Styles and scripts load only where they are used.** The shared front-end stylesheet is skipped entirely when neither Minimum Order nor the secondary currency is on; Quick Order no longer loads on every blog post and page; the price-history chart no longer loads on products outside its configured categories; Size Chart loads only on products that actually have one.
+* The variation table no longer looks up the same attribute term once per cell, and the performance monitor no longer counts its own measuring against the request it is measuring.
+
+**Size Chart (beta) now works on phones**
+* The chart had no stylesheet at all, so a table with more than a few columns pushed the whole page sideways on a phone. It now scrolls inside its own box with the size column pinned in place, so you can always see which row you are reading.
+* The popup is properly centred, fills the screen on a phone, closes with Escape or a tap outside, and is readable by screen readers.
+* The "View Size Chart" button is now placed by WooCommerce instead of being guessed from theme markup — it used to appear twice on some themes and not at all on others.
+
+**Fixes**
+* **Category minimum amounts were ignored for variable products.** Only simple products were ever matched, so a shopper could check out below the minimum with no warning.
+* **A conditional checkout field could block checkout for good.** A field with a condition never rendered, then demanded a value at validation — the customer saw an error for a field that was not on the page and could not place the order.
+* **Clicking a variation in the price table did nothing** except leave an error in the browser console; the native variation selects were never set.
+* **URL transliteration no longer breaks your existing links.** Renaming a slug now leaves a 301 behind, the scan is capped so it cannot time out half-way through a large catalogue, and it only counts URLs that really changed. It also stops when you switch the feature off, and no longer keeps running after the plugin is deactivated.
+* **Price-drop alerts past the first 500 sign-ups were never sent.** The daily check now works through the whole list, and a subscription is no longer marked "notified" when the email failed to send.
+* **The Quick Order rate limit could be bypassed** by anyone sending a forged proxy header, which allowed unlimited submissions and emails. Only the real connection address is trusted now (sites behind Cloudflare or a load balancer can opt back in with a filter).
+* **"Allow guests" for customer photo uploads was not actually enforced** on the upload endpoint, and uploaded photos stayed on disk after their order was deleted. Both fixed.
+* **A withdrawal could be confirmed to the customer without being saved.** If the record could not be written, the customer is now told to try again instead of receiving a confirmation for a declaration that does not exist.
+* **"Double opt-in" only worked with Mailchimp.** Brevo, MailerLite and Klaviyo now honour it too, instead of silently adding every address as fully subscribed.
+* **The custom "shipping not calculated" text only worked in English and Bulgarian.** It now works whatever language your store runs in.
+* **Stores on Astra, OceanWP, Flatsome, Kadence and similar themes got no checkout warning at all** — the fallback integration excluded every theme it was meant to cover.
+* The block-based cart and checkout now update the warning as the cart changes, instead of showing whatever was true when the page loaded.
+* The Advent Calendar works on sites with page caching again: it reads your own progress instead of whoever filled the cache first, and no longer dies when the cached page outlives its security token.
+* A shared checkout link for a variable product no longer drops the customer on an empty checkout with no explanation.
+* **Plugin updates now run database migrations.** Updating in place previously skipped them, so new columns never reached an updated site.
+* Quantity, batch and bulk-edit limits are enforced on submitted values, so an oversized request cannot time out half-way and leave prices or products half-changed.
+
 = 1.8.9 =
 * **New – Plugin admin language:** pick the language the plugin's own admin screens are shown in — English, Български, Deutsch, Ελληνικά or Español — from a dropdown on the General Functions page. It is independent of your site language, so you can run a Bulgarian store and keep the plugin's admin in English, or the other way round. The storefront always follows the site language.
 * **New – Full translations:** the whole plugin is now translated into Bulgarian, German, Greek and Spanish, admin and customer-facing alike. WordPress still loads the matching translation automatically for your site language; the picker above is only for overriding the admin.

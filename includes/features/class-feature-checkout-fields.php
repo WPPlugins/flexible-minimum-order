@@ -19,6 +19,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Flexmior_Feature_Checkout_Fields extends Flexmior_Feature {
 
 	/**
+	 * Per-request memo for the table-exists probe. Null until first checked.
+	 *
+	 * @var bool|null
+	 */
+	private $table_exists = null;
+
+	/**
 	 * Feature id.
 	 *
 	 * @return string
@@ -102,7 +109,7 @@ class Flexmior_Feature_Checkout_Fields extends Flexmior_Feature {
 		$table_name = esc_sql( $wpdb->prefix . 'flexmior_checkout_fields' );
 
 		// Проверяваме дали таблицата съществува.
-		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table_name ) ) !== $table_name ) {
+		if ( ! $this->fields_table_exists( $table_name ) ) {
 			return $fields;
 		}
 
@@ -198,6 +205,69 @@ class Flexmior_Feature_Checkout_Fields extends Flexmior_Feature {
 	/**
 	 * Проверява условната логика
 	 */
+	/**
+	 * The submitted value of a checkout field, or null when the request carries no
+	 * form state at all.
+	 *
+	 * During update_order_review WooCommerce sends the whole form serialised in
+	 * `post_data` rather than as top-level keys, so reading only $_POST[ $field ]
+	 * missed every value on exactly the request that re-renders the fields.
+	 *
+	 * @param string $field Field key.
+	 * @return string|null
+	 */
+	private function posted_checkout_value( $field ) {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- runs inside WooCommerce checkout handling, which verifies its own nonce.
+		if ( isset( $_POST['post_data'] ) ) {
+			parse_str( wp_unslash( $_POST['post_data'] ), $data ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			if ( is_array( $data ) && isset( $data[ $field ] ) && is_scalar( $data[ $field ] ) ) {
+				return sanitize_text_field( (string) $data[ $field ] );
+			}
+		}
+
+		if ( isset( $_POST[ $field ] ) && is_scalar( $_POST[ $field ] ) ) {
+			return sanitize_text_field( wp_unslash( $_POST[ $field ] ) );
+		}
+
+		// A POST that carries checkout state but not this field means "empty"; a request
+		// with no checkout state at all means "unknown".
+		if ( isset( $_POST['post_data'] ) || isset( $_POST['woocommerce-process-checkout-nonce'] ) ) {
+			return '';
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		return null;
+	}
+
+	/**
+	 * Whether the custom-fields table is present, resolved once per request.
+	 *
+	 * WooCommerce re-renders the checkout fields several times per page load and again
+	 * on every update_order_review call, so this used to issue a SHOW TABLES round trip
+	 * a double-digit number of times per checkout.
+	 *
+	 * @param string $table_name Fully qualified table name.
+	 * @return bool
+	 */
+	private function fields_table_exists( $table_name ) {
+		if ( null !== $this->table_exists ) {
+			return $this->table_exists;
+		}
+
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$this->table_exists = ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table_name ) ) === $table_name );
+
+		if ( ! $this->table_exists ) {
+			// Silently returning the untouched input meant every configured field just
+			// stopped appearing, with nothing anywhere to say why.
+			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+			error_log( 'ShopBoost: the checkout fields table (' . $table_name . ') is missing, so custom checkout fields are not being applied.' );
+		}
+
+		return $this->table_exists;
+	}
+
 	private function check_conditional_logic( $conditional ) {
 		if ( empty( $conditional ) || ! isset( $conditional['field'] ) || ! isset( $conditional['operator'] ) || ! isset( $conditional['value'] ) ) {
 			return true; // Ако няма условие, показваме полето
@@ -207,9 +277,16 @@ class Flexmior_Feature_Checkout_Fields extends Flexmior_Feature {
 		$operator = $conditional['operator'];
 		$value    = $conditional['value'];
 
-		// Read the field value from POST data.
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- This runs during WooCommerce's own checkout processing where the nonce is already verified by WooCommerce.
-		$field_value = isset( $_POST[ $field ] ) ? sanitize_text_field( wp_unslash( $_POST[ $field ] ) ) : '';
+		$field_value = $this->posted_checkout_value( $field );
+
+		// Unknown state — this is the initial GET render of the checkout, where no form
+		// data exists yet. Show the field rather than hide it: hiding it here while
+		// validation (which does see $_POST) later decides the condition is met left the
+		// customer with a required field that was never on the page and a checkout that
+		// could not be completed.
+		if ( null === $field_value ) {
+			return true;
+		}
 
 		switch ( $operator ) {
 			case 'equals':
@@ -241,7 +318,7 @@ class Flexmior_Feature_Checkout_Fields extends Flexmior_Feature {
 		global $wpdb;
 		$table_name = esc_sql( $wpdb->prefix . 'flexmior_checkout_fields' );
 
-		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table_name ) ) !== $table_name ) {
+		if ( ! $this->fields_table_exists( $table_name ) ) {
 			return;
 		}
 
@@ -313,7 +390,7 @@ class Flexmior_Feature_Checkout_Fields extends Flexmior_Feature {
 		global $wpdb;
 		$table_name = esc_sql( $wpdb->prefix . 'flexmior_checkout_fields' );
 
-		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table_name ) ) !== $table_name ) {
+		if ( ! $this->fields_table_exists( $table_name ) ) {
 			return;
 		}
 
@@ -353,7 +430,7 @@ class Flexmior_Feature_Checkout_Fields extends Flexmior_Feature {
 		global $wpdb;
 		$table_name = esc_sql( $wpdb->prefix . 'flexmior_checkout_fields' );
 
-		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table_name ) ) !== $table_name ) {
+		if ( ! $this->fields_table_exists( $table_name ) ) {
 			return;
 		}
 
@@ -390,7 +467,7 @@ class Flexmior_Feature_Checkout_Fields extends Flexmior_Feature {
 		global $wpdb;
 		$table_name = esc_sql( $wpdb->prefix . 'flexmior_checkout_fields' );
 
-		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table_name ) ) !== $table_name ) {
+		if ( ! $this->fields_table_exists( $table_name ) ) {
 			return $fields;
 		}
 

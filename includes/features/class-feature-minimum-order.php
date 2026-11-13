@@ -19,6 +19,26 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Flexmior_Feature_Minimum_Order extends Flexmior_Feature {
 
 	/**
+	 * Whether the checkout warning has already been printed on this request.
+	 *
+	 * @var bool
+	 */
+	private static $warning_displayed = false;
+
+	/**
+	 * Blocked-checkout counters, kept for 30 days.
+	 *
+	 * Prefixed like every other option so the uninstall cleanup (which deletes
+	 * flexmior_%) actually reaches it, and never autoloaded.
+	 */
+	const OPT_ANALYTICS = 'flexmior_min_order_analytics';
+
+	/**
+	 * The unprefixed name used before 1.9.0; still read so old counters survive.
+	 */
+	const OPT_ANALYTICS_LEGACY = 'flexible_minimum_order_analytics';
+
+	/**
 	 * Feature id.
 	 *
 	 * @return string
@@ -143,8 +163,14 @@ class Flexmior_Feature_Minimum_Order extends Flexmior_Feature {
 		$applicable_mins = array();
 
 		foreach ( WC()->cart->get_cart() as $item ) {
-			$product_id = ! empty( $item['variation_id'] ) ? (int) $item['variation_id'] : (int) $item['product_id'];
+			// Always read categories from the parent product: product_cat is registered
+			// for 'product', not 'product_variation', so asking a variation for its
+			// categories returns nothing and the minimum silently never applied.
+			$product_id = (int) $item['product_id'];
 			$term_ids   = wp_get_post_terms( $product_id, 'product_cat', array( 'fields' => 'ids' ) );
+			if ( is_wp_error( $term_ids ) ) {
+				continue;
+			}
 
 			foreach ( (array) $term_ids as $cat_id ) {
 				if ( ! empty( $cat_settings[ $cat_id ]['enabled'] ) ) {
@@ -257,7 +283,7 @@ class Flexmior_Feature_Minimum_Order extends Flexmior_Feature {
 	 * Записва аналитични данни за опит за checkout под минималната сума
 	 */
 	public function log_checkout_attempt( $cart_total, $minimum_amount ) {
-		$analytics = get_option( 'flexible_minimum_order_analytics', array() );
+		$analytics = get_option( self::OPT_ANALYTICS, array() );
 
 		$today = wp_date( 'Y-m-d' );
 		if ( ! isset( $analytics[ $today ] ) ) {
@@ -269,21 +295,28 @@ class Flexmior_Feature_Minimum_Order extends Flexmior_Feature {
 		// Запазваме само последните 30 дни.
 		$analytics = array_slice( $analytics, -30, 30, true );
 
-		update_option( 'flexible_minimum_order_analytics', $analytics );
+		update_option( self::OPT_ANALYTICS, $analytics, false );
 	}
 
 	/**
 	 * Връща аналитичните данни
 	 */
 	public function get_analytics_data() {
-		return get_option( 'flexible_minimum_order_analytics', array() );
+		$data = get_option( self::OPT_ANALYTICS, null );
+		if ( is_array( $data ) ) {
+			return $data;
+		}
+
+		// Counters recorded before the option was renamed.
+		return (array) get_option( self::OPT_ANALYTICS_LEGACY, array() );
 	}
 
 	/**
 	 * Изчиства аналитичните данни
 	 */
 	public function clear_analytics_data() {
-		delete_option( 'flexible_minimum_order_analytics' );
+		delete_option( self::OPT_ANALYTICS );
+		delete_option( self::OPT_ANALYTICS_LEGACY );
 	}
 
 	/**
@@ -515,16 +548,16 @@ class Flexmior_Feature_Minimum_Order extends Flexmior_Feature {
 	 * Проверява дали съобщението вече е показано
 	 */
 	private function has_warning_displayed() {
-		static $warning_displayed = false;
-		return $warning_displayed;
+		return self::$warning_displayed;
 	}
 
 	/**
 	 * Маркира че съобщението е показано
 	 */
 	private function mark_warning_displayed() {
-		static $warning_displayed = false;
-		$warning_displayed        = true;
+		// Was a function-local static, so marking never affected the check and the
+		// duplicate-suppression this and the theme integrations rely on did nothing.
+		self::$warning_displayed = true;
 	}
 
 	/**

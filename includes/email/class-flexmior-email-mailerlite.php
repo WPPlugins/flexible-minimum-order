@@ -79,6 +79,13 @@ class Flexmior_Email_Mailerlite extends Flexmior_Email_Provider {
 			$body['fields'] = array( 'name' => $name );
 		}
 
+		// Honour the "Double opt-in" setting: MailerLite leaves an unconfirmed
+		// subscriber pending and sends its own confirmation. This used to be ignored,
+		// so every address was created as fully subscribed.
+		if ( ! empty( $args['double_optin'] ) ) {
+			$body['status'] = 'unconfirmed';
+		}
+
 		$res = $this->request(
 			'https://connect.mailerlite.com/api/subscribers',
 			array( 'Authorization' => 'Bearer ' . $this->setting( 'api_key' ) ),

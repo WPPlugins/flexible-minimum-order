@@ -14,6 +14,29 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Flexmior_Ajax_Checkout_Fields extends Flexmior_Ajax_Handler {
 
+	/**
+	 * Field types the checkout renderer knows how to output.
+	 */
+	const FIELD_TYPES = array( 'text', 'textarea', 'select', 'radio', 'checkbox', 'email', 'tel', 'number', 'date', 'password', 'url', 'country', 'state' );
+
+	/**
+	 * Checkout sections a field can be placed in.
+	 */
+	const FIELD_POSITIONS = array( 'billing', 'shipping', 'account', 'order' );
+
+	/**
+	 * Keep a stored value inside a known set, so a typo or a tampered request cannot
+	 * save a field that then silently never renders at checkout.
+	 *
+	 * @param string $value    Submitted value.
+	 * @param array  $allowed  Allowed values.
+	 * @param string $fallback Value to use when the submitted one is unknown.
+	 * @return string
+	 */
+	private function allowed_value( $value, $allowed, $fallback ) {
+		return in_array( $value, $allowed, true ) ? $value : $fallback;
+	}
+
 	const NONCE_ACTION = 'flexmior_checkout_fields_nonce';
 
 	/**
@@ -274,14 +297,14 @@ class Flexmior_Ajax_Checkout_Fields extends Flexmior_Ajax_Handler {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified above.
 		$data = array(
 			'field_key'               => $field_key,
-			'field_type'              => $this->post_text( 'field_type', 'text' ),
+			'field_type'              => $this->allowed_value( $this->post_text( 'field_type', 'text' ), self::FIELD_TYPES, 'text' ),
 			'field_label'             => $field_label,
 			'field_placeholder'       => $this->post_text( 'field_placeholder' ),
 			'field_default_value'     => $this->post_text( 'field_default_value' ),
 			'field_options'           => isset( $_POST['field_options'] ) ? sanitize_textarea_field( wp_unslash( $_POST['field_options'] ) ) : '',
 			'field_required'          => $this->post_int( 'field_required' ),
 			'field_enabled'           => $this->post_int( 'field_enabled', 1 ),
-			'field_position'          => $this->post_text( 'field_position', 'billing' ),
+			'field_position'          => $this->allowed_value( $this->post_text( 'field_position', 'billing' ), self::FIELD_POSITIONS, 'billing' ),
 			'field_priority'          => $this->post_int( 'field_priority', 100 ),
 			'field_validation'        => $this->post_text( 'field_validation' ),
 			'field_conditional_logic' => isset( $_POST['field_conditional_logic'] ) ? sanitize_textarea_field( wp_unslash( $_POST['field_conditional_logic'] ) ) : '',

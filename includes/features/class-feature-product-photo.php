@@ -191,6 +191,10 @@ class Flexmior_Feature_Product_Photo extends Flexmior_Feature {
 		add_action( 'wp_ajax_flexmior_photo_upload', array( $this, 'ajax_upload' ) );
 		add_action( 'wp_ajax_nopriv_flexmior_photo_upload', array( $this, 'ajax_upload' ) );
 
+		// Customer-supplied images must not outlive the order they belong to.
+		add_action( 'before_delete_post', array( $this, 'delete_order_photos' ) );
+		add_action( 'woocommerce_delete_order', array( $this, 'delete_order_photos' ) );
+
 		// Cart → order flow.
 		add_filter( 'woocommerce_add_to_cart_validation', array( $this, 'validate_add' ), 10, 3 );
 		add_filter( 'woocommerce_add_cart_item_data', array( $this, 'add_cart_item_data' ), 10, 2 );
@@ -388,7 +392,7 @@ class Flexmior_Feature_Product_Photo extends Flexmior_Feature {
 		if ( ! $product instanceof WC_Product || ! $this->product_enabled( $product->get_id() ) ) {
 			return;
 		}
-		if ( ! get_option( 'flexmior_photo_allow_guests', 1 ) && ! is_user_logged_in() ) {
+		if ( ! $this->guests_allowed() ) {
 			echo '<p class="fmo-photo-login">' . esc_html__( 'Please log in to upload a photo for this product.', 'flexible-minimum-order' ) . '</p>';
 			return;
 		}
@@ -468,9 +472,57 @@ class Flexmior_Feature_Product_Photo extends Flexmior_Feature {
 	 *
 	 * @return void
 	 */
+	/**
+	 * Whether the current visitor may upload. Guests are allowed unless the shop has
+	 * turned that off (it defaults to on, since guest checkout needs it).
+	 *
+	 * @return bool
+	 */
+	private function guests_allowed() {
+		return (bool) get_option( 'flexmior_photo_allow_guests', 1 ) || is_user_logged_in();
+	}
+
+	/**
+	 * Remove an order's uploaded photos when the order is deleted, so customer images
+	 * do not linger on disk (and stay reachable by URL) after the order is gone.
+	 *
+	 * @param int $order_id Post/order id being deleted.
+	 * @return void
+	 */
+	public function delete_order_photos( $order_id ) {
+		$order_id = (int) $order_id;
+		if ( $order_id <= 0 ) {
+			return;
+		}
+
+		// before_delete_post fires for every post type; only act on orders.
+		if ( 'shop_order' !== get_post_type( $order_id ) && ! function_exists( 'wc_get_order' ) ) {
+			return;
+		}
+
+		$dir = self::base_dir() . '/orders/' . $order_id;
+		if ( ! is_dir( $dir ) ) {
+			return;
+		}
+
+		foreach ( (array) glob( $dir . '/*' ) as $file ) {
+			if ( is_file( $file ) ) {
+				wp_delete_file( $file );
+			}
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
+		@rmdir( $dir );
+	}
+
 	public function ajax_upload() {
 		if ( ! check_ajax_referer( 'flexmior_photo', 'nonce', false ) ) {
 			wp_send_json_error( array( 'message' => __( 'Your session expired — please reload the page.', 'flexible-minimum-order' ) ), 403 );
+		}
+
+		// The upload field hides itself for guests when this is off; the endpoint has to
+		// enforce it too, otherwise the setting only looks enforced.
+		if ( ! $this->guests_allowed() ) {
+			wp_send_json_error( array( 'message' => __( 'Please log in to upload a photo.', 'flexible-minimum-order' ) ), 403 );
 		}
 
 		$tries = (int) get_transient( $this->attempt_key() );
@@ -637,7 +689,7 @@ class Flexmior_Feature_Product_Photo extends Flexmior_Feature {
 	 * @return array
 	 */
 	public function add_cart_item_data( $data, $product_id ) {
-		if ( ! $this->product_enabled( $product_id ) ) {
+		if ( ! $this->product_enabled( $product_id ) || ! $this->guests_allowed() ) {
 			return $data;
 		}
 		$token = $this->posted_token();

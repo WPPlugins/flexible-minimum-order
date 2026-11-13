@@ -27,6 +27,20 @@ class Flexmior_Ajax_Redirects extends Flexmior_Ajax_Handler {
 	}
 
 	/**
+	 * Drop the cached front-end redirect map after any write, so the next page
+	 * view rebuilds it. The feature class is lazy-loaded, hence the guard.
+	 *
+	 * @return void
+	 */
+	private function flush_redirect_cache() {
+		if ( class_exists( 'Flexmior_Feature_Redirect' ) ) {
+			Flexmior_Feature_Redirect::flush_cache();
+			return;
+		}
+		delete_transient( 'flexmior_redirect_map' );
+	}
+
+	/**
 	 * Return all redirects.
 	 */
 	public function ajax_get_redirects() {
@@ -115,6 +129,8 @@ class Flexmior_Ajax_Redirects extends Flexmior_Ajax_Handler {
 				wp_send_json_error( array( 'message' => __( 'Failed to update redirect.', 'flexible-minimum-order' ) ) );
 			}
 
+			$this->flush_redirect_cache();
+
 			wp_send_json_success( array( 'message' => __( 'Redirect updated successfully.', 'flexible-minimum-order' ) ) );
 		} else {
 			$result = $wpdb->insert( $table_name, $data, array( '%s', '%s', '%s', '%d' ) );
@@ -124,6 +140,8 @@ class Flexmior_Ajax_Redirects extends Flexmior_Ajax_Handler {
 				error_log( 'FlexMior Redirects – insert failed: ' . $wpdb->last_error );
 				wp_send_json_error( array( 'message' => __( 'Failed to create redirect.', 'flexible-minimum-order' ) ) );
 			}
+
+			$this->flush_redirect_cache();
 
 			wp_send_json_success(
 				array(
@@ -156,6 +174,8 @@ class Flexmior_Ajax_Redirects extends Flexmior_Ajax_Handler {
 			error_log( 'FlexMior Redirects – delete failed: ' . $wpdb->last_error );
 			wp_send_json_error( array( 'message' => __( 'Failed to delete redirect.', 'flexible-minimum-order' ) ) );
 		}
+
+		$this->flush_redirect_cache();
 
 		wp_send_json_success( array( 'message' => __( 'Redirect deleted successfully.', 'flexible-minimum-order' ) ) );
 	}
@@ -198,6 +218,8 @@ class Flexmior_Ajax_Redirects extends Flexmior_Ajax_Handler {
 			error_log( 'FlexMior Redirects – toggle failed: ' . $wpdb->last_error );
 			wp_send_json_error( array( 'message' => __( 'Failed to toggle redirect.', 'flexible-minimum-order' ) ) );
 		}
+
+		$this->flush_redirect_cache();
 
 		wp_send_json_success(
 			array(

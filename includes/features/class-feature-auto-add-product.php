@@ -650,13 +650,13 @@ class Flexmior_Feature_Auto_Add_Product extends Flexmior_Feature {
 					if ( $discount_type === 'percent' ) {
 						$discount_message = sprintf(
 							/* translators: %s: Discount percentage */
-							esc_html__( '🎉 Промо код активен! Получавате %s%% отстъпка върху цялата количка!', 'flexible-minimum-order' ),
+							esc_html__( '🎉 Promo applied! You get %s%% off your whole cart.', 'flexible-minimum-order' ),
 							number_format( $discount_value, 0 )
 						);
 					} elseif ( $discount_type === 'fixed' ) {
 						$discount_message = sprintf(
 							/* translators: %s: Discount amount */
-							esc_html__( '🎉 Промо код активен! Получавате %s отстъпка върху цялата количка!', 'flexible-minimum-order' ),
+							esc_html__( '🎉 Promo applied! You get %s off your whole cart.', 'flexible-minimum-order' ),
 							wc_price( $discount_value )
 						);
 					}
@@ -687,7 +687,7 @@ class Flexmior_Feature_Auto_Add_Product extends Flexmior_Feature {
 							} elseif ( $disc_type === 'fixed' ) {
 								$product_discounts[] = wc_price( $disc_val );
 							} elseif ( $disc_type === 'price' ) {
-								$product_discounts[] = esc_html__( 'специална цена', 'flexible-minimum-order' );
+								$product_discounts[] = esc_html__( 'a special price', 'flexible-minimum-order' );
 							}
 							break;
 						}
@@ -698,7 +698,7 @@ class Flexmior_Feature_Auto_Add_Product extends Flexmior_Feature {
 			if ( ! empty( $product_discounts ) ) {
 				$discount_message = sprintf(
 					/* translators: %s: List of discounts */
-					esc_html__( '🎉 Промо код активен! Получавате отстъпка: %s', 'flexible-minimum-order' ),
+					esc_html__( '🎉 Promo applied! Your discount: %s', 'flexible-minimum-order' ),
 					implode( ', ', array_unique( $product_discounts ) )
 				);
 			}

@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Plugin Name: ShopBoost – WooCommerce Toolkit
  * Plugin URI: https://wpsupporting.com/plugins/flexible-minimum-order/
  * Description: Powerful WooCommerce toolkit with minimum order amounts, category-based rules, auto-add products, and direct checkout links. Increase your average order value with modern admin interface and full HPOS compatibility.
- * Version: 1.8.9
+ * Version: 1.9.0
  * Author: wpsupporting
  * Author URI: https://wpsupporting.com
  * Text Domain: flexible-minimum-order
@@ -60,7 +60,7 @@ define( 'FLEXIBLE_MINIMUM_ORDER_LOADED', true );
 
 // Дефинираме константи.
 // Важно: тази версия се използва за cache-busting на CSS/JS (admin.js/admin.css)
-define( 'FLEXMIOR_VERSION', '1.8.9' );
+define( 'FLEXMIOR_VERSION', '1.9.0' );
 define( 'FLEXMIOR_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FLEXMIOR_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
@@ -461,9 +461,33 @@ class FLEXMIOR_Plugin {
 		if ( ! function_exists( 'is_cart' ) || ! function_exists( 'is_checkout' ) ) {
 			return;
 		}
-		if ( ! is_cart() && ! is_checkout() && ! is_shop() && ! is_product() ) {
+		// frontend.css only styles two things: the Minimum Order notices (cart, checkout
+		// and the shortcode) and the secondary-currency price (anywhere a price shows).
+		// With both features off nothing on the page uses it, so skip it entirely.
+		$minimum_order_on = (bool) get_option( 'flexmior_feature_minimum_order_enabled', 0 );
+		$secondary_cur_on = (bool) get_option( 'flexmior_feature_bgn_eur_enabled', 0 );
+
+		if ( ! $minimum_order_on && ! $secondary_cur_on ) {
 			return;
 		}
+
+		// Secondary-currency prices also appear in the mini-cart widget and on the
+		// order-received / My Account screens, so it is not limited to shop templates.
+		$needs_styles = $secondary_cur_on
+			|| ( $minimum_order_on && ( is_cart() || is_checkout() ) );
+
+		// The notice shortcode can sit on any page.
+		if ( ! $needs_styles && $minimum_order_on && is_singular() ) {
+			$needs_styles = has_shortcode(
+				(string) get_post_field( 'post_content', get_queried_object_id() ),
+				'flexmior_minimum_order_notice'
+			);
+		}
+
+		if ( ! $needs_styles ) {
+			return;
+		}
+
 		wp_enqueue_style(
 			'flexmior-frontend-styles',
 			FLEXMIOR_PLUGIN_URL . 'assets/frontend.css',
@@ -502,8 +526,17 @@ class FLEXMIOR_Plugin {
 		}
 
 		wp_enqueue_style( 'fmo-admin-style', FLEXMIOR_PLUGIN_URL . 'assets/admin.css', array(), FLEXMIOR_VERSION );
-		wp_enqueue_script( 'jquery-ui-sortable' );
-		wp_enqueue_script( 'fmo-admin-script', FLEXMIOR_PLUGIN_URL . 'assets/admin.js', array( 'jquery', 'jquery-ui-sortable' ), FLEXMIOR_VERSION, true );
+
+		// Only the Checkout Field Editor and Quick Order screens have drag-to-reorder
+		// rows; the other plugin pages do not need jQuery UI sortable (and its three
+		// jQuery UI dependencies) loaded at all.
+		$admin_deps = array( 'jquery' );
+		if ( false !== strpos( $hook, 'flexmior-checkout-field-editor' ) || false !== strpos( $hook, 'flexmior-quick-order' ) ) {
+			wp_enqueue_script( 'jquery-ui-sortable' );
+			$admin_deps[] = 'jquery-ui-sortable';
+		}
+
+		wp_enqueue_script( 'fmo-admin-script', FLEXMIOR_PLUGIN_URL . 'assets/admin.js', $admin_deps, FLEXMIOR_VERSION, true );
 
 		// phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
 		$localize_data = array(
@@ -649,10 +682,47 @@ function flexmior_upgrade_options() {
 /**
  * Функция за активиране на плъгина
  */
+/**
+ * Run schema work after an in-place update.
+ *
+ * register_activation_hook() does NOT fire when a plugin is updated through the
+ * dashboard, WP-CLI or auto-updates — only on a manual activate. Without this, a site
+ * that updates normally never gets new tables or new columns, and the code then reads
+ * columns that are not there.
+ *
+ * @return void
+ */
+function flexmior_maybe_upgrade() {
+	$installed = get_option( 'flexmior_db_version', '0' );
+
+	if ( version_compare( $installed, FLEXMIOR_VERSION, '>=' ) ) {
+		return;
+	}
+
+	flexmior_create_redirects_table();
+	flexmior_create_checkout_fields_table();
+	flexmior_create_size_charts_table();
+	flexmior_migrate_size_charts_table();
+
+	if ( ! class_exists( 'Flexmior_Quick_Order' ) && file_exists( FLEXMIOR_PLUGIN_DIR . 'includes/class-flexmior-quick-order.php' ) ) {
+		require_once FLEXMIOR_PLUGIN_DIR . 'includes/class-flexmior-quick-order.php';
+	}
+	if ( class_exists( 'Flexmior_Quick_Order' ) ) {
+		Flexmior_Quick_Order::maybe_install_table();
+	}
+
+	flexmior_upgrade_options();
+
+	update_option( 'flexmior_db_version', FLEXMIOR_VERSION );
+}
+add_action( 'plugins_loaded', 'flexmior_maybe_upgrade', 5 );
+
 register_activation_hook( __FILE__, 'flexmior_activate' );
 function flexmior_activate() {
 	// Мигрираме старите опции.
 	flexmior_upgrade_options();
+
+	update_option( 'flexmior_db_version', FLEXMIOR_VERSION );
 
 	// Set default values (only if the option has never been saved).
 	if ( false === get_option( 'flexmior_min_order_amount', false ) ) {
@@ -749,6 +819,9 @@ function flexmior_create_redirects_table() {
 	if ( version_compare( $db_version, '1.0', '<' ) ) {
 		update_option( 'flexmior_redirects_db_version', '1.0' );
 	}
+
+	// The front end caches "no redirects table" for a day; clear that now the table exists.
+	delete_transient( 'flexmior_redirect_map' );
 }
 
 /**
@@ -869,6 +942,7 @@ function flexmior_deactivate() {
 	wp_clear_scheduled_hook( 'flexmior_perf_prune' );
 	wp_clear_scheduled_hook( 'flexmior_photo_cleanup' );
 	wp_clear_scheduled_hook( 'flexmior_email_sync' );
+	wp_clear_scheduled_hook( 'flexmior_auto_scan_urls' );
 
 	// Health & Load Guard: remove the recovery must-use plugin and release the
 	// quarantine. Nothing of ours should keep running — or keep another plugin

@@ -109,3 +109,18 @@
 .fmo-pt-notify-msg { font-size: 13px; width: 100%; }
 .fmo-pt-notify-msg.ok { color: #15803d; }
 .fmo-pt-notify-msg.err { color: #b91c1c; }
+
+/* The chart is drawn in a 660-wide viewBox. Scaled into a 375px screen its axis
+   labels land around 6px and become unreadable, so below that width let the SVG keep
+   a legible size and scroll inside its own box instead. */
+@media (max-width: 600px) {
+	.fmo-pt-chart {
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+		overscroll-behavior-x: contain;
+	}
+
+	.fmo-pt-chart svg {
+		min-width: 520px;
+	}
+}

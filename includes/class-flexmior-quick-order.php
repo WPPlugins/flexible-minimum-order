@@ -210,8 +210,23 @@ class Flexmior_Quick_Order {
 		if ( ! function_exists( 'is_product' ) ) {
 			return;
 		}
-		// Conservative: load on single product pages. Shortcode users can add filter to extend.
-		if ( ! is_product() && ! is_singular() ) {
+		// The form is auto-attached to product pages; anywhere else it only exists if
+		// the shortcode is in the content. Loading on every singular post and page put
+		// the CSS, JS and a fresh nonce on blog posts that have no form at all.
+		$needed = is_product();
+
+		if ( ! $needed && is_singular() ) {
+			$content = (string) get_post_field( 'post_content', get_queried_object_id() );
+			$needed  = has_shortcode( $content, 'flexmior_quick_order' );
+		}
+
+		/**
+		 * Filter whether the Quick Order assets should load on the current request.
+		 * Useful when the form is rendered from a template rather than the shortcode.
+		 *
+		 * @param bool $needed Whether to enqueue.
+		 */
+		if ( ! apply_filters( 'flexmior_quick_order_enqueue_assets', $needed ) ) {
 			return;
 		}
 

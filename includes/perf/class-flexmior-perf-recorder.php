@@ -27,6 +27,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Flexmior_Perf_Recorder {
 
 	/**
+	 * Seconds spent inside this class's own profiling work on the current request.
+	 *
+	 * @var float
+	 */
+	private $profiling_overhead = 0.0;
+
+	/**
 	 * Whether this request is being profiled (per-plugin attribution on).
 	 *
 	 * @var bool
@@ -210,6 +217,11 @@ class Flexmior_Perf_Recorder {
 	 * @return string
 	 */
 	private function caller_plugin() {
+		// A backtrace per query is not free, and on a profiled request it is the single
+		// biggest thing this class adds to the page. Time it so record() can take it
+		// back out before the result is compared against the slow-request threshold.
+		$overhead_start = microtime( true );
+
 		// Args are dropped to keep this light; we only read file paths.
 		$frames = debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS, 40 ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_debug_backtrace
 		foreach ( $frames as $f ) {
@@ -225,8 +237,11 @@ class Flexmior_Perf_Recorder {
 			if ( ! $slug || 'flexible-minimum-order' === $slug ) {
 				continue; // Don't blame the monitor for the work it is measuring.
 			}
+			$this->profiling_overhead += microtime( true ) - $overhead_start;
 			return $slug;
 		}
+
+		$this->profiling_overhead += microtime( true ) - $overhead_start;
 		return '';
 	}
 
@@ -257,7 +272,13 @@ class Flexmior_Perf_Recorder {
 		global $wpdb;
 
 		$start    = isset( $_SERVER['REQUEST_TIME_FLOAT'] ) ? (float) $_SERVER['REQUEST_TIME_FLOAT'] : microtime( true );
-		$duration = (int) round( ( microtime( true ) - $start ) * 1000 );
+
+		// Take the profiler's own cost back out. Per-plugin attribution only exists on
+		// profiled requests, which are also the only requests this class slows down —
+		// so without this the monitor could trip its own auto-disable on a page that is
+		// only slow because it was being measured.
+		$duration = (int) round( ( ( microtime( true ) - $start ) - $this->profiling_overhead ) * 1000 );
+		$duration = max( 0, $duration );
 		$mem_peak = memory_get_peak_usage( true );
 		$mem_lim  = $this->memory_limit_bytes();
 		$ctx      = $this->context();

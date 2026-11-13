@@ -90,6 +90,8 @@ class Flexmior_Feature_Product_Links extends Flexmior_Feature {
 		$quantity = isset( $_GET['quantity'] ) ? intval( wp_unslash( $_GET['quantity'] ) ) : 1; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$quantity = max( 1, $quantity );
 
+		$added = false;
+
 		// Проверяваме дали продуктът е вариация.
 		if ( $product->is_type( 'variable' ) ) {
 			// За вариации трябва да имаме variation_id.
@@ -100,12 +102,26 @@ class Flexmior_Feature_Product_Links extends Flexmior_Feature {
 				$variation_id = intval( wp_unslash( $_GET['variation_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 				$variation    = wc_get_product( $variation_id );
 				if ( $variation && $variation->is_purchasable() ) {
-					WC()->cart->add_to_cart( $variation_id, $quantity );
+					$added = (bool) WC()->cart->add_to_cart( $variation_id, $quantity );
 				}
 			}
 		} else {
 			// Обикновен продукт.
-			WC()->cart->add_to_cart( $product_id, $quantity );
+			$added = (bool) WC()->cart->add_to_cart( $product_id, $quantity );
+		}
+
+		// A shared link for a variable product with no (or a sold-out) variation used to
+		// redirect to an empty checkout with no explanation. Send the customer to the
+		// product instead, with a notice.
+		if ( ! $added ) {
+			if ( function_exists( 'wc_add_notice' ) ) {
+				wc_add_notice(
+					__( 'That link could not add the product to your cart — please choose the options you want below.', 'flexible-minimum-order' ),
+					'notice'
+				);
+			}
+			wp_safe_redirect( get_permalink( $product_id ) );
+			exit;
 		}
 
 		// Пренасочваме към checkout.
@@ -250,8 +266,9 @@ class Flexmior_Feature_Product_Links extends Flexmior_Feature {
 	 */
 	public function add_variation_modal() {
 		$screen = get_current_screen();
-		// Показваме модалното прозорец на всички admin страници, за да работи правилно.
-		if ( ! $screen || ! is_admin() ) {
+		// The modal is only ever opened from the "Copy Checkout Link" row action on the
+		// products list, so there is no reason to print its markup on every admin page.
+		if ( ! $screen || ! is_admin() || 'edit-product' !== $screen->id ) {
 			return;
 		}
 		?>

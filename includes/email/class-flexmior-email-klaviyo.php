@@ -85,7 +85,10 @@ class Flexmior_Email_Klaviyo extends Flexmior_Email_Provider {
 				'email'         => $email,
 				'subscriptions' => array(
 					'email' => array(
-						'marketing' => array( 'consent' => 'SUBSCRIBED' ),
+						// Asserting SUBSCRIBED skips confirmation entirely; when the shop
+						// asked for double opt-in, hand Klaviyo an unconfirmed profile so
+						// its own confirmation flow runs.
+						'marketing' => array( 'consent' => empty( $args['double_optin'] ) ? 'SUBSCRIBED' : 'UNSUBSCRIBED' ),
 					),
 				),
 			),

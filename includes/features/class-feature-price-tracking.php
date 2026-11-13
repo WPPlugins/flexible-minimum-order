@@ -24,6 +24,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Flexmior_Feature_Price_Tracking extends Flexmior_Feature {
 
 	/**
+	 * How many subscriber rows one cron run examines.
+	 */
+	const SUBS_BATCH = 500;
+
+	/**
+	 * Non-autoloaded cursor so successive runs sweep the whole subscriber table.
+	 */
+	const OPT_SUBS_CURSOR = 'flexmior_pt_subs_cursor';
+
+	/**
 	 * Cron hook that processes price-drop notifications.
 	 */
 	const CRON_HOOK = 'flexmior_price_tracking_cron';
@@ -686,11 +696,36 @@ class Flexmior_Feature_Price_Tracking extends Flexmior_Feature {
 	public function process_subscribers() {
 		global $wpdb;
 		$table = $this->subs_table();
+
+		// Walk the table with a stored cursor instead of always reading the same first
+		// page: a subscriber only leaves 'active' when their price actually drops, so a
+		// plain "LIMIT 500" let the oldest rows occupy every slot forever and newer
+		// sign-ups were never examined at all.
+		$cursor = (int) get_option( self::OPT_SUBS_CURSOR, 0 );
+
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$rows = $wpdb->get_results( "SELECT * FROM `$table` WHERE status = 'active' LIMIT 500" );
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT * FROM `$table` WHERE status = 'active' AND id > %d ORDER BY id ASC LIMIT %d",
+				$cursor,
+				self::SUBS_BATCH
+			)
+		);
 		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
+		if ( empty( $rows ) ) {
+			// Reached the end (or the table is empty) — start again from the top next run.
+			if ( $cursor > 0 ) {
+				update_option( self::OPT_SUBS_CURSOR, 0, false );
+			}
+			return;
+		}
+
+		$last_id = $cursor;
+
 		foreach ( (array) $rows as $row ) {
+			$last_id = (int) $row->id;
+
 			$product = wc_get_product( $row->product_id );
 			if ( ! $product ) {
 				continue;
@@ -709,12 +744,18 @@ class Flexmior_Feature_Price_Tracking extends Flexmior_Feature {
 			);
 			$body    = $this->build_email_html( $product, $current, (float) $row->price_at_signup, $this->unsubscribe_url( $row ) );
 			$headers = array( 'Content-Type: text/html; charset=UTF-8' );
-			wp_mail( $row->email, $subject, $body, $headers );
+			// Only burn the subscription if the mail actually went out — otherwise one
+			// bad SMTP run would silently cost the customer their alert for good.
+			if ( ! wp_mail( $row->email, $subject, $body, $headers ) ) {
+				continue;
+			}
 
 			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->update( $table, array( 'status' => 'notified', 'notified_at' => current_time( 'mysql' ) ), array( 'id' => $row->id ), array( '%s', '%s' ), array( '%d' ) );
 			// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		}
+
+		update_option( self::OPT_SUBS_CURSOR, $last_id, false );
 	}
 
 	/**
@@ -875,9 +916,17 @@ class Flexmior_Feature_Price_Tracking extends Flexmior_Feature {
 		if ( ! $this->is_enabled() ) {
 			return;
 		}
-		if ( function_exists( 'is_product' ) && is_product() ) {
-			$this->enqueue();
+		if ( ! function_exists( 'is_product' ) || ! is_product() ) {
+			return;
 		}
+
+		// Shops that scoped the feature to a few categories were still shipping the
+		// chart CSS/JS on every product page.
+		if ( ! $this->product_eligible( get_queried_object_id() ) ) {
+			return;
+		}
+
+		$this->enqueue();
 	}
 
 	/**

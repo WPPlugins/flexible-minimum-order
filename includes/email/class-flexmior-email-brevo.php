@@ -83,8 +83,25 @@ class Flexmior_Email_Brevo extends Flexmior_Email_Provider {
 			);
 		}
 
+		// Honour the "Double opt-in" setting: Brevo confirms the address itself when the
+		// contact is created through its DOI endpoint. Without this the setting was
+		// silently ignored and every address went in as already subscribed.
+		$endpoint = 'https://api.brevo.com/v3/contacts';
+
+		if ( ! empty( $args['double_optin'] ) ) {
+			$template_id   = (int) $this->setting( 'doi_template_id' );
+			$redirect      = (string) $this->setting( 'doi_redirect_url' );
+			if ( $template_id > 0 && '' !== $redirect ) {
+				$endpoint                  = 'https://api.brevo.com/v3/contacts/doubleOptinConfirmation';
+				$body['includeListIds']    = $body['listIds'];
+				$body['templateId']        = $template_id;
+				$body['redirectionUrl']    = $redirect;
+				unset( $body['listIds'] );
+			}
+		}
+
 		$res = $this->request(
-			'https://api.brevo.com/v3/contacts',
+			$endpoint,
 			array( 'api-key' => $this->setting( 'api_key' ) ),
 			$body
 		);

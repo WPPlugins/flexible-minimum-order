@@ -18,6 +18,33 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Flexmior_Feature_Price_Variation extends Flexmior_Feature {
 
 	/**
+	 * Per-request memo for attribute term lookups.
+	 *
+	 * @var array
+	 */
+	private static $term_cache = array();
+
+	/**
+	 * Attribute term for a slug, resolved once per request via get_term_by().
+	 *
+	 * The table renders one lookup per attribute per row, so a 60-variation product
+	 * with two attributes issued ~120 term queries for maybe a dozen distinct terms.
+	 *
+	 * @param string $slug     Term slug.
+	 * @param string $taxonomy Attribute taxonomy.
+	 * @return WP_Term|false
+	 */
+	private static function cached_term( $slug, $taxonomy ) {
+		$key = $taxonomy . '|' . $slug;
+
+		if ( ! array_key_exists( $key, self::$term_cache ) ) {
+			self::$term_cache[ $key ] = get_term_by( 'slug', $slug, $taxonomy );
+		}
+
+		return self::$term_cache[ $key ];
+	}
+
+	/**
 	 * Feature id.
 	 *
 	 * @return string
@@ -159,7 +186,10 @@ class Flexmior_Feature_Price_Variation extends Flexmior_Feature {
 
 		foreach ( $variations as $variation_data ) {
 			$variation_id = $variation_data['variation_id'];
-			$variation    = wc_get_product( $variation_id );
+
+			// wc_get_product() resolves from WooCommerce's own object cache here, so this
+			// is a lookup rather than a second hydration.
+			$variation = wc_get_product( $variation_id );
 
 			if ( ! $variation || ! $variation->is_purchasable() ) {
 				continue;
@@ -279,7 +309,7 @@ else :
 										$attr_key = 'attribute_' . sanitize_title( $attribute_name );
 										if ( isset( $variation_item['attributes'][ $attr_key ] ) ) {
 											$term_slug = $variation_item['attributes'][ $attr_key ];
-											$term      = get_term_by( 'slug', $term_slug, $attribute_name );
+											$term      = self::cached_term( $term_slug, $attribute_name );
 											if ( $term ) {
 												echo esc_html( $term->name );
 											} else {
@@ -359,7 +389,7 @@ else :
 								$attr_key = 'attribute_' . sanitize_title( $attribute_name );
 								if ( isset( $variation_item['attributes'][ $attr_key ] ) ) {
 									$term_slug = $variation_item['attributes'][ $attr_key ];
-									$term      = get_term_by( 'slug', $term_slug, $attribute_name );
+									$term      = self::cached_term( $term_slug, $attribute_name );
 									if ( $term ) {
 										$attr_labels[] = '<span class="flexmior-card-attr">' . esc_html( $term->name ) . '</span>';
 									} else {
@@ -437,7 +467,7 @@ else :
 								$attr_key = 'attribute_' . sanitize_title( $attribute_name );
 								if ( isset( $variation_item['attributes'][ $attr_key ] ) ) {
 									$term_slug = $variation_item['attributes'][ $attr_key ];
-									$term      = get_term_by( 'slug', $term_slug, $attribute_name );
+									$term      = self::cached_term( $term_slug, $attribute_name );
 									if ( $term ) {
 										$attr_labels[] = esc_html( $term->name );
 									} else {
@@ -512,7 +542,7 @@ else :
 								$attr_key = 'attribute_' . sanitize_title( $attribute_name );
 								if ( isset( $variation_item['attributes'][ $attr_key ] ) ) {
 									$term_slug = $variation_item['attributes'][ $attr_key ];
-									$term      = get_term_by( 'slug', $term_slug, $attribute_name );
+									$term      = self::cached_term( $term_slug, $attribute_name );
 									if ( $term ) {
 										$attr_labels[] = esc_html( $term->name );
 									} else {
@@ -583,7 +613,7 @@ else :
 									$attr_key = 'attribute_' . sanitize_title( $attribute_name );
 									if ( isset( $variation_item['attributes'][ $attr_key ] ) ) {
 										$term_slug = $variation_item['attributes'][ $attr_key ];
-										$term      = get_term_by( 'slug', $term_slug, $attribute_name );
+										$term      = self::cached_term( $term_slug, $attribute_name );
 										if ( $term ) {
 											$attr_labels[] = esc_html( $term->name );
 										} else {
@@ -1196,7 +1226,16 @@ else :
         }
         ';
 
-		wp_add_inline_style( 'woocommerce-general', $css );
+		// Attach to our own handles. These used to hang off 'woocommerce-general' and
+		// 'jquery' — handles this plugin does not own and that themes and optimisation
+		// plugins routinely dequeue, which silently dropped all of the admin-configured
+		// styling and, with "hide original variations" on, left the add-to-cart button
+		// permanently disabled.
+		if ( ! wp_style_is( 'flexmior-price-variation', 'registered' ) ) {
+			wp_register_style( 'flexmior-price-variation', false, array(), FLEXMIOR_VERSION );
+		}
+		wp_enqueue_style( 'flexmior-price-variation' );
+		wp_add_inline_style( 'flexmior-price-variation', $css );
 
 		// Добавяме JavaScript за избор на вариация при кликване.
 		$js = "
@@ -1218,16 +1257,23 @@ else :
                     
                     // Опитваме се да изберем вариацията в формата.
                     if ($('.variations_form').length) {
-                        // Парсваме JSON атрибутите ако е необходимо.
-                        if (typeof variationAttributes === 'string') {
+                        // The attributes live on the clicked element; this used to read an
+                        // undeclared global, so every click threw and the native selects
+                        // were never set.
+                        var variationAttributes = $(element).attr('data-variation-attributes');
+
+                        if (typeof variationAttributes === 'string' && variationAttributes !== '') {
                             try {
                                 variationAttributes = JSON.parse(variationAttributes);
                             } catch(e) {
-                                console.error('Error parsing variation attributes:', e);
                                 return;
                             }
                         }
-                        
+
+                        if (!variationAttributes || typeof variationAttributes !== 'object') {
+                            return;
+                        }
+
                         // Използваме данните от data-variation-attributes.
                         $.each(variationAttributes, function(attrName, attrValue) {
                             if (attrValue) {
@@ -1329,6 +1375,10 @@ else :
         })(jQuery);
         ";
 
-		wp_add_inline_script( 'jquery', $js );
+		if ( ! wp_script_is( 'flexmior-price-variation', 'registered' ) ) {
+			wp_register_script( 'flexmior-price-variation', false, array( 'jquery' ), FLEXMIOR_VERSION, true );
+		}
+		wp_enqueue_script( 'flexmior-price-variation' );
+		wp_add_inline_script( 'flexmior-price-variation', $js );
 	}
 }

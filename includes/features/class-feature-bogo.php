@@ -207,13 +207,24 @@ class Flexmior_Feature_Bogo extends Flexmior_Feature {
 				}
 				unset( $existing_free[ $sig ] );
 			} elseif ( $desired > 0 ) {
-				$cart->add_to_cart(
+				// add_to_cart() returns false and queues a WooCommerce error notice when
+				// the gift cannot be added (out of stock, sold individually, an "Any"
+				// variation). Sync re-runs on every cart and checkout render, so that
+				// notice used to come back on every page load with no way to clear it.
+				// Swallow the notice and simply skip the gift for this request.
+				$notices_before = function_exists( 'wc_get_notices' ) ? wc_get_notices( 'error' ) : array();
+
+				$added = $cart->add_to_cart(
 					$p['product_id'],
 					$desired,
 					$p['variation_id'],
 					array(),
 					array( self::FREE_FLAG => true )
 				);
+
+				if ( ! $added && function_exists( 'wc_set_notices' ) ) {
+					wc_set_notices( array_merge( wc_get_notices(), array( 'error' => $notices_before ) ) );
+				}
 			}
 		}
 

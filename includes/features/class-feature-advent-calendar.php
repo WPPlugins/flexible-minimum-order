@@ -70,6 +70,11 @@ class Flexmior_Feature_Advent_Calendar extends Flexmior_Feature {
 		add_action( 'wp_ajax_nopriv_flexmior_advent_open', array( $this, 'ajax_open' ) );
 		add_action( 'wp_ajax_flexmior_advent_gate', array( $this, 'ajax_gate' ) );
 		add_action( 'wp_ajax_nopriv_flexmior_advent_gate', array( $this, 'ajax_gate' ) );
+
+		// Page caches serve one visitor's baked-in progress (and a nonce that expires)
+		// to everyone, so the calendar asks for its own state on load instead.
+		add_action( 'wp_ajax_flexmior_advent_state', array( $this, 'ajax_state' ) );
+		add_action( 'wp_ajax_nopriv_flexmior_advent_state', array( $this, 'ajax_state' ) );
 	}
 
 	// ── Configuration ─────────────────────────────────────────────────────────
@@ -639,6 +644,26 @@ class Flexmior_Feature_Advent_Calendar extends Flexmior_Feature {
 	 *
 	 * @return void
 	 */
+	/**
+	 * The current visitor's own calendar state, plus a fresh nonce.
+	 *
+	 * Read-only and therefore nonce-free: it exposes nothing but what this visitor has
+	 * already done. It exists so the markup can be cached publicly while the progress,
+	 * the streak, the email gate and the action nonce stay correct and current.
+	 *
+	 * @return void
+	 */
+	public function ajax_state() {
+		wp_send_json_success(
+			array(
+				'opened'     => array_map( 'intval', (array) $this->opened_days() ),
+				'streak'     => (int) $this->streak(),
+				'needsEmail' => ( $this->requires_email() && ! $this->has_email() ) ? 1 : 0,
+				'nonce'      => wp_create_nonce( 'flexmior_advent' ),
+			)
+		);
+	}
+
 	public function ajax_open() {
 		if ( ! $this->is_enabled() ) {
 			wp_send_json_error( array( 'message' => __( 'Calendar unavailable.', 'flexible-minimum-order' ) ) );

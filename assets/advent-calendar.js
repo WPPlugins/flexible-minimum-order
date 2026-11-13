@@ -272,13 +272,42 @@
 		document.body.removeChild( tmp );
 	} );
 
+	function start( $cal ) {
+		paint( $cal );
+		if ( $cal.hasClass( 'is-gated' ) && $cal.data( 'gate-style' ) === 'modal' ) {
+			gateOpenModal( $cal );
+		}
+	}
+
 	$( function () {
-		$( '.fmo-adv' ).each( function () {
-			var $cal = $( this );
-			paint( $cal );
-			if ( $cal.hasClass( 'is-gated' ) && $cal.data( 'gate-style' ) === 'modal' ) {
-				gateOpenModal( $cal );
-			}
-		} );
+		var $cals = $( '.fmo-adv' );
+		if ( ! $cals.length ) {
+			return;
+		}
+
+		// The HTML may have come from a page cache, so it can carry another visitor's
+		// progress and a nonce that has since expired. Ask the server for this
+		// visitor's own state first; fall back to whatever is in the markup if the
+		// request fails.
+		$.post( cfg.ajax, { action: 'flexmior_advent_state' } )
+			.done( function ( res ) {
+				if ( res && res.success && res.data ) {
+					if ( res.data.nonce ) {
+						cfg.nonce = res.data.nonce;
+					}
+					$cals.each( function () {
+						var $cal = $( this );
+						$cal.attr( 'data-opened', ( res.data.opened || [] ).join( ',' ) )
+							.data( 'opened', ( res.data.opened || [] ).join( ',' ) );
+						$cal.attr( 'data-streak', res.data.streak || 0 ).data( 'streak', res.data.streak || 0 );
+						$cal.toggleClass( 'is-gated', !! res.data.needsEmail );
+					} );
+				}
+			} )
+			.always( function () {
+				$cals.each( function () {
+					start( $( this ) );
+				} );
+			} );
 	} );
 }( jQuery ) );

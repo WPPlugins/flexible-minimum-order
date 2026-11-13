@@ -27,6 +27,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Flexmior_Ajax_Quick_Order extends Flexmior_Ajax_Handler {
 
 	const PUBLIC_NONCE = 'flexmior-quick-order';
+	/**
+	 * Upper bound for a visitor-submitted quantity.
+	 */
+	const MAX_QTY = 1000;
+
 	const ADMIN_NONCE  = 'flexmior-ajax-nonce';
 
 	/**
@@ -83,7 +88,9 @@ class Flexmior_Ajax_Quick_Order extends Flexmior_Ajax_Handler {
 			wp_send_json_error( array( 'message' => __( 'Product is required.', 'flexible-minimum-order' ) ) );
 		}
 		$product = wc_get_product( $product_id );
-		if ( ! $product ) {
+		// wc_get_product() also returns drafts, private and trashed products, so a
+		// visitor could otherwise submit against an unpublished product by guessing ids.
+		if ( ! $product || 'publish' !== $product->get_status() ) {
 			wp_send_json_error( array( 'message' => __( 'Product not found.', 'flexible-minimum-order' ) ) );
 		}
 
@@ -109,7 +116,12 @@ class Flexmior_Ajax_Quick_Order extends Flexmior_Ajax_Handler {
 			$required = ! empty( $f['required'] );
 			$value    = isset( $raw_fields[ $k ] ) ? $raw_fields[ $k ] : '';
 
-			if ( $required && ( $value === '' || ( is_array( $value ) && empty( $value ) ) ) ) {
+			// Only scalars are ever expected; an array here would fatal in sanitize_email().
+			if ( ! is_scalar( $value ) ) {
+				$value = '';
+			}
+
+			if ( $required && '' === $value ) {
 				/* translators: %s: form field label */
 				wp_send_json_error( array( 'message' => sprintf( __( 'Field "%s" is required.', 'flexible-minimum-order' ), $f['label'] ) ) );
 			}
@@ -140,7 +152,9 @@ class Flexmior_Ajax_Quick_Order extends Flexmior_Ajax_Handler {
 
 		$qty = 1;
 		if ( isset( $clean_fields['qty'] ) && (int) $clean_fields['qty'] > 0 ) {
-			$qty = (int) $clean_fields['qty'];
+			// Cap it: the value is submitted by the visitor and ends up as a line
+			// quantity if the submission is converted into a real order.
+			$qty = min( (int) $clean_fields['qty'], self::MAX_QTY );
 		}
 
 		// Pull denormalised columns for fast admin filtering / sorting.
@@ -353,7 +367,11 @@ class Flexmior_Ajax_Quick_Order extends Flexmior_Ajax_Handler {
 
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$wpdb->update( Flexmior_Quick_Order::table_name(), array( 'status' => $status ), array( 'id' => $id ), array( '%s' ), array( '%d' ) );
+		$updated = $wpdb->update( Flexmior_Quick_Order::table_name(), array( 'status' => $status ), array( 'id' => $id ), array( '%s' ), array( '%d' ) );
+
+		if ( false === $updated ) {
+			wp_send_json_error( array( 'message' => __( 'Could not update the submission.', 'flexible-minimum-order' ) ) );
+		}
 
 		wp_send_json_success( array( 'status' => $status ) );
 	}
@@ -371,7 +389,11 @@ class Flexmior_Ajax_Quick_Order extends Flexmior_Ajax_Handler {
 
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$wpdb->delete( Flexmior_Quick_Order::table_name(), array( 'id' => $id ), array( '%d' ) );
+		$deleted = $wpdb->delete( Flexmior_Quick_Order::table_name(), array( 'id' => $id ), array( '%d' ) );
+
+		if ( false === $deleted ) {
+			wp_send_json_error( array( 'message' => __( 'Could not delete the submission.', 'flexible-minimum-order' ) ) );
+		}
 
 		wp_send_json_success();
 	}
@@ -581,12 +603,23 @@ class Flexmior_Ajax_Quick_Order extends Flexmior_Ajax_Handler {
 	 * Best-effort client IP.
 	 */
 	private function get_client_ip() {
-		$candidates = array( 'HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR' );
+		// REMOTE_ADDR is the only value the client cannot set. Proxy headers are
+		// attacker-controlled unless the site really sits behind that proxy, and this
+		// value is the rate-limit key — trusting them lets a bot mint a fresh limit per
+		// request. A site behind Cloudflare/a load balancer can opt in:
+		//     add_filter( 'flexmior_trusted_proxy_headers', fn() => array( 'HTTP_CF_CONNECTING_IP' ) );
+		$candidates = (array) apply_filters( 'flexmior_trusted_proxy_headers', array() );
+		$candidates[] = 'REMOTE_ADDR';
+
 		foreach ( $candidates as $k ) {
 			if ( ! empty( $_SERVER[ $k ] ) ) {
 				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash
 				$val = wp_unslash( $_SERVER[ $k ] );
 				$val = is_array( $val ) ? reset( $val ) : $val;
+				if ( ! is_scalar( $val ) ) {
+					continue;
+				}
+				$val = (string) $val;
 				if ( strpos( $val, ',' ) !== false ) {
 					$parts = explode( ',', $val );
 					$val   = trim( $parts[0] );

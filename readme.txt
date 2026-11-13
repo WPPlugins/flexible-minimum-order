@@ -5,7 +5,7 @@ Tags: woocommerce, minimum order, bulk edit, redirect, woocommerce checkout
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.8.9
+Stable tag: 1.9.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -140,31 +140,32 @@ Visit [wpsupporting.com/support](https://wpsupporting.com/support) to open a sup
 
 == Changelog ==
 
-= 1.8.9 =
-* **New – Plugin admin language:** pick the language the plugin's own admin screens are shown in — English, Български, Deutsch, Ελληνικά or Español — from a dropdown on the General Functions page. It is independent of your site language, so you can run a Bulgarian store and keep the plugin's admin in English, or the other way round. The storefront always follows the site language.
-* **New – Full translations:** the whole plugin is now translated into Bulgarian, German, Greek and Spanish, admin and customer-facing alike. WordPress still loads the matching translation automatically for your site language; the picker above is only for overriding the admin.
+= 1.9.0 =
+A full audit of every module: a much lighter download, real performance work, and a long list of quiet bugs fixed.
 
-= 1.8.8 =
-* **Performance – the plugin loads only the code a page actually needs:** feature files are now pulled in on demand rather than all at once, so a typical front-end request loads far fewer of them and the site stays lighter. No setting or behaviour changes.
-* **Maintenance – cleaner internal structure:** Minimum Order, Direct Checkout Links and URL Transliteration each moved into their own self-contained module, and unused transliteration code was removed. This is groundwork for faster, safer updates and changes nothing you can see.
-* **Fix – the "Coming soon" feature cards showed a broken icon:** the placeholder icon was stored with a character-encoding glitch and rendered as stray symbols; it now shows correctly.
+* **About 2.5 MB smaller download** — translator-only files and unused sample images are no longer shipped.
+* **Redirects no longer query the database on a normal page view** (it used to be two queries, on every request).
+* **Styles and scripts load only where they are used** — the shared stylesheet, Quick Order, the price chart and Size Chart all stop loading on pages that cannot use them.
+* **Size Chart (beta) works on phones now** — the table scrolls in its own box with the size column pinned, and the popup is centred, full-screen and closes with Escape.
+* **Fixed: category minimums were ignored for variable products** — shoppers could check out below the minimum.
+* **Fixed: a conditional checkout field could block checkout permanently** — it never rendered, then demanded a value.
+* **Fixed: clicking a variation in the price table did nothing** but log a console error.
+* **Fixed: URL transliteration broke existing links** — renames now leave a 301 behind, the scan is capped, and it stops when you switch the feature off.
+* **Fixed: price-drop alerts past the first 500 sign-ups were never sent.**
+* **Fixed: the Quick Order rate limit could be bypassed** with a forged proxy header.
+* **Fixed: "allow guests" for photo uploads was not enforced**, and photos outlived their deleted orders.
+* **Fixed: a withdrawal could be confirmed to the customer without being saved.**
+* **Fixed: "double opt-in" only worked with Mailchimp** — Brevo, MailerLite and Klaviyo honour it now.
+* **Fixed: stores on Astra, OceanWP, Flatsome and similar themes got no checkout warning at all.**
+* **Fixed: plugin updates skipped database migrations**, so new columns never reached an updated site.
+* Plus: the block cart/checkout warning now follows live cart changes, the Advent Calendar works behind a page cache, the custom "shipping not calculated" text works in any language, and submitted quantities and bulk-edit batches are capped.
 
-= 1.8.7 =
-* **New – Right of withdrawal ("Withdrawal from contract"):** A compliant way for a customer to exercise the 14-day EU/Bulgarian distance-selling right of withdrawal. They look an order up by its number and the email used at checkout (so it works for guests with no account), choose which items and quantities they are returning, and confirm in a separate step. The declaration is recorded on the order (a red banner, a per-line "withdrawn" column and an orders-list badge), both sides are emailed, and nothing is refunded automatically — returning money stays a deliberate action in WooCommerce. The public lookup is deliberately unhelpful to strangers: one identical message for every failure and per-IP rate limiting, so no one can probe which orders exist. Shown via the `[flexmior_withdrawal]` shortcode, an optional My Account button and a link in order emails; each entry point has its own toggle.
-* **New – Product Photo Upload:** Let customers attach a photo to a product — for printing, engraving or photo gifts. Turn it on per product (optionally required); the image is validated, saved with the order with a download link for you, and shown in the order email. Pick the accepted formats (JPG, PNG, GIF, WebP), the size limit and an accent colour, reword every customer-facing text, and set different wording per language. Uploads are handled through WordPress's own upload API, stored under a random name in a folder that refuses script execution, size-capped and rate-limited.
-* **Change – Advent Calendar is now available as Beta:** the daily-surprise calendar (the `[flexmior_advent_calendar]` shortcode) is unlocked and can be switched on; it is off by default while it settles in.
-* **Change – General Functions page:** features now save the moment you flip a switch — the Save button is gone — and a search box and All / Enabled / Disabled / Coming soon filters make the growing feature list easy to scan. Long descriptions collapse behind "Show more" so two wordy features no longer stretch the grid.
-* **New – Email Capture quick links:** each mailing-list service (Mailchimp, Brevo, MailerLite, Klaviyo) now links straight to the screen where its API key and list ID live, so setup is one click away.
-* **Fix – A stray arrow and notch appeared beside the Advent Calendar status:** the plugin's generic `arrow` class collided with WordPress's own admin-pointer styling, which positioned it absolutely and drew a decorative triangle. The class was renamed so it no longer inherits those styles.
-
-= 1.8.6 =
-* **Fix – Health & Load Guard measured WP-CLI commands as front-end requests:** WP-CLI runs with no memory limit and is meant to run long, so an import, a `wp cron` batch or a backup was logged as a multi-second, thousands-of-query "front request". That skewed the dashboard averages and could raise slow/query warnings against a plugin — in automatic mode a nightly batch job could have disabled one. WP-CLI consumes no PHP-FPM worker, which is what the feature protects, so it is no longer measured at all.
-* **Fix – Deactivating the plugin left the recovery guard running:** the must-use recovery plugin and the quarantine list survived deactivation, so a quarantined plugin could stay disabled with no interface left to release it. Deactivation now removes the recovery guard, releases the quarantine (anything it disabled simply stays normally deactivated and visible on the Plugins screen) and clears every scheduled job the plugin created.
-* **New – Proper uninstall handling:** deleting the plugin now always stops its scheduled jobs, removes the recovery guard and clears its transients. A new "Delete all ShopBoost data when the plugin is deleted" option in General Functions — **off by default** — additionally removes every table, setting and stored record, so deleting and reinstalling no longer risks your redirects, checkout fields, size charts, quick orders or collected addresses unless you ask for it.
-
-For the full version history, see changelog.txt.
+For the full list, see changelog.txt.
 
 == Upgrade Notice ==
+
+= 1.9.0 =
+Smaller, faster download and a long list of fixes: category minimums now apply to variable products, a conditional checkout field can no longer block checkout, Size Chart works on phones, and URL transliteration leaves redirects behind. Settings are preserved.
 
 = 1.8.9 =
 Adds a language picker for the plugin's admin screens and full Bulgarian, German, Greek and Spanish translations. All existing settings and behaviour are preserved.

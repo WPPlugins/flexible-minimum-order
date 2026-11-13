@@ -111,6 +111,10 @@ class FLEXMIOR_Settings_Page {
 			wp_clear_scheduled_hook( 'flexmior_perf_prune' );
 		} elseif ( ! $enabled && 'product_photo' === $key ) {
 			wp_clear_scheduled_hook( 'flexmior_photo_cleanup' );
+		} elseif ( ! $enabled && 'url_transliteration' === $key ) {
+			// Otherwise the scan keeps rewriting slugs for a feature the admin
+			// believes is switched off, and re-arms itself on every admin request.
+			wp_clear_scheduled_hook( 'flexmior_auto_scan_urls' );
 		}
 
 		wp_send_json_success( array( 'saved' => true ) );

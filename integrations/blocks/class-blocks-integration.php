@@ -421,6 +421,45 @@ class Flexmior_Blocks_Integration {
         })();
         ';
 
+		// The warning above is rendered once, from the cart total at page-render time.
+		// A Blocks cart/checkout changes quantities over the Store API without reloading,
+		// so without this the notice stayed on screen after the customer had added
+		// enough (or stayed hidden after they removed items).
+		$script .= '
+        (function() {
+            var minimum = ' . (float) $minimum . ';
+
+            function liveTotal() {
+                try {
+                    var store = window.wp && window.wp.data && window.wp.data.select( "wc/store/cart" );
+                    if ( ! store ) { return null; }
+                    var totals = store.getCartTotals();
+                    if ( ! totals || typeof totals.total_price === "undefined" ) { return null; }
+                    var minor = parseInt( totals.total_price, 10 );
+                    var places = typeof totals.currency_minor_unit === "number" ? totals.currency_minor_unit : 2;
+                    if ( isNaN( minor ) ) { return null; }
+                    return minor / Math.pow( 10, places );
+                } catch ( e ) { return null; }
+            }
+
+            function sync() {
+                var total = liveTotal();
+                if ( total === null ) { return; }
+                var el = document.querySelector( ".flexible-minimum-order-checkout-warning" );
+                if ( ! el ) { return; }
+                el.style.display = ( total < minimum ) ? "block" : "none";
+            }
+
+            if ( window.wp && window.wp.data && window.wp.data.subscribe ) {
+                var last = null;
+                window.wp.data.subscribe( function () {
+                    var t = liveTotal();
+                    if ( t !== last ) { last = t; sync(); }
+                } );
+            }
+        })();
+        ';
+
 		wp_add_inline_script( 'jquery', $script );
 	}
 

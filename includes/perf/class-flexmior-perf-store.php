@@ -67,9 +67,32 @@ class Flexmior_Perf_Store {
 	 *
 	 * @return void
 	 */
+	/**
+	 * Whether both perf tables are present.
+	 *
+	 * @return bool
+	 */
+	private static function tables_exist() {
+		global $wpdb;
+		foreach ( array( self::samples_table(), self::plugins_table() ) as $table ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) !== $table ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	public static function install() {
 		global $wpdb;
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+
+		// Re-run on a schema bump. SCHEMA_OPTION was written here but never read back,
+		// so a new column would never have reached an existing install.
+		$installed = get_option( self::SCHEMA_OPTION, '0' );
+		if ( version_compare( (string) $installed, (string) self::SCHEMA_VERSION, '>=' ) && self::tables_exist() ) {
+			return;
+		}
 		$charset = $wpdb->get_charset_collate();
 
 		$samples = self::samples_table();

@@ -387,6 +387,9 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
 		$product_ids      = isset( $_POST['product_ids'] ) ? array_map( 'absint', (array) $_POST['product_ids'] ) : array();
+		// The filter-wide branch below is capped at MAX_BULK_SCOPE for a reason; an
+		// explicit id list could time out mid-loop and leave prices half-changed.
+		$product_ids      = array_slice( $product_ids, 0, (int) apply_filters( 'flexmior_bulk_scope_limit', self::MAX_BULK_SCOPE ) );
 		$action_type      = $this->post_text( 'action_type' );
 		$value            = $this->post_text( 'value' );
 		$promotion_id     = $this->post_text( 'promotion_id' );

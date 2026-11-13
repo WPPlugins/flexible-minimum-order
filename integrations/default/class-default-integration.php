@@ -139,11 +139,22 @@ class Flexmior_Default_Integration {
 	 * Проверява дали е default тема
 	 */
 	private function is_default_theme() {
-		$current_theme  = get_template();
-		$default_themes = array( 'twentytwentyfour', 'twentytwentythree', 'twentytwentytwo', 'twentytwentyone', 'twentytwenty', 'twentynineteen', 'twentysixteen', 'twentyfifteen', 'twentyfourteen', 'twentythirteen', 'twentytwelve', 'twentyeleven', 'twentytwentyfour', 'storefront' );
+		// This is the fallback integration: it must cover every theme that does NOT
+		// have a dedicated integration. Listing only the bundled themes meant Astra,
+		// OceanWP, Flatsome, Kadence and the rest — the themes with no integration of
+		// their own — got no checkout warning at all.
+		$current_theme = get_template();
 
-		return in_array( $current_theme, $default_themes, true ) ||
-				strpos( $current_theme, 'twenty' ) === 0 ||
-				$current_theme === 'storefront';
+		// Mirror the detection the dedicated integrations use, so a child theme or a
+		// renamed parent cannot end up rendering the warning twice.
+		$is_divi = function_exists( 'et_divi_fonts_url' )
+			|| ( defined( 'ET_DIVI_VERSION' ) && ET_DIVI_VERSION )
+			|| 0 === strcasecmp( $current_theme, 'Divi' );
+
+		$is_woodmart = defined( 'WOODMART_THEME_DIR' )
+			|| function_exists( 'woodmart_get_opt' )
+			|| 0 === strcasecmp( $current_theme, 'woodmart' );
+
+		return ! $is_divi && ! $is_woodmart;
 	}
 }
