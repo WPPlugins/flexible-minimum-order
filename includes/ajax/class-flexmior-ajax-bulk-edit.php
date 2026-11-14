@@ -361,6 +361,8 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 					'manage_stock'    => $product->get_manage_stock(),
 					'stock_quantity'  => ( null !== $stock_qty && '' !== $stock_qty ) ? (int) $stock_qty : '',
 					'stock_status'    => $product->get_stock_status(),
+					'weight'          => $this->format_weight( $product->get_weight() ),
+					'weight_raw'      => ( '' !== $product->get_weight() && null !== $product->get_weight() ) ? $product->get_weight() : '',
 					'categories'      => implode( ', ', $cat_names ),
 					'category_ids'    => $cat_ids,
 					'edit_link'       => get_edit_post_link( $product_id, 'raw' ),
@@ -376,6 +378,20 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 				'total_pages' => $query->max_num_pages,
 			)
 		);
+	}
+
+	/**
+	 * Weight with the store's unit appended, or an em dash when unset.
+	 *
+	 * @param string $weight Raw weight as WooCommerce stores it.
+	 * @return string
+	 */
+	protected function format_weight( $weight ) {
+		if ( '' === $weight || null === $weight ) {
+			return '';
+		}
+		$unit = function_exists( 'get_option' ) ? (string) get_option( 'woocommerce_weight_unit', '' ) : '';
+		return '' !== $unit ? $weight . ' ' . $unit : (string) $weight;
 	}
 
 	/**
@@ -573,6 +589,22 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 					} else {
 						$product->set_manage_stock( true );
 						$product->set_stock_quantity( intval( $value ) );
+						$changed = true;
+					}
+					break;
+				case 'set_weight':
+					$weight_val = '' === trim( (string) $value ) ? '' : wc_format_decimal( $value );
+					if ( $is_var ) {
+						foreach ( $product->get_children() as $vid ) {
+							$v = wc_get_product( $vid );
+							if ( $v && $v->is_type( 'variation' ) ) {
+								$v->set_weight( $weight_val );
+								$v->save();
+								$changed = true;
+							}
+						}
+					} else {
+						$product->set_weight( $weight_val );
 						$changed = true;
 					}
 					break;
@@ -876,7 +908,7 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 			// phpcs:enable WordPress.Security.NonceVerification.Missing
 		}
 
-		if ( ! $product_id || ! in_array( $field, array( 'price', 'sale_price', 'stock', 'categories', 'sku', 'name', 'slug' ), true ) ) {
+		if ( ! $product_id || ! in_array( $field, array( 'price', 'sale_price', 'stock', 'weight', 'categories', 'sku', 'name', 'slug' ), true ) ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid request', 'flexible-minimum-order' ) ) );
 		}
 
@@ -895,6 +927,10 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 		}
 
 		$display_value = '';
+		// The raw, normalised value the cell should remember for its next edit —
+		// without it the cell would re-open with whatever the user last typed,
+		// not with what WooCommerce actually stored.
+		$raw_value = null;
 		switch ( $field ) {
 			case 'name':
 				$name = sanitize_text_field( $value );
@@ -923,18 +959,36 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 				$product->set_regular_price( floatval( $value ) );
 				$product->save();
 				$display_value = $product->get_regular_price() ? wc_price( $product->get_regular_price() ) : '';
+				$raw_value     = $product->get_regular_price();
 				break;
 			case 'sale_price':
 				$val = '' === trim( $value ) ? '' : floatval( $value );
 				$product->set_sale_price( $val );
 				$product->save();
 				$display_value = $product->get_sale_price() ? wc_price( $product->get_sale_price() ) : '—';
+				$raw_value     = $product->get_sale_price();
 				break;
 			case 'stock':
 				$product->set_manage_stock( true );
 				$product->set_stock_quantity( intval( $value ) );
 				$product->save();
 				$display_value = $product->get_stock_quantity();
+				$raw_value     = $product->get_stock_quantity();
+				break;
+			case 'weight':
+				// A variable product's own weight is a fallback; variations that set
+				// their own keep it, which is why this stays editable for them too.
+				$weight = '' === trim( (string) $value ) ? '' : wc_format_decimal( $value );
+				if ( '' !== $weight && (float) $weight < 0 ) {
+					wp_send_json_error( array( 'message' => __( 'Weight cannot be negative.', 'flexible-minimum-order' ) ) );
+				}
+				$product->set_weight( $weight );
+				$product->save();
+				$display_value = $this->format_weight( $product->get_weight() );
+				if ( '' === $display_value ) {
+					$display_value = '—';
+				}
+				$raw_value = $product->get_weight();
 				break;
 			case 'sku':
 				$sku = sanitize_text_field( $value );
@@ -967,6 +1021,10 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 				break;
 		}
 
-		wp_send_json_success( array( 'display' => $display_value ) );
+		$response = array( 'display' => $display_value );
+		if ( null !== $raw_value ) {
+			$response['raw'] = (string) $raw_value;
+		}
+		wp_send_json_success( $response );
 	}
 }

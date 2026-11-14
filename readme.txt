@@ -5,7 +5,7 @@ Tags: woocommerce, minimum order, bulk edit, redirect, woocommerce checkout
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.9.2
+Stable tag: 1.9.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -140,6 +140,15 @@ Visit [wpsupporting.com/support](https://wpsupporting.com/support) to open a sup
 
 == Changelog ==
 
+= 1.9.3 =
+Bulk Edit Products got a working-over: product weight is now editable, you choose which columns you see, and the screen itself was redesigned.
+
+* **Weight is editable.** There is a Weight column showing each product's weight with your store's unit, editable with a click like every other cell, plus a "Set weight" bulk action that reaches every variation of a variable product.
+* **Choose your columns.** A Columns button lets you hide the ones you do not use — image, ID, slug, SKU, price, sale price, stock, weight, category. The choice is remembered in your browser. The product name always stays.
+* **Redesigned screen.** The filters, bulk actions and table are now one panel instead of boxes inside boxes: a search field with a magnifier, controls of one height, a clearer table with aligned figures, and a count of what you have selected.
+* **Fixed: an edited cell remembered what you typed, not what was saved.** Enter 1.2.5 as a price and the cell would re-open with that instead of the value WooCommerce actually stored. It now reads back the saved value.
+* The table no longer collapses into an unreadable stack on a phone — it scrolls sideways instead.
+
 = 1.9.2 =
 A performance release. Nothing looks different; the plugin just stops doing work it does not need to.
 
@@ -178,6 +187,9 @@ A full audit of every module: a much lighter download, real performance work, an
 For the full list, see changelog.txt.
 
 == Upgrade Notice ==
+
+= 1.9.3 =
+Bulk Edit Products: product weight is now editable (per product and as a bulk action), you can pick which columns to show, and the screen was redesigned. Nothing else changes.
 
 = 1.9.2 =
 Performance: features that are switched off no longer load any of their code on front-end requests, and the theme integrations load only when Minimum Order is on. Nothing changes visually.

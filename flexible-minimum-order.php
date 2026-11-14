@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Plugin Name: ShopBoost – WooCommerce Toolkit
  * Plugin URI: https://wpsupporting.com/plugins/flexible-minimum-order/
  * Description: Powerful WooCommerce toolkit with minimum order amounts, category-based rules, auto-add products, and direct checkout links. Increase your average order value with modern admin interface and full HPOS compatibility.
- * Version: 1.9.2
+ * Version: 1.9.3
  * Author: wpsupporting
  * Author URI: https://wpsupporting.com
  * Text Domain: flexible-minimum-order
@@ -60,7 +60,7 @@ define( 'FLEXIBLE_MINIMUM_ORDER_LOADED', true );
 
 // Дефинираме константи.
 // Важно: тази версия се използва за cache-busting на CSS/JS (admin.js/admin.css)
-define( 'FLEXMIOR_VERSION', '1.9.2' );
+define( 'FLEXMIOR_VERSION', '1.9.3' );
 define( 'FLEXMIOR_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FLEXMIOR_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
@@ -629,6 +629,11 @@ class FLEXMIOR_Plugin {
 		}
 
 		wp_enqueue_style( 'fmo-admin-style', FLEXMIOR_PLUGIN_URL . 'assets/admin.css', array(), FLEXMIOR_VERSION );
+
+		// The Bulk Edit screen has its own toolbar/table styling; no other page uses it.
+		if ( false !== strpos( $hook, 'flexible-minimum-order-bulk-edit' ) ) {
+			wp_enqueue_style( 'fmo-bulk-edit-style', FLEXMIOR_PLUGIN_URL . 'assets/bulk-edit.css', array( 'fmo-admin-style' ), FLEXMIOR_VERSION );
+		}
 
 		// Only the Checkout Field Editor and Quick Order screens have drag-to-reorder
 		// rows; the other plugin pages do not need jQuery UI sortable (and its three

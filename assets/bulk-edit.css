@@ -1,0 +1,542 @@
+/**
+ * Bulk Edit Products screen.
+ *
+ * Loaded only on admin.php?page=flexible-minimum-order-bulk-edit.
+ * One panel holds the whole grid: filter toolbar, bulk-action bar, hint and
+ * table are rows of the same surface, separated by dividers rather than by
+ * nested cards.
+ */
+
+.fmo-bulk {
+	--fmo-be-line: #e4e7ec;
+	--fmo-be-line-soft: #f1f3f6;
+	--fmo-be-muted: #667085;
+	--fmo-be-ink: #101828;
+	--fmo-be-accent: #2271b1;
+	--fmo-be-accent-soft: #eef4fb;
+	--fmo-be-surface: #fbfcfd;
+	--fmo-be-radius: 12px;
+	--fmo-be-height: 36px;
+}
+
+.fmo-bulk-panel {
+	background: #fff;
+	border: 1px solid var(--fmo-be-line);
+	border-radius: var(--fmo-be-radius);
+	box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+	overflow: hidden;
+}
+
+/* ---------------------------------------------------------------- Toolbar */
+
+.fmo-bulk-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 14px;
+	padding: 18px 20px;
+	border-bottom: 1px solid var(--fmo-be-line);
+}
+
+.fmo-bulk-field {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+}
+
+.fmo-bulk-field--search {
+	flex: 1 1 260px;
+	max-width: 340px;
+}
+
+.fmo-bulk-field > label {
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	color: var(--fmo-be-muted);
+	text-transform: uppercase;
+}
+
+.fmo-bulk-toolbar input[type="search"],
+.fmo-bulk-toolbar input[type="text"],
+.fmo-bulk-toolbar select {
+	height: var(--fmo-be-height);
+	min-height: var(--fmo-be-height);
+	padding: 0 12px;
+	margin: 0;
+	font-size: 13px;
+	line-height: 1;
+	color: var(--fmo-be-ink);
+	background-color: #fff;
+	border: 1px solid #d0d5dd;
+	border-radius: 8px;
+	box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+
+.fmo-bulk-toolbar select {
+	padding-right: 28px;
+}
+
+.fmo-bulk-toolbar input:focus,
+.fmo-bulk-toolbar select:focus,
+.fmo-bulk-actions select:focus,
+.fmo-bulk-actions input[type="text"]:focus {
+	border-color: var(--fmo-be-accent);
+	box-shadow: 0 0 0 3px rgba(34, 113, 177, 0.15);
+	outline: none;
+}
+
+.fmo-bulk-field--w-sm select { width: 110px; }
+.fmo-bulk-field--w-md select { width: 180px; }
+.fmo-bulk-field--w-lg select { width: 210px; }
+
+/* Search field with a magnifier drawn in CSS — no icon font, no image. */
+
+.fmo-bulk-search-wrap {
+	position: relative;
+	display: block;
+}
+
+.fmo-bulk-search-wrap input[type="search"] {
+	width: 100%;
+	padding-left: 34px;
+	-webkit-appearance: none;
+	appearance: none;
+}
+
+.fmo-bulk-search-icon {
+	position: absolute;
+	top: 50%;
+	left: 13px;
+	width: 11px;
+	height: 11px;
+	margin-top: -7px;
+	border: 1.5px solid #98a2b3;
+	border-radius: 50%;
+	pointer-events: none;
+}
+
+.fmo-bulk-search-icon::after {
+	content: "";
+	position: absolute;
+	top: 9px;
+	left: 8px;
+	width: 5px;
+	height: 1.5px;
+	background: #98a2b3;
+	transform: rotate(45deg);
+	transform-origin: left center;
+}
+
+.fmo-bulk-toolbar-actions {
+	display: flex;
+	gap: 8px;
+	margin-left: auto;
+}
+
+.fmo-bulk-toolbar-actions .button,
+.fmo-bulk-columns .button {
+	height: var(--fmo-be-height);
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 0 16px;
+	border-radius: 8px;
+	font-size: 13px;
+}
+
+/* ------------------------------------------------------------ Action bar */
+
+.fmo-bulk-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 12px 20px;
+	background: var(--fmo-be-surface);
+	border-bottom: 1px solid var(--fmo-be-line);
+}
+
+.fmo-bulk-actions-left {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+}
+
+.fmo-bulk-actions-label {
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--fmo-be-ink);
+}
+
+.fmo-bulk-actions select,
+.fmo-bulk-actions input[type="text"] {
+	height: 34px;
+	min-height: 34px;
+	padding: 0 10px;
+	margin: 0;
+	font-size: 13px;
+	line-height: 1;
+	background-color: #fff;
+	border: 1px solid #d0d5dd;
+	border-radius: 8px;
+	box-shadow: none;
+}
+
+.fmo-bulk-actions select { padding-right: 26px; min-width: 200px; }
+.fmo-bulk-actions input[type="text"] { width: 110px; }
+
+.fmo-bulk-actions .button {
+	height: 34px;
+	display: inline-flex;
+	align-items: center;
+	padding: 0 14px;
+	border-radius: 8px;
+	font-size: 13px;
+}
+
+.fmo-bulk-selected-count {
+	padding: 3px 10px;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--fmo-be-accent);
+	background: var(--fmo-be-accent-soft);
+	border-radius: 999px;
+	font-variant-numeric: tabular-nums;
+}
+
+.fmo-bulk-selected-count:empty {
+	display: none;
+}
+
+/* --------------------------------------------------------- Column picker */
+
+.fmo-bulk-columns {
+	position: relative;
+}
+
+.fmo-bulk-caret {
+	width: 0;
+	height: 0;
+	border-left: 4px solid transparent;
+	border-right: 4px solid transparent;
+	border-top: 5px solid currentColor;
+	opacity: 0.6;
+}
+
+.fmo-bulk-columns-menu {
+	position: absolute;
+	top: calc(100% + 6px);
+	right: 0;
+	z-index: 20;
+	min-width: 210px;
+	padding: 10px 6px 6px;
+	background: #fff;
+	border: 1px solid var(--fmo-be-line);
+	border-radius: 10px;
+	box-shadow: 0 12px 24px rgba(16, 24, 40, 0.12);
+}
+
+.fmo-bulk-columns-menu[hidden] {
+	display: none;
+}
+
+.fmo-bulk-columns-title {
+	margin: 0 0 6px;
+	padding: 0 10px;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--fmo-be-muted);
+}
+
+.fmo-bulk-columns-item {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 10px;
+	font-size: 13px;
+	color: var(--fmo-be-ink);
+	border-radius: 6px;
+	cursor: pointer;
+}
+
+.fmo-bulk-columns-item:hover {
+	background: var(--fmo-be-accent-soft);
+}
+
+.fmo-bulk-columns-item input {
+	margin: 0;
+}
+
+.fmo-bulk-columns-note {
+	margin: 6px 0 0;
+	padding: 8px 10px 2px;
+	font-size: 11px;
+	line-height: 1.5;
+	color: var(--fmo-be-muted);
+	border-top: 1px solid var(--fmo-be-line-soft);
+}
+
+/* ------------------------------------------------------------------ Hint */
+
+.fmo-bulk-hint {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0;
+	padding: 10px 20px;
+	font-size: 12px;
+	line-height: 1.5;
+	color: var(--fmo-be-muted);
+	background: #fff;
+	border-bottom: 1px solid var(--fmo-be-line);
+}
+
+.fmo-bulk-hint a {
+	color: var(--fmo-be-accent);
+	text-decoration: none;
+	font-weight: 500;
+}
+
+.fmo-bulk-hint a:hover { text-decoration: underline; }
+
+/* ---------------------------------------------------------------- Table */
+
+.fmo-bulk-table-wrap {
+	overflow-x: auto;
+	background: #fff;
+}
+
+/* The table is deliberately not a .wp-list-table: below 782px WordPress turns
+   those into a stacked card layout that only works with its own column-*
+   classes and data-colname attributes. Horizontal scroll reads far better for
+   a ten-column editing grid, so the table carries only our own styling. */
+
+table.fmo-bulk-table {
+	width: 100%;
+	min-width: 980px;
+	table-layout: auto;
+	border: 0;
+	box-shadow: none;
+	border-collapse: separate;
+	border-spacing: 0;
+}
+
+table.fmo-bulk-table thead th {
+	padding: 11px 14px;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--fmo-be-muted);
+	background: #fff;
+	border-bottom: 1px solid var(--fmo-be-line);
+	text-align: left;
+	white-space: nowrap;
+}
+
+table.fmo-bulk-table tbody td,
+table.fmo-bulk-table tbody th {
+	padding: 12px 14px;
+	font-size: 13px;
+	color: var(--fmo-be-ink);
+	border-bottom: 1px solid var(--fmo-be-line-soft);
+	vertical-align: middle;
+}
+
+table.fmo-bulk-table tbody tr:last-child td,
+table.fmo-bulk-table tbody tr:last-child th {
+	border-bottom: 0;
+}
+
+table.fmo-bulk-table tbody tr:hover > td,
+table.fmo-bulk-table tbody tr:hover > th {
+	background: #f9fafb;
+}
+
+table.fmo-bulk-table .check-column {
+	width: 40px;
+	padding-left: 18px;
+	text-align: left;
+}
+
+.fmo-bulk-col-img { width: 60px; }
+.fmo-bulk-col-id { width: 76px; }
+.fmo-bulk-col-num { width: 118px; }
+.fmo-bulk-col-stock { width: 118px; }
+
+.fmo-bulk-table td.fmo-bulk-col-id,
+.fmo-bulk-table td.fmo-bulk-col-num {
+	font-variant-numeric: tabular-nums;
+}
+
+.fmo-bulk-table td.fmo-bulk-col-id {
+	color: var(--fmo-be-muted);
+}
+
+.fmo-bulk-table a {
+	color: var(--fmo-be-ink);
+	text-decoration: none;
+	font-weight: 600;
+}
+
+.fmo-bulk-table a:hover {
+	color: var(--fmo-be-accent);
+	text-decoration: underline;
+}
+
+.fmo-bulk-thumb {
+	width: 40px;
+	height: 40px;
+	object-fit: cover;
+	border-radius: 8px;
+	border: 1px solid var(--fmo-be-line);
+	display: block;
+}
+
+.fmo-bulk-thumb--empty {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: var(--fmo-be-surface);
+	color: #cdd2d9;
+	font-size: 12px;
+}
+
+.fmo-bulk-empty,
+.fmo-bulk-loading {
+	padding: 48px 16px !important;
+	text-align: center;
+	color: var(--fmo-be-muted);
+}
+
+.fmo-bulk-error { color: #d63638; }
+
+/* Inline-edit affordance */
+
+.flexmior-bulk-editable {
+	cursor: pointer;
+	border-radius: 6px;
+}
+
+.flexmior-bulk-editable:hover {
+	background: var(--fmo-be-accent-soft) !important;
+	box-shadow: inset 0 0 0 1px rgba(34, 113, 177, 0.4);
+}
+
+.flexmior-bulk-editing {
+	padding: 5px 7px !important;
+	background: #fff !important;
+	box-shadow: inset 0 0 0 2px var(--fmo-be-accent);
+}
+
+.flexmior-bulk-editing input,
+.flexmior-bulk-editing select {
+	width: 100%;
+	min-width: 60px;
+	height: 28px;
+	min-height: 28px;
+	padding: 0 6px;
+	margin: 0;
+	font-size: 13px;
+	border-radius: 5px;
+}
+
+.flexmior-bulk-editing select[multiple] {
+	height: auto;
+	min-height: 90px;
+	padding: 4px 6px;
+}
+
+.flexmior-bulk-var-readonly { color: var(--fmo-be-muted); }
+
+.fmo-bulk-saving {
+	color: var(--fmo-be-muted);
+	font-size: 12px;
+}
+
+/* Badges */
+
+.flexmior-var-badge,
+.flexmior-backup-badge {
+	display: inline-block;
+	margin-left: 6px;
+	padding: 2px 8px;
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	line-height: 1.6;
+	border-radius: 999px;
+	vertical-align: middle;
+	white-space: nowrap;
+}
+
+.flexmior-var-badge { background: #f1f3f6; color: #475467; }
+.flexmior-backup-badge { background: #e3f2fd; color: #1565c0; }
+
+/* ----------------------------------------------------------- Pagination */
+
+.fmo-bulk-pagination {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 10px;
+	padding: 14px 20px;
+	font-size: 13px;
+	color: var(--fmo-be-muted);
+	background: var(--fmo-be-surface);
+	border-top: 1px solid var(--fmo-be-line);
+}
+
+.fmo-bulk-pagination .button {
+	height: 32px;
+	display: inline-flex;
+	align-items: center;
+	padding: 0 12px;
+	border-radius: 8px;
+}
+
+/* --------------------------------------------------------------- Mobile */
+
+@media screen and (max-width: 782px) {
+	.fmo-bulk-toolbar,
+	.fmo-bulk-actions,
+	.fmo-bulk-hint,
+	.fmo-bulk-pagination {
+		padding-left: 14px;
+		padding-right: 14px;
+	}
+
+	.fmo-bulk-field,
+	.fmo-bulk-field--search {
+		flex: 1 1 100%;
+		max-width: none;
+	}
+
+	.fmo-bulk-field select,
+	.fmo-bulk-field input {
+		width: 100% !important;
+	}
+
+	.fmo-bulk-toolbar-actions {
+		margin-left: 0;
+		width: 100%;
+	}
+
+	.fmo-bulk-toolbar-actions .button { flex: 1; justify-content: center; }
+
+	.fmo-bulk-actions-left { width: 100%; }
+
+	.fmo-bulk-actions select,
+	.fmo-bulk-actions input[type="text"] { flex: 1 1 100%; width: 100%; }
+
+	.fmo-bulk-columns { width: 100%; }
+	.fmo-bulk-columns .button { width: 100%; justify-content: center; }
+	.fmo-bulk-columns-menu { right: auto; left: 0; width: 100%; }
+}
