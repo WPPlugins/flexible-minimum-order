@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Plugin Name: ShopBoost – WooCommerce Toolkit
  * Plugin URI: https://wpsupporting.com/plugins/flexible-minimum-order/
  * Description: Powerful WooCommerce toolkit with minimum order amounts, category-based rules, auto-add products, and direct checkout links. Increase your average order value with modern admin interface and full HPOS compatibility.
- * Version: 1.9.1
+ * Version: 1.9.2
  * Author: wpsupporting
  * Author URI: https://wpsupporting.com
  * Text Domain: flexible-minimum-order
@@ -60,7 +60,7 @@ define( 'FLEXIBLE_MINIMUM_ORDER_LOADED', true );
 
 // Дефинираме константи.
 // Важно: тази версия се използва за cache-busting на CSS/JS (admin.js/admin.css)
-define( 'FLEXMIOR_VERSION', '1.9.1' );
+define( 'FLEXMIOR_VERSION', '1.9.2' );
 define( 'FLEXMIOR_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FLEXMIOR_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
@@ -81,7 +81,14 @@ class FLEXMIOR_Plugin {
 	private $integration_manager;
 
 	/**
-	 * The Minimum Order module, for the delegator methods the theme integrations use.
+	 * Feature modules instantiated for this request, keyed by feature id.
+	 *
+	 * @var array
+	 */
+	private $features = array();
+
+	/**
+	 * The Minimum Order module, kept reachable for the theme integrations.
 	 *
 	 * @var Flexmior_Feature_Minimum_Order|null
 	 */
@@ -158,7 +165,6 @@ class FLEXMIOR_Plugin {
 		// Base classes needed in every context.
 		require_once FLEXMIOR_PLUGIN_DIR . 'includes/abstract-class-flexmior-ajax-handler.php';
 		require_once FLEXMIOR_PLUGIN_DIR . 'includes/features/abstract-class-flexmior-feature.php';
-		require_once FLEXMIOR_PLUGIN_DIR . 'integrations/class-integration-manager.php';
 
 		// The admin settings screen and the feature AJAX handlers only ever run in
 		// the admin (plugin pages + admin-ajax). Their wp_ajax_* hooks never fire on
@@ -189,6 +195,15 @@ class FLEXMIOR_Plugin {
 	}
 
 	private function init_integrations() {
+		// Every theme integration exists to place the Minimum Order warning — they call
+		// nothing else on the plugin. With that feature off they would load three more
+		// files per request and hook a dozen actions that can never render anything.
+		if ( ! get_option( 'flexmior_feature_minimum_order_enabled', 0 ) ) {
+			return;
+		}
+
+		require_once FLEXMIOR_PLUGIN_DIR . 'integrations/class-integration-manager.php';
+
 		$this->integration_manager = new Flexmior_Integration_Manager( $this );
 	}
 
@@ -206,6 +221,10 @@ class FLEXMIOR_Plugin {
 		add_action( 'admin_enqueue_scripts', array( $this, 'admin_scripts' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'frontend_scripts' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), array( $this, 'add_settings_link' ) );
+
+		// Feature shortcodes resolve for every request; the module behind one is
+		// loaded only if that shortcode is actually used.
+		$this->register_shortcodes();
 
 		// Minimum Order Amount is now the Flexmior_Feature_Minimum_Order module
 		// (its shortcode and checkout hooks register in register_features() below).
@@ -235,24 +254,24 @@ class FLEXMIOR_Plugin {
 	 */
 	private function feature_map() {
 		return array(
-			'minimum_order'             => array( 'class-feature-minimum-order.php', 'Flexmior_Feature_Minimum_Order', true ),
+			'minimum_order'             => array( 'class-feature-minimum-order.php', 'Flexmior_Feature_Minimum_Order', false ),
 			'product_links'             => array( 'class-feature-product-links.php', 'Flexmior_Feature_Product_Links', false ),
 			'bgn_eur'                   => array( 'class-feature-bgn-eur.php', 'Flexmior_Feature_Bgn_Eur', false ),
 			'conditional_free_shipping' => array( 'class-feature-conditional-free-shipping.php', 'Flexmior_Feature_Conditional_Free_Shipping', false ),
 			'redirect'                  => array( 'class-feature-redirect.php', 'Flexmior_Feature_Redirect', false ),
 			'checkout_field_editor'     => array( 'class-feature-checkout-fields.php', 'Flexmior_Feature_Checkout_Fields', false ),
 			'price_variation'           => array( 'class-feature-price-variation.php', 'Flexmior_Feature_Price_Variation', false ),
-			'size_chart'                => array( 'class-feature-size-chart.php', 'Flexmior_Feature_Size_Chart', true ),
+			'size_chart'                => array( 'class-feature-size-chart.php', 'Flexmior_Feature_Size_Chart', false ),
 			'auto_add_product'          => array( 'class-feature-auto-add-product.php', 'Flexmior_Feature_Auto_Add_Product', false ),
 			'bogo'                      => array( 'class-feature-bogo.php', 'Flexmior_Feature_Bogo', false ),
-			'price_tracking'            => array( 'class-feature-price-tracking.php', 'Flexmior_Feature_Price_Tracking', true ),
-			'advent_calendar'           => array( 'class-feature-advent-calendar.php', 'Flexmior_Feature_Advent_Calendar', true ),
-			'email_capture'             => array( 'class-feature-email-capture.php', 'Flexmior_Feature_Email_Capture', true ),
+			'price_tracking'            => array( 'class-feature-price-tracking.php', 'Flexmior_Feature_Price_Tracking', false ),
+			'advent_calendar'           => array( 'class-feature-advent-calendar.php', 'Flexmior_Feature_Advent_Calendar', false ),
+			'email_capture'             => array( 'class-feature-email-capture.php', 'Flexmior_Feature_Email_Capture', false ),
 			'perf_monitor'              => array( 'class-feature-perf-monitor.php', 'Flexmior_Feature_Perf_Monitor', false ),
-			'withdrawal'                => array( 'class-feature-withdrawal.php', 'Flexmior_Feature_Withdrawal', true ),
+			'withdrawal'                => array( 'class-feature-withdrawal.php', 'Flexmior_Feature_Withdrawal', false ),
 			'product_photo'             => array( 'class-feature-product-photo.php', 'Flexmior_Feature_Product_Photo', false ),
 			'url_transliteration'       => array( 'class-feature-url-transliteration.php', 'Flexmior_Feature_Url_Transliteration', false ),
-			'quick_order'               => array( 'class-feature-quick-order.php', 'Flexmior_Feature_Quick_Order', true ),
+			'quick_order'               => array( 'class-feature-quick-order.php', 'Flexmior_Feature_Quick_Order', false ),
 		);
 	}
 
@@ -310,6 +329,95 @@ class FLEXMIOR_Plugin {
 	 *
 	 * @return void
 	 */
+	/**
+	 * Shortcode tag => [ feature id, method on the feature class ].
+	 *
+	 * These are registered for every request, whether or not the feature is on, so a
+	 * page containing one never prints the raw tag. The feature class itself is only
+	 * loaded when the shortcode actually runs — before this, seven modules (~4,600
+	 * lines) were parsed on every front-end request purely to keep these registered.
+	 *
+	 * @return array
+	 */
+	private function shortcode_map() {
+		return array(
+			'flexmior_minimum_order_notice' => array( 'minimum_order', 'shortcode_minimum_order_notice' ),
+			'flexmior_size_chart'           => array( 'size_chart', 'size_chart_shortcode' ),
+			'flexmior_price_history'        => array( 'price_tracking', 'shortcode' ),
+			'flexmior_advent_calendar'      => array( 'advent_calendar', 'shortcode' ),
+			'flexmior_subscribe'            => array( 'email_capture', 'shortcode' ),
+			'flexmior_withdrawal'           => array( 'withdrawal', 'shortcode' ),
+			'flexmior_quick_order'          => array( 'quick_order', 'shortcode' ),
+		);
+	}
+
+	/**
+	 * Register every feature shortcode behind a loader.
+	 *
+	 * @return void
+	 */
+	private function register_shortcodes() {
+		foreach ( $this->shortcode_map() as $tag => $target ) {
+			add_shortcode(
+				$tag,
+				function ( $atts = array(), $content = null ) use ( $target ) {
+					return $this->render_feature_shortcode( $target[0], $target[1], $atts, $content );
+				}
+			);
+		}
+	}
+
+	/**
+	 * Run a feature's shortcode, loading the feature only now.
+	 *
+	 * @param string $id      Feature id.
+	 * @param string $method  Method on the feature class.
+	 * @param array  $atts    Shortcode attributes.
+	 * @param string $content Enclosed content.
+	 * @return string
+	 */
+	private function render_feature_shortcode( $id, $method, $atts, $content ) {
+		if ( ! get_option( 'flexmior_feature_' . $id . '_enabled', 0 ) ) {
+			return '';
+		}
+
+		$feature = $this->feature_instance( $id );
+		if ( ! $feature || ! method_exists( $feature, $method ) ) {
+			return '';
+		}
+
+		return (string) $feature->$method( $atts, $content );
+	}
+
+	/**
+	 * The live instance of a feature module, created on demand if the registry has
+	 * not already built it for this request.
+	 *
+	 * @param string $id Feature id.
+	 * @return Flexmior_Feature|null
+	 */
+	public function feature_instance( $id ) {
+		if ( isset( $this->features[ $id ] ) ) {
+			return $this->features[ $id ];
+		}
+
+		$class = $this->load_feature_class( $id );
+		if ( '' === $class || ! class_exists( $class ) ) {
+			return null;
+		}
+
+		$this->load_feature_deps( $id );
+		$this->features[ $id ] = new $class( $this );
+
+		return $this->features[ $id ];
+	}
+
+	/**
+	 * Instantiate the feature modules that need to run this request. A disabled
+	 * feature with no always-on part is not loaded at all.
+	 *
+	 * @return void
+	 */
 	private function register_features() {
 		foreach ( $this->feature_map() as $id => $meta ) {
 			$enabled = (bool) get_option( 'flexmior_feature_' . $id . '_enabled', 0 );
@@ -320,7 +428,8 @@ class FLEXMIOR_Plugin {
 			if ( '' === $class || ! class_exists( $class ) ) {
 				continue;
 			}
-			$feature = new $class( $this );
+			$feature                = new $class( $this );
+			$this->features[ $id ] = $feature;
 			if ( 'minimum_order' === $id ) {
 				// Kept reachable for the theme integrations, which call its public
 				// data methods through the plugin (see the delegators below).
@@ -328,7 +437,6 @@ class FLEXMIOR_Plugin {
 			} elseif ( 'product_links' === $id ) {
 				$this->pl = $feature;
 			}
-			// Always-on parts (e.g. shortcodes) register regardless of the toggle.
 			$feature->register_always();
 			if ( $enabled ) {
 				$this->load_feature_deps( $id );

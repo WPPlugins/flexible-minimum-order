@@ -30,18 +30,6 @@ class Flexmior_Feature_Quick_Order extends Flexmior_Feature {
 		return 'quick_order';
 	}
 
-	/**
-	 * The shortcode stays registered whether or not the feature is on, so a page
-	 * containing it does not print the raw tag once the feature is switched off.
-	 *
-	 * Only this small class is loaded for that; the implementation is pulled in on
-	 * demand, either here when the shortcode actually runs or in register_hooks().
-	 *
-	 * @return void
-	 */
-	public function register_always() {
-		add_shortcode( 'flexmior_quick_order', array( $this, 'shortcode' ) );
-	}
 
 	/**
 	 * Register the form, its assets and the submit endpoint.

@@ -48,14 +48,6 @@ class Flexmior_Feature_Email_Capture extends Flexmior_Feature {
 		return 'email_capture';
 	}
 
-	/**
-	 * The signup shortcode stays registered regardless of the toggle.
-	 *
-	 * @return void
-	 */
-	public function register_always() {
-		add_shortcode( 'flexmior_subscribe', array( $this, 'shortcode' ) );
-	}
 
 	/**
 	 * Register the endpoint and the sync worker.

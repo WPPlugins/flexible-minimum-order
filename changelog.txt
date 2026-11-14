@@ -1,5 +1,12 @@
 == Changelog ==
 
+= 1.9.2 =
+A performance release. Nothing looks different; the plugin just stops doing work it does not need to.
+
+* **A store with the features switched off now loads almost nothing.** Seven features were keeping their code in memory on every single page view purely so their shortcodes stayed registered — roughly 4,600 lines parsed on every request, whether or not you used any of them. The shortcodes are still always registered (a page containing one never prints the raw tag), but the feature behind one is only loaded if it is actually switched on. Measured on a front-end request with every feature off: 13 plugin files loaded before, 3 now.
+* **The theme integrations no longer load unless Minimum Order is on.** They exist only to place that feature's warning, so with it off they were three more files and a dozen hooks that could never render anything.
+* Turning a feature off is now genuinely free: with it disabled, none of its code is read at all.
+
 = 1.9.1 =
 A tidy-up release with no change to how anything behaves.
 

@@ -50,15 +50,6 @@ class Flexmior_Feature_Advent_Calendar extends Flexmior_Feature {
 		return 'advent_calendar';
 	}
 
-	/**
-	 * The shortcode stays registered even when the feature is off, so a page
-	 * containing it degrades to nothing instead of printing raw shortcode text.
-	 *
-	 * @return void
-	 */
-	public function register_always() {
-		add_shortcode( 'flexmior_advent_calendar', array( $this, 'shortcode' ) );
-	}
 
 	/**
 	 * Register the door-opening endpoint.

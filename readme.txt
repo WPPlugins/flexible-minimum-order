@@ -5,7 +5,7 @@ Tags: woocommerce, minimum order, bulk edit, redirect, woocommerce checkout
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.9.1
+Stable tag: 1.9.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -140,6 +140,13 @@ Visit [wpsupporting.com/support](https://wpsupporting.com/support) to open a sup
 
 == Changelog ==
 
+= 1.9.2 =
+A performance release. Nothing looks different; the plugin just stops doing work it does not need to.
+
+* **A store with the features switched off now loads almost nothing.** Seven features were keeping their code in memory on every single page view purely so their shortcodes stayed registered — roughly 4,600 lines parsed on every request, whether or not you used any of them. The shortcodes are still always registered (a page containing one never prints the raw tag), but the feature behind one is only loaded if it is actually switched on. Measured on a front-end request with every feature off: 13 plugin files loaded before, 3 now.
+* **The theme integrations no longer load unless Minimum Order is on.** They exist only to place that feature's warning, so with it off they were three more files and a dozen hooks that could never render anything.
+* Turning a feature off is now genuinely free: with it disabled, none of its code is read at all.
+
 = 1.9.1 =
 A tidy-up release with no change to how anything behaves.
 
@@ -171,6 +178,9 @@ A full audit of every module: a much lighter download, real performance work, an
 For the full list, see changelog.txt.
 
 == Upgrade Notice ==
+
+= 1.9.2 =
+Performance: features that are switched off no longer load any of their code on front-end requests, and the theme integrations load only when Minimum Order is on. Nothing changes visually.
 
 = 1.9.1 =
 Internal tidy-up: variation-table styles are now cacheable files, Quick Order loads only when enabled, and the minimum-order error no longer shows twice at checkout. Nothing else changes.

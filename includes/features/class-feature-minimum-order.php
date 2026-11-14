@@ -70,14 +70,6 @@ class Flexmior_Feature_Minimum_Order extends Flexmior_Feature {
 		return 'minimum_order';
 	}
 
-	/**
-	 * The notice shortcode stays registered regardless of the toggle.
-	 *
-	 * @return void
-	 */
-	public function register_always() {
-		add_shortcode( 'flexmior_minimum_order_notice', array( $this, 'shortcode_minimum_order_notice' ) );
-	}
 
 	/**
 	 * Front-end hooks, added only when the inner "Enable" option is on too.

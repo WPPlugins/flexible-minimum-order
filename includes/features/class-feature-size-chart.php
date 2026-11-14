@@ -43,7 +43,6 @@ class Flexmior_Feature_Size_Chart extends Flexmior_Feature {
 	 * @return void
 	 */
 	public function register_always() {
-		add_shortcode( 'flexmior_size_chart', array( $this, 'size_chart_shortcode' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'register_assets' ) );
 	}
 

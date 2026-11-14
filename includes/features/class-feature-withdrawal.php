@@ -47,15 +47,6 @@ class Flexmior_Feature_Withdrawal extends Flexmior_Feature {
 		return 'withdrawal';
 	}
 
-	/**
-	 * The shortcode stays registered even when the feature is off, so a page
-	 * containing it degrades to nothing instead of printing raw shortcode text.
-	 *
-	 * @return void
-	 */
-	public function register_always() {
-		add_shortcode( 'flexmior_withdrawal', array( $this, 'shortcode' ) );
-	}
 
 	/**
 	 * Register the endpoints and the places the customer can start from.

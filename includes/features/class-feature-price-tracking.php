@@ -54,15 +54,6 @@ class Flexmior_Feature_Price_Tracking extends Flexmior_Feature {
 		return 'price_tracking';
 	}
 
-	/**
-	 * The [flexmior_price_history] shortcode is always registered so existing
-	 * content keeps working when the feature is toggled off.
-	 *
-	 * @return void
-	 */
-	public function register_always() {
-		add_shortcode( 'flexmior_price_history', array( $this, 'shortcode' ) );
-	}
 
 	/**
 	 * Register recording, display, cron and AJAX hooks.
