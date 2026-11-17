@@ -229,6 +229,8 @@
 
 .fmo-bulk-columns-menu {
 	position: absolute;
+	max-height: 70vh;
+	overflow-y: auto;
 	top: calc(100% + 6px);
 	right: 0;
 	z-index: 20;
@@ -319,7 +321,9 @@
 
 table.fmo-bulk-table {
 	width: 100%;
-	min-width: 980px;
+	/* Ten data columns plus weight and the three dimensions; narrower than this
+	   the cells start wrapping, so the wrapper scrolls sideways instead. */
+	min-width: 1240px;
 	table-layout: auto;
 	border: 0;
 	box-shadow: none;
@@ -367,7 +371,7 @@ table.fmo-bulk-table .check-column {
 
 .fmo-bulk-col-img { width: 60px; }
 .fmo-bulk-col-id { width: 76px; }
-.fmo-bulk-col-num { width: 118px; }
+.fmo-bulk-col-num { width: 104px; }
 .fmo-bulk-col-stock { width: 118px; }
 
 .fmo-bulk-table td.fmo-bulk-col-id,

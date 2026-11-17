@@ -101,6 +101,9 @@ if ( ! class_exists( 'WooCommerce' ) ) {
 							<option value="decrease_price"><?php esc_html_e( 'Decrease regular price by %', 'flexible-minimum-order' ); ?></option>
 							<option value="set_stock"><?php esc_html_e( 'Set stock', 'flexible-minimum-order' ); ?></option>
 							<option value="set_weight"><?php esc_html_e( 'Set weight', 'flexible-minimum-order' ); ?></option>
+							<option value="set_length"><?php esc_html_e( 'Set length', 'flexible-minimum-order' ); ?></option>
+							<option value="set_width"><?php esc_html_e( 'Set width', 'flexible-minimum-order' ); ?></option>
+							<option value="set_height"><?php esc_html_e( 'Set height', 'flexible-minimum-order' ); ?></option>
 						</select>
 						<input type="text" id="flexmior-bulk-action-value" placeholder="<?php esc_attr_e( 'Value', 'flexible-minimum-order' ); ?>" aria-label="<?php esc_attr_e( 'Value', 'flexible-minimum-order' ); ?>" style="display: none;">
 						<button type="button" id="flexmior-bulk-apply-action" class="button button-primary" disabled><?php esc_html_e( 'Apply to selected', 'flexible-minimum-order' ); ?></button>
@@ -124,6 +127,9 @@ if ( ! class_exists( 'WooCommerce' ) ) {
 								'sale_price' => __( 'Sale price', 'flexible-minimum-order' ),
 								'stock'      => __( 'Stock', 'flexible-minimum-order' ),
 								'weight'     => __( 'Weight', 'flexible-minimum-order' ),
+								'length'     => __( 'Length', 'flexible-minimum-order' ),
+								'width'      => __( 'Width', 'flexible-minimum-order' ),
+								'height'     => __( 'Height', 'flexible-minimum-order' ),
 								'categories' => __( 'Category', 'flexible-minimum-order' ),
 							);
 							foreach ( $fmo_bulk_columns as $fmo_col_key => $fmo_col_label ) :
@@ -161,11 +167,14 @@ if ( ! class_exists( 'WooCommerce' ) ) {
 								<th data-col="sale_price" class="fmo-bulk-col-num"><?php esc_html_e( 'Sale price', 'flexible-minimum-order' ); ?></th>
 								<th data-col="stock" class="fmo-bulk-col-stock"><?php esc_html_e( 'Stock', 'flexible-minimum-order' ); ?></th>
 								<th data-col="weight" class="fmo-bulk-col-num"><?php esc_html_e( 'Weight', 'flexible-minimum-order' ); ?></th>
+								<th data-col="length" class="fmo-bulk-col-num"><?php esc_html_e( 'Length', 'flexible-minimum-order' ); ?></th>
+								<th data-col="width" class="fmo-bulk-col-num"><?php esc_html_e( 'Width', 'flexible-minimum-order' ); ?></th>
+								<th data-col="height" class="fmo-bulk-col-num"><?php esc_html_e( 'Height', 'flexible-minimum-order' ); ?></th>
 								<th data-col="categories"><?php esc_html_e( 'Category', 'flexible-minimum-order' ); ?></th>
 							</tr>
 						</thead>
 						<tbody id="flexmior-bulk-products-tbody">
-							<tr><td colspan="11" class="fmo-bulk-loading"><?php esc_html_e( 'Loading...', 'flexible-minimum-order' ); ?></td></tr>
+							<tr><td colspan="14" class="fmo-bulk-loading"><?php esc_html_e( 'Loading...', 'flexible-minimum-order' ); ?></td></tr>
 						</tbody>
 					</table>
 				</div>
@@ -194,7 +203,7 @@ if ( ! class_exists( 'WooCommerce' ) ) {
 			var category = $('#flexmior-bulk-category').val();
 			var promotionFilter = $('#flexmior-bulk-promotion-filter').val();
 			perPage = parseInt($('#flexmior-bulk-per-page').val(), 10) || 20;
-			$('#flexmior-bulk-products-tbody').html('<tr><td colspan="11" class="fmo-bulk-loading"><?php echo esc_js( __( 'Loading...', 'flexible-minimum-order' ) ); ?></td></tr>');
+			$('#flexmior-bulk-products-tbody').html('<tr><td colspan="14" class="fmo-bulk-loading"><?php echo esc_js( __( 'Loading...', 'flexible-minimum-order' ) ); ?></td></tr>');
 
 			$.post(ajaxurl, {
 				action: 'flexmior_bulk_edit_get_products',
@@ -206,7 +215,7 @@ if ( ! class_exists( 'WooCommerce' ) ) {
 				promotion_filter: promotionFilter
 			}, function(res) {
 				if (!res.success) {
-					$('#flexmior-bulk-products-tbody').html('<tr><td colspan="11" class="fmo-bulk-empty fmo-bulk-error">' + (res.data && res.data.message ? res.data.message : '<?php echo esc_js( __( 'Error loading products.', 'flexible-minimum-order' ) ); ?>') + '</td></tr>');
+					$('#flexmior-bulk-products-tbody').html('<tr><td colspan="14" class="fmo-bulk-empty fmo-bulk-error">' + (res.data && res.data.message ? res.data.message : '<?php echo esc_js( __( 'Error loading products.', 'flexible-minimum-order' ) ); ?>') + '</td></tr>');
 					return;
 				}
 				var d = res.data;
@@ -220,8 +229,7 @@ if ( ! class_exists( 'WooCommerce' ) ) {
 						var stockRaw  = p.manage_stock && p.stock_quantity !== null && p.stock_quantity !== '' ? p.stock_quantity : '';
 						var priceRaw  = p.price_raw !== undefined && p.price_raw !== '' ? p.price_raw : '';
 						var catIds    = (p.category_ids || []).join(',');
-						var weightRaw = (p.weight_raw !== undefined && p.weight_raw !== '') ? p.weight_raw : '';
-						var weightDisplay = p.weight ? p.weight : '—';
+						var shipCols  = ['weight', 'length', 'width', 'height'];
 						var imgHtml   = (p.image_url) ? '<img class="fmo-bulk-thumb" src="' + p.image_url + '" alt="">' : '<span class="fmo-bulk-thumb fmo-bulk-thumb--empty">—</span>';
 
 						var varBadge    = isVar ? ' <span class="flexmior-var-badge">' + flexmiorBulkVarLabel + ' (' + (p.variation_count || 0) + ')</span>' : '';
@@ -256,14 +264,19 @@ if ( ! class_exists( 'WooCommerce' ) ) {
 							html += '<td data-col="sale_price" class="flexmior-bulk-editable fmo-bulk-col-num" data-field="sale_price" data-value="' + saleRaw + '" data-id="' + p.id + '">' + salePrice + '</td>';
 							html += '<td data-col="stock" class="flexmior-bulk-editable fmo-bulk-col-stock" data-field="stock" data-value="' + stockRaw + '" data-id="' + p.id + '">' + stock + '</td>';
 						}
-						/* Weight is a parent-level field even on variable products:
-						 * variations that set their own keep it, the rest inherit it. */
-						html += '<td data-col="weight" class="flexmior-bulk-editable fmo-bulk-col-num" data-field="weight" data-value="' + weightRaw + '" data-id="' + p.id + '">' + weightDisplay + '</td>';
+						/* Weight and dimensions are parent-level fields even on variable
+						 * products: variations that set their own keep them, the rest
+						 * inherit these values. */
+						shipCols.forEach(function(field) {
+							var raw  = (p[field + '_raw'] !== undefined && p[field + '_raw'] !== '') ? p[field + '_raw'] : '';
+							var disp = p[field] ? p[field] : '—';
+							html += '<td data-col="' + field + '" class="flexmior-bulk-editable fmo-bulk-col-num" data-field="' + field + '" data-value="' + raw + '" data-id="' + p.id + '">' + disp + '</td>';
+						});
 						html += '<td data-col="categories" class="flexmior-bulk-editable" data-field="categories" data-value="' + catIds + '" data-id="' + p.id + '">' + (p.categories || '—') + '</td>';
 						html += '</tr>';
 					});
 				} else {
-					html = '<tr><td colspan="11" class="fmo-bulk-empty"><?php echo esc_js( __( 'No products found.', 'flexible-minimum-order' ) ); ?></td></tr>';
+					html = '<tr><td colspan="14" class="fmo-bulk-empty"><?php echo esc_js( __( 'No products found.', 'flexible-minimum-order' ) ); ?></td></tr>';
 				}
 				$('#flexmior-bulk-products-tbody').html(html);
 				
@@ -282,7 +295,7 @@ if ( ! class_exists( 'WooCommerce' ) ) {
 				applyColumnVisibility();
 				updateApplyButton();
 			}).fail(function() {
-				$('#flexmior-bulk-products-tbody').html('<tr><td colspan="11" class="fmo-bulk-empty fmo-bulk-error"><?php echo esc_js( __( 'Error loading products.', 'flexible-minimum-order' ) ); ?></td></tr>');
+				$('#flexmior-bulk-products-tbody').html('<tr><td colspan="14" class="fmo-bulk-empty fmo-bulk-error"><?php echo esc_js( __( 'Error loading products.', 'flexible-minimum-order' ) ); ?></td></tr>');
 			});
 		}
 		
@@ -400,7 +413,7 @@ if ( ! class_exists( 'WooCommerce' ) ) {
 				$(this).prop('checked', hidden.indexOf($(this).val()) < 0);
 			});
 			/* The placeholder rows span every column, hidden ones included. */
-			$('#flexmior-bulk-products-tbody td[colspan]').attr('colspan', 11);
+			$('#flexmior-bulk-products-tbody td[colspan]').attr('colspan', 14);
 		}
 
 		$('.flexmior-bulk-col-toggle').on('change', function() {
@@ -461,7 +474,7 @@ if ( ! class_exists( 'WooCommerce' ) ) {
 		
 		$('#flexmior-bulk-action-type').on('change', function() {
 			var v = $(this).val();
-			var show = ['set_price','increase_price','decrease_price','set_stock','set_weight'].indexOf(v) >= 0;
+			var show = ['set_price','increase_price','decrease_price','set_stock','set_weight','set_length','set_width','set_height'].indexOf(v) >= 0;
 			$('#flexmior-bulk-action-value').toggle(show);
 			updateApplyButton();
 		});
@@ -493,7 +506,7 @@ if ( ! class_exists( 'WooCommerce' ) ) {
 			var actionType = $('#flexmior-bulk-action-type').val();
 			var value = $('#flexmior-bulk-action-value').val();
 			if (!ids.length || !actionType) return;
-			if (['set_price','increase_price','decrease_price','set_stock','set_weight'].indexOf(actionType) >= 0 && !value) {
+			if (['set_price','increase_price','decrease_price','set_stock','set_weight','set_length','set_width','set_height'].indexOf(actionType) >= 0 && !value) {
 				alert('<?php echo esc_js( __( 'Please enter a value.', 'flexible-minimum-order' ) ); ?>');
 				return;
 			}

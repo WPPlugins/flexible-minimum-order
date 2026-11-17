@@ -1,5 +1,11 @@
 == Changelog ==
 
+= 1.9.4 =
+Bulk Edit Products now covers the shipping fields, not just the weight.
+
+* **Length, width and height are editable** — three new columns next to Weight, each showing the value with your store's dimension unit and editable with a click, plus "Set length", "Set width" and "Set height" bulk actions. On a variable product a bulk action writes every variation, the same way the weight one does.
+* The three columns can be hidden like any other from the Columns button if you do not ship by dimensions.
+
 = 1.9.3 =
 Bulk Edit Products got a working-over: product weight is now editable, you choose which columns you see, and the screen itself was redesigned.
 

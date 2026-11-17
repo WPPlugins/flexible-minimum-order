@@ -5,7 +5,7 @@ Tags: woocommerce, minimum order, bulk edit, redirect, woocommerce checkout
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.9.3
+Stable tag: 1.9.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -140,6 +140,12 @@ Visit [wpsupporting.com/support](https://wpsupporting.com/support) to open a sup
 
 == Changelog ==
 
+= 1.9.4 =
+Bulk Edit Products now covers the shipping fields, not just the weight.
+
+* **Length, width and height are editable** — three new columns next to Weight, each showing the value with your store's dimension unit and editable with a click, plus "Set length", "Set width" and "Set height" bulk actions. On a variable product a bulk action writes every variation, the same way the weight one does.
+* The three columns can be hidden like any other from the Columns button if you do not ship by dimensions.
+
 = 1.9.3 =
 Bulk Edit Products got a working-over: product weight is now editable, you choose which columns you see, and the screen itself was redesigned.
 
@@ -187,6 +193,9 @@ A full audit of every module: a much lighter download, real performance work, an
 For the full list, see changelog.txt.
 
 == Upgrade Notice ==
+
+= 1.9.4 =
+Bulk Edit Products: length, width and height are now editable per product and as bulk actions, alongside the weight. Nothing else changes.
 
 = 1.9.3 =
 Bulk Edit Products: product weight is now editable (per product and as a bulk action), you can pick which columns to show, and the screen was redesigned. Nothing else changes.

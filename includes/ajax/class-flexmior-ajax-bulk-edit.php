@@ -363,6 +363,12 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 					'stock_status'    => $product->get_stock_status(),
 					'weight'          => $this->format_weight( $product->get_weight() ),
 					'weight_raw'      => ( '' !== $product->get_weight() && null !== $product->get_weight() ) ? $product->get_weight() : '',
+					'length'          => $this->format_dimension( $product->get_length() ),
+					'length_raw'      => ( '' !== $product->get_length() && null !== $product->get_length() ) ? $product->get_length() : '',
+					'width'           => $this->format_dimension( $product->get_width() ),
+					'width_raw'       => ( '' !== $product->get_width() && null !== $product->get_width() ) ? $product->get_width() : '',
+					'height'          => $this->format_dimension( $product->get_height() ),
+					'height_raw'      => ( '' !== $product->get_height() && null !== $product->get_height() ) ? $product->get_height() : '',
 					'categories'      => implode( ', ', $cat_names ),
 					'category_ids'    => $cat_ids,
 					'edit_link'       => get_edit_post_link( $product_id, 'raw' ),
@@ -392,6 +398,20 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 		}
 		$unit = function_exists( 'get_option' ) ? (string) get_option( 'woocommerce_weight_unit', '' ) : '';
 		return '' !== $unit ? $weight . ' ' . $unit : (string) $weight;
+	}
+
+	/**
+	 * A length, width or height with the store's dimension unit appended.
+	 *
+	 * @param string $dimension Raw dimension as WooCommerce stores it.
+	 * @return string
+	 */
+	protected function format_dimension( $dimension ) {
+		if ( '' === $dimension || null === $dimension ) {
+			return '';
+		}
+		$unit = function_exists( 'get_option' ) ? (string) get_option( 'woocommerce_dimension_unit', '' ) : '';
+		return '' !== $unit ? $dimension . ' ' . $unit : (string) $dimension;
 	}
 
 	/**
@@ -593,18 +613,24 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 					}
 					break;
 				case 'set_weight':
-					$weight_val = '' === trim( (string) $value ) ? '' : wc_format_decimal( $value );
+				case 'set_length':
+				case 'set_width':
+				case 'set_height':
+					// Shipping fields all behave the same way: blank clears them, and on
+					// a variable product every variation is written, not just the parent.
+					$shipping_setter = 'set_' . substr( $action_type, 4 );
+					$shipping_val    = '' === trim( (string) $value ) ? '' : wc_format_decimal( $value );
 					if ( $is_var ) {
 						foreach ( $product->get_children() as $vid ) {
 							$v = wc_get_product( $vid );
 							if ( $v && $v->is_type( 'variation' ) ) {
-								$v->set_weight( $weight_val );
+								$v->{$shipping_setter}( $shipping_val );
 								$v->save();
 								$changed = true;
 							}
 						}
 					} else {
-						$product->set_weight( $weight_val );
+						$product->{$shipping_setter}( $shipping_val );
 						$changed = true;
 					}
 					break;
@@ -908,7 +934,7 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 			// phpcs:enable WordPress.Security.NonceVerification.Missing
 		}
 
-		if ( ! $product_id || ! in_array( $field, array( 'price', 'sale_price', 'stock', 'weight', 'categories', 'sku', 'name', 'slug' ), true ) ) {
+		if ( ! $product_id || ! in_array( $field, array( 'price', 'sale_price', 'stock', 'weight', 'length', 'width', 'height', 'categories', 'sku', 'name', 'slug' ), true ) ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid request', 'flexible-minimum-order' ) ) );
 		}
 
@@ -976,19 +1002,24 @@ class Flexmior_Ajax_Bulk_Edit extends Flexmior_Ajax_Handler {
 				$raw_value     = $product->get_stock_quantity();
 				break;
 			case 'weight':
-				// A variable product's own weight is a fallback; variations that set
-				// their own keep it, which is why this stays editable for them too.
-				$weight = '' === trim( (string) $value ) ? '' : wc_format_decimal( $value );
-				if ( '' !== $weight && (float) $weight < 0 ) {
-					wp_send_json_error( array( 'message' => __( 'Weight cannot be negative.', 'flexible-minimum-order' ) ) );
+			case 'length':
+			case 'width':
+			case 'height':
+				// A variable product's own weight and dimensions are the fallback;
+				// variations that set their own keep them, which is why these stay
+				// editable on the parent too.
+				$ship_val = '' === trim( (string) $value ) ? '' : wc_format_decimal( $value );
+				if ( '' !== $ship_val && (float) $ship_val < 0 ) {
+					wp_send_json_error( array( 'message' => __( 'This value cannot be negative.', 'flexible-minimum-order' ) ) );
 				}
-				$product->set_weight( $weight );
+				$product->{'set_' . $field}( $ship_val );
 				$product->save();
-				$display_value = $this->format_weight( $product->get_weight() );
+				$stored        = $product->{'get_' . $field}();
+				$display_value = ( 'weight' === $field ) ? $this->format_weight( $stored ) : $this->format_dimension( $stored );
 				if ( '' === $display_value ) {
 					$display_value = '—';
 				}
-				$raw_value = $product->get_weight();
+				$raw_value = $stored;
 				break;
 			case 'sku':
 				$sku = sanitize_text_field( $value );
