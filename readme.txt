@@ -5,7 +5,7 @@ Tags: woocommerce, minimum order, bulk edit, redirect, woocommerce checkout
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.9.4
+Stable tag: 1.9.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -69,6 +69,9 @@ Automatically convert Cyrillic characters in product, category and post slugs to
 
 = 🔄 Redirect Manager =
 Create and manage 301, 302 and 410 redirects from the admin — no `.htaccess` editing. A clean table to create, edit, enable/disable and delete rules; ideal for product URL changes, seasonal campaigns and broken links without losing SEO value.
+
+= 📈 Header & Footer Scripts =
+Paste analytics and advertising code — Google Analytics, Google Tag Manager, the Meta pixel, Clarity, a search-engine verification tag — into the `<head>`, straight after the opening `<body>` tag or just before the page ends. No theme file to edit, so nothing is lost when the theme updates, and an option keeps the code off your own pages while you are logged in as an administrator so your visits stay out of the statistics. Only users WordPress already trusts with raw HTML (`unfiltered_html`) can change what is stored.
 
 = 📧 Email Capture =
 Collect email addresses from the `[flexmior_subscribe]` form, price-drop alerts, Quick Order and the Advent Calendar, and forward them to **Mailchimp, Brevo, MailerLite or Klaviyo** — with a one-click link to each service's API-key screen. Every address is stored locally first and synced on a schedule, so a slow or failing provider never delays the customer and nothing is lost in an outage. Each source has its own opt-in.
@@ -140,6 +143,12 @@ Visit [wpsupporting.com/support](https://wpsupporting.com/support) to open a sup
 
 == Changelog ==
 
+= 1.9.5 =
+A new feature for tracking code, and a fix for the plugin's admin language picker.
+
+* **New: Header & Footer Scripts.** Paste the code your analytics or advertising account gives you — Google Analytics, Google Tag Manager, the Meta pixel, Clarity, a search-engine verification tag — and it goes out on every page of the storefront. Three places to choose from: inside the head, right after the opening body tag (where the second half of a Tag Manager container belongs) and just before the page ends. No theme file to edit, so it survives a theme update, and a checkbox keeps the code off your own pages while you are logged in as an administrator, so your visits stay out of the statistics. If your theme never reaches wp_body_open, the screen says so instead of dropping that block silently. Switch it on under General Functions.
+* **Picking a language now takes effect straight away.** Choosing Bulgarian (or German, Greek, Spanish) on the General Functions screen saved the choice, but the page that came back was still in English, so it looked as though nothing had happened. The language is now applied before the page is drawn, so the menu, the page title and the cards all switch together.
+
 = 1.9.4 =
 Bulk Edit Products now covers the shipping fields, not just the weight.
 
@@ -193,6 +202,9 @@ A full audit of every module: a much lighter download, real performance work, an
 For the full list, see changelog.txt.
 
 == Upgrade Notice ==
+
+= 1.9.5 =
+Adds Header & Footer Scripts — analytics, Tag Manager and pixel code without touching a theme file — and fixes the plugin's admin language picker.
 
 = 1.9.4 =
 Bulk Edit Products: length, width and height are now editable per product and as bulk actions, alongside the weight. Nothing else changes.

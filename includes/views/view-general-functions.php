@@ -26,8 +26,11 @@ if ( isset( $_POST['flexmior_save_admin_locale'] ) ) {
 		if ( in_array( $fmo_locale, $fmo_allowed, true ) ) {
 			update_option( 'flexmior_admin_locale', $fmo_locale );
 			// Reload our text domain so the rest of THIS page already renders in the
-			// chosen language (the plugin_locale filter now returns the new locale).
-			unload_textdomain( 'flexible-minimum-order' );
+			// chosen language. The second argument is essential: without it WordPress
+			// records the domain in $l10n_unloaded and _load_textdomain_just_in_time()
+			// refuses to load it again for the rest of the request, so the page that
+			// confirms the new language is the one page still showing the old one.
+			unload_textdomain( 'flexible-minimum-order', true );
 		}
 	}
 }
@@ -688,6 +691,12 @@ if ( isset( $_POST['flexmior_save_general_functions'] ) ) {
 							'id'    => 'url_transliteration',
 							'title' => __( 'URL Transliteration', 'flexible-minimum-order' ),
 							'desc'  => __( 'Automatically convert Bulgarian Cyrillic characters in URLs to Latin characters. Scan and transliterate all links or selected links only. Customize character mapping.', 'flexible-minimum-order' ),
+							'badge' => '',
+						),
+						array(
+							'id'    => 'header_footer',
+							'title' => __( 'Header & Footer Scripts', 'flexible-minimum-order' ),
+							'desc'  => __( 'Paste analytics and advertising code — Google Analytics, Tag Manager, the Meta pixel, a verification tag — into the head, the start of the body or the footer of every storefront page. No theme file editing, and it survives a theme update.', 'flexible-minimum-order' ),
 							'badge' => '',
 						),
 						array(

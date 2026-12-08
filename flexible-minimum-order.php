@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Plugin Name: ShopBoost – WooCommerce Toolkit
  * Plugin URI: https://wpsupporting.com/plugins/flexible-minimum-order/
  * Description: Powerful WooCommerce toolkit with minimum order amounts, category-based rules, auto-add products, and direct checkout links. Increase your average order value with modern admin interface and full HPOS compatibility.
- * Version: 1.9.4
+ * Version: 1.9.5
  * Author: wpsupporting
  * Author URI: https://wpsupporting.com
  * Text Domain: flexible-minimum-order
@@ -60,7 +60,7 @@ define( 'FLEXIBLE_MINIMUM_ORDER_LOADED', true );
 
 // Дефинираме константи.
 // Важно: тази версия се използва за cache-busting на CSS/JS (admin.js/admin.css)
-define( 'FLEXMIOR_VERSION', '1.9.4' );
+define( 'FLEXMIOR_VERSION', '1.9.5' );
 define( 'FLEXMIOR_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FLEXMIOR_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
@@ -272,6 +272,7 @@ class FLEXMIOR_Plugin {
 			'product_photo'             => array( 'class-feature-product-photo.php', 'Flexmior_Feature_Product_Photo', false ),
 			'url_transliteration'       => array( 'class-feature-url-transliteration.php', 'Flexmior_Feature_Url_Transliteration', false ),
 			'quick_order'               => array( 'class-feature-quick-order.php', 'Flexmior_Feature_Quick_Order', false ),
+			'header_footer'             => array( 'class-feature-header-footer.php', 'Flexmior_Feature_Header_Footer', false ),
 		);
 	}
 

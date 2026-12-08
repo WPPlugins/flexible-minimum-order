@@ -33,6 +33,7 @@ class FLEXMIOR_Settings_Page {
 		add_action( 'admin_menu', array( $this, 'add_menu' ) );
 		add_action( 'admin_bar_menu', array( $this, 'add_admin_bar_menu' ), 80 );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
+		add_action( 'admin_init', array( $this, 'maybe_save_admin_locale' ) );
 		add_action( 'admin_notices', array( $this, 'admin_notices' ) );
 		add_action( 'wp_ajax_flexmior_toggle_feature', array( $this, 'ajax_toggle_feature' ) );
 		// Order Progress admin-post action премахнато.
@@ -166,6 +167,13 @@ class FLEXMIOR_Settings_Page {
 				'menu_title' => esc_html__( 'URL Transliteration', 'flexible-minimum-order' ),
 				'slug'       => 'flexmior-url-transliteration',
 				'callback'   => 'url_transliteration_page_html',
+			),
+			array(
+				'feature'    => 'header_footer',
+				'page_title' => esc_html__( 'Header & Footer Scripts', 'flexible-minimum-order' ),
+				'menu_title' => esc_html__( 'Header & Footer', 'flexible-minimum-order' ),
+				'slug'       => 'flexmior-header-footer',
+				'callback'   => 'header_footer_page_html',
 			),
 			array(
 				'feature'    => 'redirect',
@@ -488,6 +496,7 @@ class FLEXMIOR_Settings_Page {
 			'perf_monitor',
 			'withdrawal',
 			'product_photo',
+			'header_footer',
 		);
 	}
 
@@ -500,6 +509,36 @@ class FLEXMIOR_Settings_Page {
 	private function is_feature_enabled( $feature ) {
 		return in_array( $feature, self::feature_ids(), true )
 			&& (bool) get_option( 'flexmior_feature_' . $feature . '_enabled', 0 );
+	}
+
+	/**
+	 * Записва езика на административния интерфейс и презарежда страницата.
+	 *
+	 * Handled here, not inside the view, because the left-hand menu is built before
+	 * any page callback runs: saving at admin_init and redirecting brings the menu,
+	 * the page title and the page body back in the new language together, instead of
+	 * the page that confirms the change being the last one in the old language.
+	 *
+	 * @return void
+	 */
+	public function maybe_save_admin_locale() {
+		if ( ! isset( $_POST['flexmior_save_admin_locale'] ) || ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		if ( ! isset( $_POST['flexmior_admin_locale_nonce'] )
+			|| ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['flexmior_admin_locale_nonce'] ) ), 'flexmior_save_admin_locale' ) ) {
+			return;
+		}
+
+		$locale  = isset( $_POST['flexmior_admin_locale'] ) ? sanitize_text_field( wp_unslash( $_POST['flexmior_admin_locale'] ) ) : '';
+		$allowed = array_keys( self::admin_locale_choices() );
+		if ( in_array( $locale, $allowed, true ) ) {
+			update_option( 'flexmior_admin_locale', $locale );
+		}
+
+		$back = wp_get_referer();
+		wp_safe_redirect( $back ? $back : admin_url( 'admin.php?page=flexible-minimum-order-settings' ) );
+		exit;
 	}
 
 	/**
@@ -670,6 +709,13 @@ class FLEXMIOR_Settings_Page {
 	 */
 	public function auto_add_product_page_html() {
 		require FLEXMIOR_PLUGIN_DIR . 'includes/views/view-auto-add-product.php';
+	}
+
+	/**
+	 * HTML за страницата "Header & Footer Scripts"
+	 */
+	public function header_footer_page_html() {
+		require FLEXMIOR_PLUGIN_DIR . 'includes/views/view-header-footer.php';
 	}
 
 	/**

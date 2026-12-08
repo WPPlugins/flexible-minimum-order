@@ -1,5 +1,11 @@
 == Changelog ==
 
+= 1.9.5 =
+A new feature for tracking code, and a fix for the plugin's admin language picker.
+
+* **New: Header & Footer Scripts.** Paste the code your analytics or advertising account gives you — Google Analytics, Google Tag Manager, the Meta pixel, Clarity, a search-engine verification tag — and it goes out on every page of the storefront. Three places to choose from: inside the head, right after the opening body tag (where the second half of a Tag Manager container belongs) and just before the page ends. No theme file to edit, so it survives a theme update, and a checkbox keeps the code off your own pages while you are logged in as an administrator, so your visits stay out of the statistics. If your theme never reaches wp_body_open, the screen says so instead of dropping that block silently. Switch it on under General Functions.
+* **Picking a language now takes effect straight away.** Choosing Bulgarian (or German, Greek, Spanish) on the General Functions screen saved the choice, but the page that came back was still in English, so it looked as though nothing had happened. The language is now applied before the page is drawn, so the menu, the page title and the cards all switch together.
+
 = 1.9.4 =
 Bulk Edit Products now covers the shipping fields, not just the weight.
 
